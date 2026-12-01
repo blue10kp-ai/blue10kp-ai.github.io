@@ -186,6 +186,10 @@ main{max-width:560px;margin:0 auto;padding:12px 16px 96px}
 .kv span:first-child{color:var(--t3)}
 .opt{display:flex;align-items:center;gap:10px;min-height:40px;border-top:1px solid var(--line);font-size:13px}
 .opt input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.jobs{border-top:1px solid var(--line);padding:8px 0 10px;font-size:13px}
+.jobs .jh,.jobs .jr{display:grid;grid-template-columns:1fr 64px 72px;align-items:center;min-height:32px}
+.jobs .jh{min-height:24px;font-size:12px;color:var(--t3)}.jobs .jh span:not(:first-child),.jobs label{text-align:center;justify-self:center}
+.jobs label{display:flex;align-items:center;justify-content:center;width:44px;height:32px;cursor:pointer}.jobs input{width:18px;height:18px;accent-color:var(--acc);margin:0}
 .mr,.mhd{display:grid;grid-template-columns:64px 76px 1fr auto;gap:8px;align-items:center;font-size:13px}
 .mhd{font-size:11px;color:var(--t3);height:20px;margin-top:8px}
 .mr{min-height:44px;border-top:1px solid var(--line);padding:4px 0}
@@ -252,7 +256,7 @@ main{max-width:560px;margin:0 auto;padding:12px 16px 96px}
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
-const VER="1.3.0";
+const VER="1.3.1";
 const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (소문자로, 여러 개면 쉼표로 추가)
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive"; // PC 세션들이 쓴 파일을 읽어야 해서 drive (차차차·신한FC와 같은 권한)
@@ -416,6 +420,9 @@ function plan(ds){ // 작업목록으로 계산한 그날 할 일 (special: 정�
   for(const t of tl.tasks||[]){
     const w=t.when||{type:"daily"};let name=t.name,tag="",special=false;
     if(w.from&&ds<w.from)continue; // 시작일 전 날짜에는 안 보임 (2026-11-29 주소록)
+    // 사람별 업무 체크(설정, 2026-12-01 사용자 지시): 주소록 업데이트·밸류업DB 업데이트는 체크된 사람만
+    if(/\.contacts$/.test(t.id)&&!jobOn(t.who,"contacts"))continue;
+    if(!jobOn(t.who,"vdb"))name=name.replace(/(밸류업)?DB · /g,"");
     if(w.type==="daily");
     else if(w.type==="weekly"){if(pd(ds).getDay()!==+w.dow)continue;tag="주간"}
     else if(w.type==="bizday"){if(nthBiz(ds)!==+w.n)continue;special=true;if(w.prevMonth)name+=" · "+prevMonthName(ds)}
@@ -435,6 +442,8 @@ function items(ds){ // 계획 + 날짜 파일 상태를 합침
 }
 const cnt=list=>{const a=list.filter(x=>x.status!=="skip");return{done:a.filter(x=>x.status==="done").length,all:a.length,fail:a.filter(x=>x.status==="fail").length}};
 const people=()=>{const ps=[...((tl&&tl.people)||[])];return ps};
+const JOBS=[["contacts","주소록"],["vdb","밸류업DB"]]; // 작업목록 people[].jobs — 칸이 없으면 하는 것(체크)으로 봄
+const jobOn=(who,k)=>{const p=people().find(x=>x.id===who);return !(p&&p.jobs&&p.jobs[k]===false)};
 const pName=id=>{const p=people().find(x=>x.id===id);return p?(p.role==="ESL"?"ESL "+p.name:p.name):(id==="etc"?"기타":id)};
 const pLong=id=>{const p=people().find(x=>x.id===id);return p?p.name+" "+(p.role||"FC"):id};
 const weekStart=ds=>addD(ds,-pd(ds).getDay()); // 한 주의 시작 = 일요일 (2026-11-22 사용자 지시)
@@ -646,6 +655,9 @@ function settingsSheet(){
   const dark=window.__forceTheme?window.__forceTheme==="dark":prefs.dark!==false;
   sheet(`<h3>설정</h3>
    <label class="opt"><input type="checkbox" id="optDark"${dark?" checked":""}${window.__forceTheme?" disabled":""}>다크 모드</label>
+   <div class="jobs"><div class="jh"><span>사람별 업무</span>${JOBS.map(j=>`<span>${j[1]}</span>`).join("")}</div>
+    ${people().map(p=>`<div class="jr"><span>${esc(p.role==="ESL"?"ESL "+p.name:p.name)}</span>${JOBS.map(j=>`<label><input type="checkbox" data-job="${esc(p.id)}|${j[0]}"${jobOn(p.id,j[0])?" checked":""} aria-label="${esc(p.name)} ${j[1]} 업데이트"></label>`).join("")}</div>`).join("")}
+    <div class="small muted" id="jobMsg" style="margin-top:4px">체크된 사람만 주소록 업데이트·밸류업DB 업데이트를 해요</div></div>
    <div class="opt"><span style="flex:1">마지막으로 읽은 시각 ${lastRead?hm(lastRead):"–"}</span><button class="btn sec sm" data-act="reload">${I("refresh",14)}새로 읽기</button></div>
    ${EMBED||isStandalone()?"":`<div class="opt"><span style="flex:1" class="t2 small">홈 화면에 추가하면 앱처럼 열려요. 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'</span>${deferredInstall?`<button class="btn sec sm" data-act="install">앱 설치</button>`:""}</div>`}
    <div class="help">
@@ -653,13 +665,27 @@ function settingsSheet(){
     <h4>업무 시작</h4><p>오늘 화면의 [업무 시작]을 누르면 PC에 시작 요청이 가요. PC는 평일 아침(8~11시) 10분마다 요청을 확인해서, 누른 뒤 시작까지 최대 10분쯤 걸려요. 시작되면 진행 상황이 보여요. 12월 1일부터는 따로 말하지 않으면 평일 아침 8시에 저절로 시작돼요(카드에 "08:00 자동 시작"). 그 전에 하려면 [지금 시작]을 누르세요. SOL 로그인은 PC에서 직접 하셔야 해서, 차례가 오면 "로그인 기다리는 중"이 떠요.</p>
     <h4>상태 표시</h4><p>빈 칸 대기 · 반 칸 진행 중 · 체크 완료 · 빨간 줄 못 함. 주황 점은 연체 확인일, 회색 점은 월초 실효·수수료 같은 정해진 일이에요.</p>
     <h4>팀원정보</h4><p>위 바의 사람 아이콘을 누르면 팀원 이름·사번·SOL 비번이 보여요. 칸을 눌러 바로 고치고 [저장]을 누르면 팀 폴더의 팀원 파일에 그 두 칸만 저장돼요. 일 보기의 담당 묶음 제목에서 이름 오른쪽에 사번(주황 글씨)과 SOL 비번(파란 글씨)이 보여요.</p>
+    <h4>사람별 업무</h4><p>설정의 사람별 업무에서 주소록·밸류업DB 칸을 체크한 사람만 그 업데이트를 해요. 주소록을 끄면 그 사람의 "주소록 업데이트 목록" 일이 빠지고, 밸류업DB를 끄면 조회 일 이름에서 DB가 빠져요. 누르면 바로 작업목록에 저장돼요.</p>
     <h4>앞뒤 이동</h4><p>날짜 옆 ‹ › 를 누르거나 화면을 옆으로 밀면 일 보기는 하루, 주 보기는 1주, 월 보기는 1개월씩 움직여요. 한 주는 일요일부터예요.</p>
     <h4>새로 읽기</h4><p>화면이 열려 있으면 1분마다 새로 읽어요. 앱으로 돌아올 때도 다시 읽어요. 바로 읽으려면 위 바의 둥근 화살표(새로고침)를 누르세요. 읽는 동안 화살표가 돌아요. 앱이 새로 배포되면 저절로 새 화면으로 바뀌어요(다시 볼 때·5분마다·새로고침 버튼).</p>
     <h4>로그인</h4><p>한 번 로그인하면 다른 앱(신한FC·차차차 등)도 함께 열려요. 로그아웃하면 모든 앱에서 로그아웃돼요. 매일 오전 6시가 지나면 모든 앱이 저절로 로그아웃되고, 다음 로그인 때 계정 고르기 창이 떠요.</p>
     <h4>파일 위치</h4><p>내 드라이브 Claude/app/teamcook — 설정(작업목록·화면 설정), 데이터(날짜별 진행·시작 요청)</p>
    </div>
    <div class="acts">${EMBED?"":`<button class="btn sec" data-act="logout">로그아웃</button>`}<button class="btn sec" data-act="close">닫기</button><span class="muted small" style="margin-left:auto;align-self:center">팀쿡 ${VER}</span></div>`);
+  document.querySelectorAll("[data-job]").forEach(x=>x.addEventListener("change",()=>saveJob(x)));
   const cb=$("#optDark");if(cb)cb.addEventListener("change",async()=>{prefs.dark=cb.checked;applyTheme(cb.checked);try{await writeFile("설정",PREF_FILE,prefs)}catch(e){toastFail()}});
+}
+let jobBusy=Promise.resolve();
+function saveJob(x){ // 작업목록.json을 저장 직전에 새로 읽어 그 사람의 jobs 한 칸만 바꿈 (다른 세션이 고친 것을 덮지 않음)
+  const [who,k]=x.dataset.job.split("|"),on=x.checked,m=$("#jobMsg"),nm=pName(who),lb=(JOBS.find(j=>j[0]===k)||[])[1];
+  jobBusy=jobBusy.then(async()=>{
+    try{
+      const d=DEMO?tl:await readFile("설정",TL_FILE);const p=d&&(d.people||[]).find(z=>z.id===who);if(!p)throw new Error("작업목록에 "+nm+" 없음");
+      p.jobs=Object.assign({},p.jobs,{[k]:on});await writeFile("설정",TL_FILE,d);tl=d;
+      if(m){m.style.color="";m.textContent=nm+" "+lb+" "+(on?"함":"안 함")+" 저장했어요"}render();
+    }catch(e){x.checked=!on;if(e.message==="GOOGLE_AUTH"){showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요.");return}
+      if(m){m.style.color="var(--neg)";m.textContent="저장 못 함 · "+e.message}}
+  });
 }
 function applyTheme(dark){const t=dark?"dark":"light";document.documentElement.setAttribute("data-theme",t);$("#tcolor").setAttribute("content",dark?"#141415":"#fafafa");if(!window.__forceTheme){try{localStorage.setItem("teamcook.theme",t)}catch(e){}}}
 function setSync(){const s=$("#sync");if(!s)return;s.className="sync"+(readFail?" fail":"");s.textContent=readFail?"읽기 실패":lastRead?hm(lastRead):""}
