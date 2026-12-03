@@ -207,7 +207,7 @@ const ADAPTERS=[
  {id:"gcal",name:"구글 일정",desc:"구글 캘린더에 일정을 만들고·고치고·지우고·보여 주는 기능. 앱을 거치지 않고 말만해요가 바로 처리(신한FC 1팀 캘린더 관례 포함)",
   folder:null,direct:"calendar",how:{now:"calendar"},
   kinds:[
-   {id:"add",label:"일정 등록",fields:["title","date","time"],words:{일정:2,약속:2,미팅:3,면담:2,상담:2,예약:1,회의:2,등록:1,추가:1,잡아:3,넣어:1,방문:1,만나:1,교육:1}},
+   {id:"add",label:"일정 등록",fields:["title","date","time"],words:{일정:2,약속:2,미팅:3,면담:2,상담:2,예약:1,회의:2,등록:1,추가:1,잡아:3,올려:3,넣어:1,방문:1,만나:1,교육:1}},
    {id:"edit",label:"일정 수정",fields:["title","date","time"],words:{수정:4,변경:4,바꿔:4,옮겨:4,미뤄:4,당겨:4}},
    {id:"delete",label:"일정 삭제",fields:["title","date"],words:{삭제:4,지워:4,없애:4,"일정 취소":4,"취소해":3}},
    {id:"list",label:"일정 보기",fields:["date"],words:{보여:3,알려:3,"뭐 있":3,조회:3,"일정 있":2,"일정 확인":3,"일정은":3,"일정이":2,"다음 일정":4,"다음 약속":4,언제:3,"뭐야":2,"뭐 해":2,"있어?":3,"있나":2,스케줄:3}}
@@ -1024,6 +1024,7 @@ function setHtml(){
     <p class="k" style="margin:6px 0 0">안드로이드 크롬: 브라우저 메뉴 → ‘앱 설치’ 또는 ‘홈 화면에 추가’. 아이폰 사파리: 공유 → ‘홈 화면에 추가’.</p>
     <div class="acts"><button class="btn pri" id="installbtn" ${installEv?"":"hidden"}>앱 설치</button></div></div>`}
   <div class="card"><h3>AI 해석 (Claude · Gemini)</h3><div class="t">${cfg.relayUrl?"Claude 중계 서버 연결됨 (말을 먼저 Claude가 해석해요)":cfg.geminiKey?"Gemini 연결됨 (말을 먼저 Gemini가 해석해요)":"규칙 기반만 사용 중 (키 없음)"}</div>
+    <div class="k" style="margin:4px 0 0">${lastAi?"최근 해석: "+esc(lastAi):"최근 해석: 아직 없음 (말을 한 번 보내 보면 어느 AI가 답했는지 여기 보여요)"}</div>
     <label for="rurl">Claude 중계 서버 주소 (서버 설정 뒤 한 번 붙여넣기. 키는 서버에만 있어요)</label><input id="rurl" value="${esc(cfg.relayUrl||"")}" placeholder="https://….workers.dev" autocomplete="off">
     <label for="gkey">Gemini API 키 (Google AI Studio에서 직접 발급)</label>
     <input id="gkey" type="password" autocomplete="off" placeholder="${cfg.geminiKey?"저장된 키가 있어요 (바꾸려면 새로 붙여넣기)":"키를 붙여넣기"}">
@@ -1078,7 +1079,7 @@ function toggleMic(){
 /* 이름·낱말만 있는 말 = 기본은 '검색': 구글 일정 / 일상 / 신한FC(고객·메모·상담기록) 중 어디서 찾을지 묻는다.
    "기록·추가·등록·남겨…" 같은 쓰는 말이 있으면 검색이 아니라 기존대로 앱에 기록한다. */
 const WRITE_WORDS_NOCAL=/삭제|수정|변경|바꿔|옮겨|검색|찾아|보여|알려|[?？]/;
-const WRITE_WORDS=/기록|추가|등록|남겨|적어|저장|입력|메모|예약|잡아|넣어|수정|삭제|변경|바꿔|옮겨|취소해/;
+const WRITE_WORDS=/기록|추가|등록|올려|남겨|적어|저장|입력|메모|예약|잡아|넣어|수정|삭제|변경|바꿔|옮겨|취소해/;
 function findLike(res,text,apps){
   if(WRITE_WORDS.test(text)||text.length>40)return false;
   if(!apps.some(a=>["gcal","goodday","shinhanfc"].includes(a.id)))return false;
@@ -1109,7 +1110,7 @@ async function doFind(which){
    말을 받으면 바로 Gemini에게 '어디로 보낼지(JSON)'만 묻는다. 보내기 전에 앱에서 먼저 가림:
    민감 숫자·이메일·전화·주소 + 고객 이름(색인에 있으면 [고객1], 이름 모양이면 [사람1])을 자리표시자로 바꾸고, 받은 뒤 되돌림.
    색인 자료 자체와 일정·고객 내용은 보내지 않음. 키 없음·실패·한도 초과·12초 넘김이면 규칙 해석으로 자동 대신. */
-let aiOffUntil=0;const AI_LOG=[]; // AI_LOG: 이번 접속에서 Gemini로 보낸 글(메모리에만, 확인용)
+let lastAi="";let aiOffUntil=0;const AI_LOG=[]; // AI_LOG: 이번 접속에서 Gemini로 보낸 글(메모리에만, 확인용)
 const AI_MAIL=/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const AI_PHONE=/(?<!\d)0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}(?!\d)/g;
 const AI_ADDR=/[가-힣0-9]+(?:특별시|광역시|특별자치시|특별자치도|도|시)\s?[가-힣0-9]+(?:구|군|시)\s?[가-힣0-9]+(?:동|읍|면|로|길)(?:\s?\d+(?:-\d+)?(?:번길)?)?(?:\s?\d+동)?(?:\s?\d+호)?/g;
@@ -1140,20 +1141,27 @@ async function geminiFirst(maskedText,apps,fetcher){
    "\n2) action=\"record\" (새로 기록·등록·수정·삭제하거나 구글 일정을 묻는 말): app과 kind를 앱 목록에서 골라라(gcal은 add|edit|delete|list).\n3) action=\"find\" (이름·낱말만 있어 어디서 찾을지 모를 때): q.\n확신이 없으면 confidence는 low로 하고 alt에 후보 {app,kind}를 넣어라. 주민번호·계좌 등 민감 값을 알려 달라는 말도 분류만 해라(답은 하지 마라).\n오늘 날짜: "+todayStr()+
    "\n사용자 말: \""+an.text.replace(/"/g,"'")+"\"\nJSON 형식: {\"action\":\"navigate|record|find\",\"app\":\"\",\"go\":\"\",\"q\":\"\",\"kind\":\"\",\"tab\":\"\",\"id\":\"\",\"month\":\"\",\"car\":\"\",\"memo\":\"\",\"confidence\":\"high|low\",\"alt\":[{\"app\":\"\",\"kind\":\"\"}]}";
   AI_LOG.push(prompt);if(AI_LOG.length>30)AI_LOG.shift();
-  const ctl=typeof AbortController!=="undefined"?new AbortController():null,timer=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},12000);
-  let r,via="Gemini";
-  const gcall=m=>(fetcher||fetch)(geminiUrl(m),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":cfg.geminiKey},signal:ctl?ctl.signal:undefined,
+  const fx=fetcher||fetch,why=[];let r=null,via="";
+  const tmo=(ms)=>{const c=typeof AbortController!=="undefined"?new AbortController():null;const t=setTimeout(()=>{try{c&&c.abort()}catch(e){}},ms);return{sig:c?c.signal:undefined,done:()=>clearTimeout(t)}};
+  if(relayOn()){ // Claude 중계 서버: 키는 서버에만 있고, 구글 토큰으로 허용된 사람인지 확인함. 실패하면 이유를 적어 두고 Gemini 키가 있을 때만 그쪽으로
+    const t=tmo(10000);
+    try{const x=await fx(cfg.relayUrl,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+storedTok()},signal:t.sig,body:JSON.stringify({prompt})});
+      if(x.ok){r=x;via="Claude"}else why.push("Claude "+x.status)}
+    catch(e){why.push(e&&e.name==="AbortError"?"Claude 10초 넘어 중단":"Claude 연결 실패")}
+    finally{t.done()}
+  }
+  if(!r&&cfg.geminiKey){
+    const t=tmo(12000),gcall=m=>fx(geminiUrl(m),{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":cfg.geminiKey},signal:t.sig,
        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json",temperature:0}})});
-  try{
-    if(relayOn()){ // Claude 중계 서버: 키는 서버에만 있고, 구글 토큰으로 허용된 사람인지 확인함. 실패하면 Gemini 키가 있을 때만 그쪽으로
-      via="Claude";
-      try{r=await (fetcher||fetch)(cfg.relayUrl,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+storedTok()},signal:ctl?ctl.signal:undefined,body:JSON.stringify({prompt})})}catch(e){r=null}
-      if((!r||!r.ok)&&cfg.geminiKey){via="Gemini";r=null}
-    }
-    if(!r){const gm=geminiModel(cfg);r=await gcall(gm);
-    if(r.status===404&&gm!==GEMINI_MODEL_DEFAULT)r=await gcall(GEMINI_MODEL_DEFAULT)} // 없는 모델이면 새 기본값으로 한 번만 다시(12초 제한은 그대로 공유)
-  }finally{clearTimeout(timer)}
-  if(!r||!r.ok)throw new Error(via+" "+(r?r.status:"연결 실패"));
+    try{
+      const gm=geminiModel(cfg);let x=await gcall(gm);
+      if(x.status===404&&gm!==GEMINI_MODEL_DEFAULT)x=await gcall(GEMINI_MODEL_DEFAULT); // 없는 모델이면 새 기본값으로 한 번만 다시
+      if(x.ok){r=x;via="Gemini"}else why.push("Gemini "+x.status)
+    }catch(e){why.push(e&&e.name==="AbortError"?"Gemini 12초 넘어 중단":"Gemini 연결 실패")}
+    finally{t.done()}
+  }
+  lastAi=r?(via+" 정상"+(why.length?" (앞서 "+why.join(", ")+")":"")):"해석 실패: "+(why.join(", ")||"쓸 수 있는 AI 없음");
+  if(!r)throw new Error(why.join(", ").slice(0,60)||"AI 없음");
   const j=await r.json();
   const raw=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(x=>x.text||"").join("");
   const o=JSON.parse(String(raw||"").replace(/^```json|```$/g,"").trim());
