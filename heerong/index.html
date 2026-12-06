@@ -290,7 +290,7 @@ const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="5 · hwpx 생성 메뉴 (2026-12-07)";
+const VER="5.1 · AI 안내 간단히 (2026-12-07)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -983,9 +983,7 @@ function openSettings(){
 }
 function openSettingsRefresh(){$("#layer").innerHTML="";LAYER=null;openSettings()}
 function openGem(){
-  openLayer("gem",`<h3>AI · Claude</h3>
-    <div class="help"><p><b>상태</b> · ${aiSt?(aiSt.ok?"연결됨":"안 됨 · "+esc(aiSt.why||"")):"아직 안 써 봄"}</p>
-    <p>글은 Claude(claude-opus-5-5, 생각 깊이 보통)가 씁니다. 말만해요처럼 중계 서버를 거치고, 키는 서버에만 있어 이 앱·기기에는 없습니다. 허용된 구글 계정만 쓸 수 있습니다.</p></div>
+  openLayer("gem",`<h3>AI</h3><div class="help"><p>이 앱은 Claude AI로 구성되어 있습니다.</p></div>
     <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
 }
 function openHelp(){
