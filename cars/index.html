@@ -156,6 +156,11 @@ html.turning,html.turning body{overflow-x:hidden}
 [hidden]{display:none!important}
 header small{margin-left:auto;font-size:11px;font-weight:500;color:var(--t3)}
 header small.fail{color:var(--bad)}
+/* 위쪽 오른쪽 새로고침·로그아웃 (신한FC와 같은 모양) */
+.hbtn{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin-right:-6px;padding:8px;border:0;background:none;color:var(--t2);border-radius:var(--r-ctl)}
+.hbtn:active{background:var(--raised)}
+.hbtn svg{display:block}
+header small+.hbtn{margin-left:8px}
 .login{max-width:360px;margin:16vh auto 0;padding:0 24px;text-align:center}
 .login h1{font-size:28px;font-weight:700;margin:0 0 4px;letter-spacing:-.5px}
 .login p{margin:0 0 24px;color:var(--t2);font-size:14px}
@@ -179,7 +184,7 @@ header small.fail{color:var(--bad)}
   <button class="btn pri" id="loginBtn" hidden>Google 계정으로 로그인</button>
   <button class="btn" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
 </section>
-<header id="title" hidden><span>차차차</span><small id="sync"></small></header>
+<header id="title" hidden><span>차차차</span><small id="sync"></small><button id="reloadBtn" class="hbtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="logoutBtn" class="hbtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
 <div class="cars" id="cars" hidden></div>
 <div class="wrap" id="main" hidden></div>
 <nav id="nav" hidden></nav>
@@ -1068,6 +1073,8 @@ const carFields=c=>[{k:"nick",l:"애칭(이름)",v:c.nick},{k:"model",l:"차종"
 const applyCar=(c,o)=>Object.assign(c,o,{year:+o.year||c.year,startKm:+o.startKm||0,nick:o.nick||c.nick});
 
 $("#title").onclick=()=>{if(!db)return;view="home";render();scrollTo(0,0)};
+$("#reloadBtn").onclick=async e=>{e.stopPropagation();clearTimeout(saveT);try{await driveSave()}catch(x){}if(dirty&&!confirm("저장되지 않은 기록이 있습니다. 그래도 새로고침할까요?"))return;location.reload()};
+$("#logoutBtn").onclick=e=>{e.stopPropagation();logout()};
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
