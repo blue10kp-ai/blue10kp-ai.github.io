@@ -60,7 +60,6 @@ header{position:sticky;top:0;z-index:5;background:var(--surface);color:var(--t1)
 .cars{display:flex;gap:2px;background:var(--raised);border-radius:var(--r-ctl);padding:2px;margin:12px 16px 0}
 @media(min-width:672px){.cars{max-width:608px;margin:12px auto 0}}
 .chip{flex:1;min-height:32px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--t2);font-size:13px;font-weight:500;white-space:nowrap}
-.chip:last-child:not(.on){flex:0 0 40px}
 .chip.on{background:var(--surface);color:var(--t1);box-shadow:0 0 0 1px var(--line)}
 /* 카드: 얇은 테두리, 그림자 없음 */
 .card{background:var(--surface);border:1px solid var(--line);box-shadow:none;border-radius:var(--r-card);padding:16px;margin-bottom:8px}
@@ -130,6 +129,29 @@ nav button.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;h
 .tbl th:first-child,.tbl td:first-child{text-align:left}
 .bar{height:6px;border-radius:3px;background:var(--raised);margin-top:6px}
 .bar i{display:block;height:6px;border-radius:3px;background:var(--accent)}
+/* 충전소: 지도(오픈스트리트맵) + 가까운 3곳 */
+.cmap{height:300px;border-radius:var(--r-card);border:1px solid var(--line);overflow:hidden;background:var(--raised);position:relative;z-index:0}
+.cmap.leaflet-container{background:var(--raised);font-family:var(--font)}
+:root:not([data-theme="light"]) .cmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4)}
+.cmap .leaflet-control-attribution{background:var(--surface);color:var(--t3);font-size:9px;opacity:.85}
+.cmap .leaflet-control-attribution a{color:var(--t2)}
+.mk{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg);cursor:pointer}
+.me{width:14px;height:14px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(76,194,130,.25),0 0 0 1.5px var(--bg)}
+.chd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 8px}
+.here{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);min-width:0}
+.here .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--t3)}.here .dot.on{background:var(--ok)}.here .dot.bad{background:var(--bad)}
+.ar{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.ar:first-child{border-top:0}
+.pin{flex:0 0 24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.ar .st{flex:1;min-width:0}.ar .st .t{font-weight:500;font-size:14px}
+.ar .addr{font-size:13px;color:var(--t1);opacity:.85}
+.ar .sr{text-align:right;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ar .km{font-size:15px;font-weight:600}.ar .km small{font-size:12px;font-weight:500;color:var(--t3)}
+.ar .go{font-size:12px;color:var(--accent);font-weight:600}
+.pgturn{position:fixed;z-index:11;overflow:hidden;background:var(--bg);pointer-events:none;backface-visibility:hidden;box-shadow:0 0 24px rgba(0,0,0,.35);will-change:transform}
+html.turning,html.turning body{overflow-x:hidden}
+.cars.off{display:none}
+.lnk{display:block;margin:12px auto 0;border:0;background:none;color:var(--t2);font-size:13px;text-decoration:underline;text-underline-offset:3px}
 [hidden]{display:none!important}
 header small{margin-left:auto;font-size:11px;font-weight:500;color:var(--t3)}
 header small.fail{color:var(--bad)}
@@ -184,7 +206,7 @@ const fuelDef=()=>({comp:COMPS[0][0],kmL:11.0,price:1840,kmkWh:5.0,kwh:319});
 
 let tiresMigrated=false;
 function norm(d){ // 옛 파일·새 파일 모두 같은 모양으로 맞춤
-  d.events??=[];d.inboxDone??=[];d.prefs??={};if(typeof d.prefs.dark!=="boolean")d.prefs.dark=true; // 다크 모드 기본 켬
+  d.events??=[];d.inboxDone??=[];d.stations??=[];d.prefs??={};if(typeof d.prefs.dark!=="boolean")d.prefs.dark=true; // 다크 모드 기본 켬
   d.cars.forEach(c=>{c.photo??="";c.photoCredit??="";c.startKm??=0;c.plate??="";c.notes??="";c.fuel??=fuelDef();
     ["odo","maint","ins","plans"].forEach(k=>{c[k]??=[]})});
   if(!d.tires){ // 옛 모양(차마다 따로)의 타이어·장착 이력을 모두 공용 목록으로 옮김
@@ -522,8 +544,8 @@ let view="home";
    #go=summary&month=YYYY-MM  그 달 요약(차별 주행·합계·지난달 대비·그 달 비용)
    #go=tire / #go=ins / #go=home */
 let sumYm=null,pendingGo=null;const navStack=[];
-const GO_VIEW={records:"trip",trip:"trip",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home"};
-const VIEW_GO={trip:"records",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home"};
+const GO_VIEW={records:"trip",trip:"trip",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home",charge:"chg",chg:"chg"};
+const VIEW_GO={chg:"charge",trip:"records",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home"};
 function parseGo(h){ // "#go=records&car=…" → {go,month,car,id}
   try{const p=new URLSearchParams(String(h||"").replace(/^#/,""));return p.get("go")?{go:p.get("go"),month:p.get("month")||"",car:p.get("car")||"",id:p.get("id")||""}:null}catch(e){return null}
 }
@@ -695,12 +717,14 @@ function nextCard(c,btn){ // 보험 페이지의 '다음 갱신' 카드 (대시�
 /* ---------- 화면 ---------- */
 function render(){
   if(!db)return;
-  $("#cars").innerHTML=db.cars.map(c=>`<button class="chip ${c.id===db.sel?"on":""}" data-act="sel" data-id="${c.id}">${esc(c.nick)}</button>`).join("")+`<button class="chip" data-act="addCar">＋</button>`;
-  const T=[["home","대시보드"],["trip","주행"],["maint","정비"],["tire","타이어"]];
-  const IC={home:'<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/>',trip:'<path d="M3.3 17a9 9 0 1 1 17.4 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',maint:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',ins:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+  $("#cars").innerHTML=db.cars.map(c=>`<button class="chip ${c.id===db.sel?"on":""}" data-act="sel" data-id="${c.id}">${esc(c.nick)}</button>`).join(""); // 차는 하양이·빨강이 둘뿐이라 추가 버튼 없음 (2026-12-06 사용자 지시)
+  $("#cars").classList.toggle("off",view==="chg"); // 충전소는 두 차 공용이라 차 고르기 숨김
+  const T=[["home","대시보드"],["trip","주행"],["maint","정비"],["tire","타이어"],["chg","충전소"]];
+  const IC={chg:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h14"/><path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M10.5 7 8 11.5h3L8.5 16"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/>',trip:'<path d="M3.3 17a9 9 0 1 1 17.4 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',maint:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',ins:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
   $("#nav").innerHTML=T.map(([k,l])=>`<button class="${view===k?"on":""}" data-act="view" data-id="${k}"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${l}</button>`).join("");
   const c=car();
-  $("#main").innerHTML=({home:vHome,trip:vTrip,maint:vMaint,tire:vTire,ins:vIns,summary:vSummary}[view])(c);
+  $("#main").innerHTML=({home:vHome,trip:vTrip,maint:vMaint,tire:vTire,ins:vIns,summary:vSummary,chg:vChg}[view])(c);
+  if(view==="chg")chgAfter();
   notifyWhere();
 }
 // 차 사진: 내가 올린 사진이 있으면 그것, 없으면 색에 맞는 기본 사진(앱과 같은 폴더의 파일), 그것도 없으면 그림
@@ -860,6 +884,114 @@ function form(title,fields,onSave,extra){
   $("#mok").onclick=()=>{const o={};document.querySelectorAll("#modal [data-k]").forEach(e=>o[e.dataset.k]=e.value.trim());if(onSave(o)!==false){$("#modal").innerHTML="";render()}};
 }
 
+/* ---------- 충전소: 저장한 위치 중 지금 위치에서 가까운 3곳을 지도(오픈스트리트맵, 키 없음)에 번호로, 누르면 네이버 지도 길안내 ---------- */
+let chgPos=null,chgPosErr="",chgMap=null,chgAll=false,chgLocating=false;
+function distKm(a,b){const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function getPos(hi){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("no geo"));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{enableHighAccuracy:!!hi,timeout:15000,maximumAge:hi?0:60000})})}
+const posMsg=e=>e&&e.code===1?"위치 권한이 꺼져 있어요. 브라우저·앱 설정에서 위치를 허용해 주세요.":"지금 위치를 못 읽었어요. 충전소 메뉴를 다시 누르면 다시 찾아요.";
+function chgLocate(){if(chgLocating)return;chgLocating=true;getPos(false).then(c=>{chgPos=[c.latitude,c.longitude];chgPosErr=""}).catch(e=>{chgPosErr=posMsg(e)}).finally(()=>{chgLocating=false;if(view==="chg")render()})}
+function chgList(){const s=db.stations.map(x=>({...x,km:chgPos?distKm(chgPos,[x.lat,x.lng]):null}));if(chgPos)s.sort((a,b)=>a.km-b.km);else s.sort((a,b)=>String(b.saved||"").localeCompare(String(a.saved||"")));return s}
+const kmTxt=k=>k<10?k.toFixed(1):num(k);
+function vChg(){
+  const all=chgList(),top=all.slice(0,3),n=db.stations.length;
+  let h=`<div id="cmap" class="cmap">${n?"":'<div class="empty" style="padding-top:110px">저장한 충전소가 없어요.<br>충전소에서 [＋ 현 위치 저장]을 눌러 주세요.</div>'}</div>`;
+  const st=chgPos?`<span class="dot on"></span>지금 위치 기준 가까운 ${top.length}곳 · 저장 ${n}곳 중`:chgPosErr?`<span class="dot bad"></span>${esc(chgPosErr)}`:`<span class="dot"></span>지금 위치를 찾는 중…`;
+  h+=`<div class="chd"><div class="here">${st}</div><button class="btn sm" data-act="chgSave">＋ 현 위치 저장</button></div>`;
+  const row=(x,i,edit)=>`<div class="ar" data-act="chgGo" data-id="${x.id}">${i!=null?`<span class="pin">${i+1}</span>`:""}<div class="st"><div class="t">${esc(x.name)}</div>${x.addr?`<div class="addr">${esc(x.addr)}</div>`:""}${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}</div><div class="sr">${x.km!=null?`<div class="km">${kmTxt(x.km)}<small> km</small></div>`:""}${edit?`<span><button class="btn sm" data-act="chgEdit" data-id="${x.id}">수정</button> <button class="btn sm dng" data-act="chgDel" data-id="${x.id}">삭제</button></span>`:`<div class="go">길안내</div>`}</div></div>`;
+  if(top.length)h+=`<div class="card" style="padding:4px 16px">${top.map((x,i)=>row(x,i)).join("")}</div><div class="note" style="text-align:center;margin-top:4px">번호나 줄을 누르면 네이버 지도 길안내로 바로 연결</div>`;
+  if(n)h+=`<button class="lnk" data-act="chgAll">${chgAll?"전체 목록 닫기":`저장한 충전소 전체 ${n}곳 · 수정·삭제`}</button>`;
+  if(n&&chgAll)h+=`<div class="card" style="padding:4px 16px;margin-top:8px">${all.map(x=>row(x,null,true)).join("")}</div>`;
+  return h;
+}
+function loadLeaflet(){
+  if(window.L&&window.L.map)return Promise.resolve();
+  if(loadLeaflet.p)return loadLeaflet.p;
+  return loadLeaflet.p=new Promise((ok,no)=>{
+    const l=document.createElement("link");l.rel="stylesheet";l.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(l);
+    const s=document.createElement("script");s.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";s.onload=()=>ok();s.onerror=()=>{loadLeaflet.p=null;no(new Error("leaflet"))};document.head.appendChild(s)});
+}
+function chgAfter(){
+  if(!chgPos&&!chgPosErr)chgLocate();
+  if(chgMap){try{chgMap.remove()}catch(e){}chgMap=null}
+  if(!db.stations.length||!$("#cmap"))return;
+  loadLeaflet().then(()=>{
+    const el=$("#cmap");if(!el||view!=="chg"||el._leaflet_id)return;
+    const top=chgList().slice(0,3),m=L.map(el,{zoomControl:false});chgMap=m;
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(m);
+    const pts=top.map(x=>[x.lat,x.lng]);
+    if(chgPos){L.marker(chgPos,{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[14,14]}),interactive:false,keyboard:false}).addTo(m);pts.push(chgPos)}
+    top.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:"",html:`<div class="mk">${i+1}</div>`,iconSize:[28,28]}),title:x.name,zIndexOffset:100-i}).on("click",()=>naverGo(x)).addTo(m));
+    if(pts.length===1)m.setView(pts[0],15);else m.fitBounds(L.latLngBounds(pts).pad(.18),{maxZoom:16});
+  }).catch(()=>{const e=$("#cmap");if(e&&!e._leaflet_id)e.innerHTML='<div class="empty" style="padding-top:120px">지도를 불러오지 못했어요. 아래 목록은 그대로 쓸 수 있어요.</div>'});
+}
+function naverGo(x){ // 네이버 지도 앱 길찾기(자동차, 키 없음). 앱이 없으면 네이버 지도 웹 길찾기
+  const nm=encodeURIComponent(x.name||"충전소"),q=`dlat=${x.lat}&dlng=${x.lng}&dname=${nm}&appname=blue10kp-ai.github.io`,
+    web=`https://map.naver.com/index.nhn?elat=${x.lat}&elng=${x.lng}&etext=${nm}&menu=route&pathType=0`,ua=navigator.userAgent;
+  const go=u=>{try{(EMBED?window.top:window).location.href=u}catch(e){location.href=u}};
+  if(/Android/i.test(ua))return go(`intent://route/car?${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`);
+  if(/iPhone|iPad|iPod/i.test(ua)){const t=Date.now();go(`nmap://route/car?${q}`);setTimeout(()=>{if(!document.hidden&&Date.now()-t<3000)window.open(web,"_blank")},1500);return}
+  window.open(web,"_blank");
+}
+function shortRegion(s,gu){ // 지역은 화면에 예전 짧은 이름으로 (2026-11-28 규칙)
+  if(/전남광주/.test(s))return /^(동구|서구|남구|북구|광산구)$/.test(gu||"")?"광주":"전남";
+  const M={"서울특별시":"서울","부산광역시":"부산","대구광역시":"대구","인천광역시":"인천","광주광역시":"광주","대전광역시":"대전","울산광역시":"울산","세종특별자치시":"세종","경기도":"경기","강원특별자치도":"강원","강원도":"강원","충청북도":"충북","충청남도":"충남","전북특별자치도":"전북","전라북도":"전북","전라남도":"전남","경상북도":"경북","경상남도":"경남","제주특별자치도":"제주"};
+  return M[s]||s;
+}
+async function revAddr(lat,lng){ // 오픈스트리트맵 무료 주소 변환(키 없음). 실패하면 빈칸 → 직접 적기
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),6000);
+  try{
+    const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=ko`,{signal:ac.signal})).json(),a=j.address||{};
+    const gu=a.borough||a.county||a.city_district||a.town||"",si=shortRegion(a.city||a.province||a.state||"",gu),road=a.road?a.road+(a.house_number?" "+a.house_number:""):(a.quarter||a.suburb||a.neighbourhood||a.village||"");
+    return [si,gu!==si?gu:"",road].filter(Boolean).join(" ")||j.display_name||"";
+  }catch(e){return""}finally{clearTimeout(t)}
+}
+async function chgSaveStart(){
+  $("#modal").innerHTML=`<div class="modal"><div class="sheet"><h3>현 위치를 찾는 중…</h3><div class="sub">위치 권한을 물으면 허용을 눌러 주세요.</div></div></div>`;
+  let c;try{c=await getPos(true)}catch(e){$("#modal").innerHTML="";return alert(posMsg(e))}
+  chgPos=[c.latitude,c.longitude];chgPosErr="";
+  const addr=await revAddr(c.latitude,c.longitude);
+  form("현 위치를 충전소로 저장",[{k:"name",l:"충전소 이름",p:"예: 상무지구 슈퍼차저"},{k:"addr",l:"주소",v:addr,p:"주소를 못 찾았으면 직접 적어 주세요"},{k:"memo",l:"메모 (급속·완속, 층, 요금 등)",p:"예: 급속 · B2 엘리베이터 옆"}],o=>{
+    if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}
+    db.stations.push({id:uid(),name:o.name,addr:o.addr,memo:o.memo,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy),saved:today()});save()},
+    `<div class="sub" style="margin-top:4px">${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} · 오차 약 ${num(c.accuracy)} m · ${today()}</div>`);
+}
+
+/* ---------- 차 바꾸기: 좌우로 밀기 + 책장 넘기는 모양 (2026-12-06 사용자 지시) ----------
+   왼쪽으로 밀면 다음 차, 오른쪽으로 밀면 앞 차. 지금 화면을 복사한 종이가 책등(왼쪽/오른쪽 끝)을 축으로 넘어가고 그 밑에 새 차 화면이 있음 */
+let turning=false;
+function turnCar(toId,dir){
+  if(turning||!db||toId===db.sel)return;
+  const el=$("#main"),r=el.getBoundingClientRect(),reduce=(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}})();
+  let pg=null;
+  if(!reduce&&el.animate&&!el.hidden){
+    const hd=document.querySelector("header"),nv=$("#nav"),hb=hd&&hd.offsetParent?hd.getBoundingClientRect().bottom:0,nt=nv&&nv.offsetParent?nv.getBoundingClientRect().top:innerHeight,top=Math.max(r.top,hb),h=Math.min(r.bottom,nt)-top;
+    pg=document.createElement("div");pg.className="pgturn";pg.setAttribute("aria-hidden","true");
+    pg.style.cssText=`left:${r.left}px;top:${top}px;width:${r.width}px;height:${Math.max(h,0)}px;transform-origin:${dir>0?"left":"right"} center`;
+    const inner=el.cloneNode(true);inner.removeAttribute("id");inner.style.cssText=`position:absolute;left:0;top:${r.top-top}px;width:${r.width}px;margin:0`;
+    inner.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));pg.appendChild(inner);document.body.appendChild(pg);
+  }
+  db.sel=toId;save();render();scrollTo(0,0);
+  if(!pg)return;
+  turning=true;document.documentElement.classList.add("turning");
+  const a=pg.animate([{transform:"perspective(1400px) rotateY(0deg)",filter:"brightness(1)"},{transform:`perspective(1400px) rotateY(${dir>0?-105:105}deg)`,filter:"brightness(.55)"}],{duration:420,easing:"cubic-bezier(.45,.05,.55,.95)",fill:"forwards"});
+  el.animate([{opacity:.6},{opacity:1}],{duration:420,easing:"ease-out"});
+  const done=()=>{pg.remove();turning=false;document.documentElement.classList.remove("turning")};
+  a.finished.then(done,done);
+}
+(function(){ // 손가락으로 좌우 밀기
+  let sx=0,sy=0,st=0,ok=false;
+  document.addEventListener("touchstart",e=>{
+    ok=false;if(e.touches.length!==1||!db||turning||view==="chg"||db.cars.length<2||$("#modal").innerHTML)return;
+    const t=e.target;if(!$("#main").contains(t)&&!$("#cars").contains(t))return;
+    if(t.closest("input,textarea,select,.tw,.leaflet-container,.crop"))return;
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();ok=true},{passive:true});
+  document.addEventListener("touchend",e=>{
+    if(!ok)return;ok=false;const p=e.changedTouches[0],dx=p.clientX-sx,dy=p.clientY-sy;
+    if(Date.now()-st>800||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6)return;
+    const i=db.cars.findIndex(x=>x.id===db.sel),n=db.cars.length,d=dx<0?1:-1;
+    turnCar(db.cars[(i+d+n)%n].id,d)},{passive:true});
+})();
+
 /* ---------- 동작 ---------- */
 function resizeImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,900/im.width),cv=document.createElement("canvas");cv.width=im.width*s;cv.height=im.height*s;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL("image/jpeg",.8))};im.src=r.result};r.readAsDataURL(file)}
 /* ---------- 사진 자르기: 끌어서 위치, 막대·두 손가락으로 크기 ---------- */
@@ -906,13 +1038,19 @@ $("#title").onclick=()=>{if(!db)return;view="home";render();scrollTo(0,0)};
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
   const a=b.dataset.act,id=b.dataset.id,c=car();
-  if(a==="sel"){db.sel=id;save();render()}
+  if(a==="sel"){if(id!==db.sel){const ci=db.cars.findIndex(x=>x.id===db.sel),ni=db.cars.findIndex(x=>x.id===id);turnCar(id,ni>ci?1:-1)}}
   else if(a==="logout")logout();
   else if(a==="install"){const d=deferredInstall;if(d){deferredInstall=null;d.prompt();Promise.resolve(d.userChoice).catch(()=>{}).then(()=>render())}}
   else if(a==="clearLegacy"){if(confirm("이 기기(브라우저)에 남아 있는 옛 기록을 지울까요? 드라이브에 저장된 기록은 그대로 남아요.")){try{[KEY,...OLDKEYS].forEach(k=>localStorage.removeItem(k))}catch(e){}render()}}
   else if(a==="dark"){db.prefs.dark=!!b.checked;applyTheme(db.prefs.dark);save()}
+  else if(a==="chgSave")chgSaveStart();
+  else if(a==="chgGo"){const x=db.stations.find(s=>s.id===id);if(x)naverGo(x)}
+  else if(a==="chgAll"){chgAll=!chgAll;render()}
+  else if(a==="chgEdit"){const x=db.stations.find(s=>s.id===id);if(x)form("충전소 수정",[{k:"name",l:"충전소 이름",v:x.name},{k:"addr",l:"주소",v:x.addr},{k:"memo",l:"메모",v:x.memo}],o=>{if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}Object.assign(x,o);save()})}
+  else if(a==="chgDel"){const x=db.stations.find(s=>s.id===id);if(x&&confirm(`"${x.name}" 충전소를 삭제할까요?`)){db.stations=db.stations.filter(s=>s.id!==id);save();render()}}
   else if(a==="view"){
-    if(view===id&&db.cars.length>1){const i=db.cars.findIndex(x=>x.id===db.sel);db.sel=db.cars[(i+1)%db.cars.length].id;save();render();scrollTo(0,0)} // 이미 그 페이지에서 다시 누르면 차 바꾸기(하양이↔빨강이)
+    if(id==="chg"&&(view!=="chg"||!chgLocating)){chgPos=null;chgPosErr=""} // 충전소는 열 때마다(다시 눌러도) 지금 위치를 새로 찾음
+    if(view===id&&id!=="chg"&&db.cars.length>1){const i=db.cars.findIndex(x=>x.id===db.sel);turnCar(db.cars[(i+1)%db.cars.length].id,1)} // 이미 그 페이지에서 다시 누르면 차 바꾸기(하양이↔빨강이)
     else{if(view!==id)navStack.push({view,sumYm});view=id;render();scrollTo(0,0)}}
   else if(a==="sumMonth"){sumYm=id;render();scrollTo(0,0)}
   else if(a==="mclose"){if(e.target===b||b.classList.contains("btn"))$("#modal").innerHTML=""}
@@ -967,7 +1105,6 @@ document.addEventListener("click",e=>{
       if(a==="addIns")c.ins.push({id:uid(),...o,premium:+o.premium||0});else Object.assign(i,o,{premium:+o.premium||0});save()})}
   else if(a==="delIns"){if(confirm("이 보험 기록을 삭제할까요?")){c.ins=c.ins.filter(x=>x.id!==id);save();render()}}
   else if(a==="editCar")form("차량 정보 수정",carFields(c),o=>{applyCar(c,o);save()});
-  else if(a==="addCar"){const n={id:uid(),nick:"새 차",model:"Tesla Model 3",trim:"",year:new Date().getFullYear(),color:"흰색",colorHex:"#f1f1f1",wheel:"",delivered:"",tireSpec:"",tireAlt:"",photo:"",startKm:0,fuel:fuelDef(),odo:[],maint:[],ins:[],plans:[],plate:"",notes:""};form("차량 추가",carFields(n),o=>{applyCar(n,o);db.cars.push(n);db.sel=n.id;view="home";save()})}
   else if(a==="delCar"){if(db.cars.length<2)return alert("마지막 차량은 삭제할 수 없습니다.");if(confirm("'"+c.nick+"' 의 모든 기록을 삭제할까요? 되돌릴 수 없습니다.")){db.cars=db.cars.filter(x=>x.id!==c.id);db.mounts=db.mounts.filter(m=>m.carId!==c.id);db.sel=db.cars[0].id;save();render()}}
   else if(a==="photo"){const f=$("#photoIn");f.onchange=()=>{if(f.files[0])openCrop(f.files[0],c);f.value=""};f.click()}
   else if(a==="photoReset"){if(confirm("올린 사진을 지우고 기본 사진으로 돌아갈까요?")){c.photo="";c.photoCredit="";save();render()}}
