@@ -764,7 +764,8 @@ function thisMonthKm(c){ // 이번 달 1일부터 마지막 기록까지 주행 
   if(last[0]<s0)return null;
   let a=kmAt(c,s0);if(a==null){const f=p.find(x=>x[0]>=s0);a=f?f[1]:null}
   if(a==null)return null;
-  return{km:Math.max(Math.round(last[1]-a),0),range:`${s0.slice(5)} ~ ${last[0].slice(5)}`};
+  const km=Math.max(Math.round(last[1]-a),0),days=Math.round((new Date(last[0])-new Date(s0))/864e5)+1; // 1일부터 마지막 기록일까지(그날 포함)
+  return{km,range:`${s0.slice(5)} ~ ${last[0].slice(5)} · 하루 ${num(km/days)} km`};
 }
 function vHome(c){
   const k=lastKm(c),lo=lastOdo(c),fc=fuelCalc(c),ev=events(c).slice(0,6);
@@ -774,7 +775,7 @@ function vHome(c){
   const mt=mountedTire(c);
   const mk=thisMonthKm(c);
   h+=`<div class="card" style="padding-left:24px;padding-right:24px"><div class="grid2" style="gap:24px"><div><h3>현재 누적 주행거리</h3><div class="big">${k===null?"아직 입력 안 함":num(k)+" km"}</div><div class="sub">${lo?esc(lo.date)+" 기준":"주행 메뉴에서 입력해 주세요"}</div>${evSorted().filter(e=>+e.yearCost>0).map(e=>{const x=eventStats(e,c).cars[0];return x&&x.since!=null?`<div class="k" style="margin-top:12px">${esc(e.name)} 이후</div><div class="v">${num(x.since)} km</div>`:""}).join("")}</div><div><div class="k">장착 중인 타이어</div><div class="v">${mt?esc(mt.brand):"없음"}</div>${mt?`<div class="k" style="margin-top:2px">${mt.size?esc(mt.size):"규격 확인 필요"}</div>`:""}<div class="k" style="margin-top:12px">이번 달 주행</div><div class="v">${mk?num(mk.km)+" km":"–"}</div><div class="k">${mk?mk.range:"이번 달 기록 없음"}</div></div></div></div>`;
-  h+=`<div class="card"><h3>차량 정보${c.plate?" · "+esc(c.plate):""}</h3>${c.notes?`<div class="sub">${esc(c.notes)}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn" data-act="editCar">정보 수정</button><button class="btn" data-act="photo">내 사진 올리기</button>${c.photo?`<button class="btn" data-act="photoReset">기본 사진으로</button>`:""}</div><div class="acts"><button class="btn dng" data-act="delCar">이 차 삭제</button></div><input type="file" accept="image/*" id="photoIn" hidden></div>`;
+  h+=`<div class="card"><h3>차량 정보${c.plate?" · "+esc(c.plate):""}</h3>${c.notes?`<div class="sub">${esc(c.notes)}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn" data-act="editCar">정보 수정</button><button class="btn" data-act="photo">내 사진 올리기</button>${c.photo?`<button class="btn" data-act="photoReset">기본 사진으로</button>`:""}</div><input type="file" accept="image/*" id="photoIn" hidden></div>`;
   h+=fuelCard(c);
   h+=nextCard(c)+`
   <div class="card"><h3>최근 기록</h3>`;
@@ -1146,7 +1147,6 @@ document.addEventListener("click",e=>{
       if(a==="addIns")c.ins.push({id:uid(),...o,premium:+o.premium||0});else Object.assign(i,o,{premium:+o.premium||0});save()})}
   else if(a==="delIns"){if(confirm("이 보험 기록을 삭제할까요?")){c.ins=c.ins.filter(x=>x.id!==id);save();render()}}
   else if(a==="editCar")form("차량 정보 수정",carFields(c),o=>{applyCar(c,o);save()});
-  else if(a==="delCar"){if(db.cars.length<2)return alert("마지막 차량은 삭제할 수 없습니다.");if(confirm("'"+c.nick+"' 의 모든 기록을 삭제할까요? 되돌릴 수 없습니다.")){db.cars=db.cars.filter(x=>x.id!==c.id);db.mounts=db.mounts.filter(m=>m.carId!==c.id);db.sel=db.cars[0].id;save();render()}}
   else if(a==="photo"){const f=$("#photoIn");f.onchange=()=>{if(f.files[0])openCrop(f.files[0],c);f.value=""};f.click()}
   else if(a==="photoReset"){if(confirm("올린 사진을 지우고 기본 사진으로 돌아갈까요?")){c.photo="";c.photoCredit="";save();render()}}
   else if(a==="export"){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=today().replace(/-/g,"")+"_차차차_백업.json";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
