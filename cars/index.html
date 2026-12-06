@@ -148,7 +148,8 @@ nav button.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;h
 .ar .sr{text-align:right;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .ar .km{font-size:15px;font-weight:600}.ar .km small{font-size:12px;font-weight:500;color:var(--t3)}
 .ar .go{font-size:12px;color:var(--accent);font-weight:600}
-.pgturn{position:fixed;z-index:11;overflow:hidden;background:var(--bg);pointer-events:none;backface-visibility:hidden;box-shadow:0 0 24px rgba(0,0,0,.35);will-change:transform}
+.pgslide{position:fixed;z-index:4;overflow:hidden;background:var(--bg);pointer-events:none;will-change:transform}
+#main{will-change:auto}
 html.turning,html.turning body{overflow-x:hidden}
 .cars.off{display:none}
 .lnk{display:block;margin:12px auto 0;border:0;background:none;color:var(--t2);font-size:13px;text-decoration:underline;text-underline-offset:3px}
@@ -752,14 +753,23 @@ function events(c){
   db.mounts.filter(m=>m.carId===c.id).forEach(m=>{const t=db.tires.find(x=>x.id===m.tireId);if(t)ev.push({d:m.date,ic:"타이어",t:t.brand+" 장착"})});
   return ev.sort((a,b)=>b.d.localeCompare(a.d));
 }
+function thisMonthKm(c){ // 이번 달 1일부터 마지막 기록까지 주행 km
+  if(!c.odo.length)return null;
+  const ym=today().slice(0,7),s0=ym+"-01",p=pts(c),last=p[p.length-1];
+  if(last[0]<s0)return null;
+  let a=kmAt(c,s0);if(a==null){const f=p.find(x=>x[0]>=s0);a=f?f[1]:null}
+  if(a==null)return null;
+  return{km:Math.max(Math.round(last[1]-a),0),range:`${s0.slice(5)} ~ ${last[0].slice(5)}`};
+}
 function vHome(c){
   const k=lastKm(c),lo=lastOdo(c),fc=fuelCalc(c),ev=events(c).slice(0,6);
   const empty=db.cars.every(x=>!x.odo.length&&!x.maint.length);
   let h=empty?`<div class="card"><h3>기록 가져오기</h3><div class="sub">저장해 둔 기록 파일(JSON)이 있으면 아래 [기록 불러오기]로 가져오세요. 처음이면 주행거리부터 입력하면 됩니다.</div><div class="acts"><button class="btn pri" data-act="import">기록 불러오기</button></div></div>`:"";
   h+=hero(c);
-  h+=`<div class="card"><h3>차량 정보${c.plate?" · "+esc(c.plate):""}</h3>${c.notes?`<div class="sub">${esc(c.notes)}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn" data-act="editCar">정보 수정</button><button class="btn" data-act="photo">내 사진 올리기</button>${c.photo?`<button class="btn" data-act="photoReset">기본 사진으로</button>`:""}</div><div class="acts"><button class="btn dng" data-act="delCar">이 차 삭제</button></div><input type="file" accept="image/*" id="photoIn" hidden></div>`;
   const mt=mountedTire(c);
-  h+=`<div class="card" style="padding-left:24px;padding-right:24px"><div class="grid2" style="gap:24px"><div><h3>현재 누적 주행거리</h3><div class="big">${k===null?"아직 입력 안 함":num(k)+" km"}</div><div class="sub">${lo?esc(lo.date)+" 기준":"주행 메뉴에서 입력해 주세요"}</div>${evSorted().filter(e=>+e.yearCost>0).map(e=>{const x=eventStats(e,c).cars[0];return x&&x.since!=null?`<div class="k" style="margin-top:12px">${esc(e.name)} 이후</div><div class="v">${num(x.since)} km</div>`:""}).join("")}</div><div><div class="k">장착 중인 타이어</div><div class="v">${mt?esc(mt.brand):"없음"}</div>${mt?`<div class="k" style="margin-top:2px">${mt.size?esc(mt.size):"규격 확인 필요"}</div>`:""}<div class="k" style="margin-top:12px">인도일</div><div class="v">${esc(c.delivered||"–")}</div><div class="k">${ageText(c.delivered)} 됨</div></div></div></div>`;
+  const mk=thisMonthKm(c);
+  h+=`<div class="card" style="padding-left:24px;padding-right:24px"><div class="grid2" style="gap:24px"><div><h3>현재 누적 주행거리</h3><div class="big">${k===null?"아직 입력 안 함":num(k)+" km"}</div><div class="sub">${lo?esc(lo.date)+" 기준":"주행 메뉴에서 입력해 주세요"}</div>${evSorted().filter(e=>+e.yearCost>0).map(e=>{const x=eventStats(e,c).cars[0];return x&&x.since!=null?`<div class="k" style="margin-top:12px">${esc(e.name)} 이후</div><div class="v">${num(x.since)} km</div>`:""}).join("")}</div><div><div class="k">장착 중인 타이어</div><div class="v">${mt?esc(mt.brand):"없음"}</div>${mt?`<div class="k" style="margin-top:2px">${mt.size?esc(mt.size):"규격 확인 필요"}</div>`:""}<div class="k" style="margin-top:12px">이번 달 주행</div><div class="v">${mk?num(mk.km)+" km":"–"}</div><div class="k">${mk?mk.range:"이번 달 기록 없음"}</div></div></div></div>`;
+  h+=`<div class="card"><h3>차량 정보${c.plate?" · "+esc(c.plate):""}</h3>${c.notes?`<div class="sub">${esc(c.notes)}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn" data-act="editCar">정보 수정</button><button class="btn" data-act="photo">내 사진 올리기</button>${c.photo?`<button class="btn" data-act="photoReset">기본 사진으로</button>`:""}</div><div class="acts"><button class="btn dng" data-act="delCar">이 차 삭제</button></div><input type="file" accept="image/*" id="photoIn" hidden></div>`;
   h+=fuelCard(c);
   h+=nextCard(c)+`
   <div class="card"><h3>최근 기록</h3>`;
@@ -925,6 +935,12 @@ function chgAfter(){
   }).catch(()=>{const e=$("#cmap");if(e&&!e._leaflet_id)e.innerHTML='<div class="empty" style="padding-top:120px">지도를 불러오지 못했어요. 아래 목록은 그대로 쓸 수 있어요.</div>'});
 }
 function naverGo(x){ // 네이버 지도 앱 길찾기(자동차, 키 없음). 앱이 없으면 네이버 지도 웹 길찾기
+  if(x.approx&&x.addr){ // 좌표가 대략인 충전소는 주소로 네이버 지도 검색 → 거기서 [길찾기]
+    const q=encodeURIComponent(x.addr.replace(/^(전남|광주|전북|서울|경기)\s+/,"")),ua0=navigator.userAgent,go0=u=>{try{(EMBED?window.top:window).location.href=u}catch(e){location.href=u}},web0=`https://map.naver.com/p/search/${q}`;
+    if(/Android/i.test(ua0))return go0(`intent://search?query=${q}&appname=blue10kp-ai.github.io#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web0)};end`);
+    if(/iPhone|iPad|iPod/i.test(ua0)){const t=Date.now();go0(`nmap://search?query=${q}&appname=blue10kp-ai.github.io`);setTimeout(()=>{if(!document.hidden&&Date.now()-t<3000)window.open(web0,"_blank")},1500);return}
+    return window.open(web0,"_blank");
+  }
   const nm=encodeURIComponent(x.name||"충전소"),q=`dlat=${x.lat}&dlng=${x.lng}&dname=${nm}&appname=blue10kp-ai.github.io`,
     web=`https://map.naver.com/index.nhn?elat=${x.lat}&elng=${x.lng}&etext=${nm}&menu=route&pathType=0`,ua=navigator.userAgent;
   const go=u=>{try{(EMBED?window.top:window).location.href=u}catch(e){location.href=u}};
@@ -956,40 +972,58 @@ async function chgSaveStart(){
     `<div class="sub" style="margin-top:4px">${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} · 오차 약 ${num(c.accuracy)} m · ${today()}</div>`);
 }
 
-/* ---------- 차 바꾸기: 좌우로 밀기 + 책장 넘기는 모양 (2026-12-06 사용자 지시) ----------
-   왼쪽으로 밀면 다음 차, 오른쪽으로 밀면 앞 차. 지금 화면을 복사한 종이가 책등(왼쪽/오른쪽 끝)을 축으로 넘어가고 그 밑에 새 차 화면이 있음 */
+/* ---------- 차 바꾸기: 아이폰처럼 옆으로 밀리기 (2026-12-06 사용자 지시) ----------
+   손가락을 따라 지금 화면이 옆으로 밀리고 옆에서 다른 차 화면이 따라 들어옴. 4분의 1 넘게(또는 빠르게) 밀면 넘어가고, 덜 밀면 제자리로 */
 let turning=false;
-function turnCar(toId,dir){
-  if(turning||!db||toId===db.sel)return;
-  const el=$("#main"),r=el.getBoundingClientRect(),reduce=(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}})();
-  let pg=null;
-  if(!reduce&&el.animate&&!el.hidden){
-    const hd=document.querySelector("header"),nv=$("#nav"),hb=hd&&hd.offsetParent?hd.getBoundingClientRect().bottom:0,nt=nv&&nv.offsetParent?nv.getBoundingClientRect().top:innerHeight,top=Math.max(r.top,hb),h=Math.min(r.bottom,nt)-top;
-    pg=document.createElement("div");pg.className="pgturn";pg.setAttribute("aria-hidden","true");
-    pg.style.cssText=`left:${r.left}px;top:${top}px;width:${r.width}px;height:${Math.max(h,0)}px;transform-origin:${dir>0?"left":"right"} center`;
-    const inner=el.cloneNode(true);inner.removeAttribute("id");inner.style.cssText=`position:absolute;left:0;top:${r.top-top}px;width:${r.width}px;margin:0`;
-    inner.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));pg.appendChild(inner);document.body.appendChild(pg);
-  }
-  db.sel=toId;save();render();scrollTo(0,0);
-  if(!pg)return;
-  turning=true;document.documentElement.classList.add("turning");
-  const a=pg.animate([{transform:"perspective(1400px) rotateY(0deg)",filter:"brightness(1)"},{transform:`perspective(1400px) rotateY(${dir>0?-105:105}deg)`,filter:"brightness(.55)"}],{duration:420,easing:"cubic-bezier(.45,.05,.55,.95)",fill:"forwards"});
-  el.animate([{opacity:.6},{opacity:1}],{duration:420,easing:"ease-out"});
-  const done=()=>{pg.remove();turning=false;document.documentElement.classList.remove("turning")};
-  a.finished.then(done,done);
+const EZ="cubic-bezier(.25,.8,.25,1)";
+function viewHtml(c){try{return({home:vHome,trip:vTrip,maint:vMaint,tire:vTire,ins:vIns,summary:vSummary}[view])(c)}catch(e){return""}}
+function mkPreview(toId){ // 옆에서 들어올 다른 차 화면(보기만, 누를 수 없음)
+  const el=$("#main"),r=el.getBoundingClientRect(),hd=document.querySelector("header"),hb=hd&&hd.offsetParent?hd.getBoundingClientRect().bottom:0,top=Math.max(r.top,hb);
+  const p=document.createElement("div");p.className="pgslide";p.setAttribute("aria-hidden","true");
+  p.style.cssText=`left:${r.left}px;top:${top}px;width:${r.width}px;height:${Math.max(innerHeight-top,0)}px`;
+  const inner=document.createElement("div");inner.className="wrap";inner.style.cssText="margin:0;max-width:none";
+  inner.innerHTML=viewHtml(db.cars.find(x=>x.id===toId));inner.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
+  p.appendChild(inner);document.body.appendChild(p);
+  return{p,r,top,sy:scrollY,W:r.width+24};
 }
+const noMotion=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
+function slideCar(toId,dir,dx0,P){
+  const el=$("#main"),html=document.documentElement;
+  if(!db||toId===db.sel){if(P)P.p.remove();return}
+  let did=false;const commit=()=>{if(did)return;did=true;db.sel=toId;save();render();scrollTo(0,P?Math.max(P.sy+P.r.top-P.top,0):0);el.getAnimations().forEach(a=>a.cancel());el.style.transform="";if(P)P.p.remove();turning=false;html.classList.remove("turning")};
+  if(noMotion()||!el.animate||el.hidden){P=P||null;commit();return}
+  P=P||mkPreview(toId);turning=true;html.classList.add("turning");
+  const W=P.W,left=Math.abs(-dir*W-dx0)/W,d=Math.round(160+180*left);
+  const a=el.animate([{transform:`translateX(${dx0}px)`},{transform:`translateX(${-dir*W}px)`}],{duration:d,easing:EZ,fill:"forwards"});
+  P.p.animate([{transform:`translateX(${dir*W+dx0}px)`},{transform:"translateX(0)"}],{duration:d,easing:EZ,fill:"forwards"});
+  el.style.transform="";P.p.style.transform="";
+  a.finished.then(commit,commit);setTimeout(commit,d+150); // 애니메이션 끝 알림이 안 와도 반드시 마무리
+}
+function turnCar(toId,dir){if(!turning)slideCar(toId,dir,0,null)}
 (function(){ // 손가락으로 좌우 밀기
-  let sx=0,sy=0,st=0,ok=false;
+  let sx=0,sy=0,st=0,state=0,dx=0,dir=0,toId=null,P=null; // state 1 = 판단 중, 2 = 옆으로 미는 중, -1 = 위아래 스크롤
+  const other=d=>{const n=db.cars.length,i=db.cars.findIndex(x=>x.id===db.sel);return db.cars[(i+d+n)%n].id};
   document.addEventListener("touchstart",e=>{
-    ok=false;if(e.touches.length!==1||!db||turning||view==="chg"||db.cars.length<2||$("#modal").innerHTML)return;
-    const t=e.target;if(!$("#main").contains(t)&&!$("#cars").contains(t))return;
+    state=0;if(e.touches.length!==1||!db||turning||view==="chg"||db.cars.length<2||$("#modal").innerHTML)return;
+    const t=e.target;if(!$("#main").contains(t))return;
     if(t.closest("input,textarea,select,.tw,.leaflet-container,.crop"))return;
-    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();ok=true},{passive:true});
-  document.addEventListener("touchend",e=>{
-    if(!ok)return;ok=false;const p=e.changedTouches[0],dx=p.clientX-sx,dy=p.clientY-sy;
-    if(Date.now()-st>800||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6)return;
-    const i=db.cars.findIndex(x=>x.id===db.sel),n=db.cars.length,d=dx<0?1:-1;
-    turnCar(db.cars[(i+d+n)%n].id,d)},{passive:true});
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();dx=0;state=1},{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(state<1)return;const t=e.touches[0];dx=t.clientX-sx;const dy=t.clientY-sy;
+    if(state===1){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+      if(Math.abs(dx)>Math.abs(dy)*1.2){state=2;document.documentElement.classList.add("turning");dir=dx<0?1:-1;toId=other(dir);P=mkPreview(toId)}else{state=-1;return}}
+    if(e.cancelable)e.preventDefault();
+    const nd=dx<0?1:-1;if(nd!==dir){dir=nd;const nt=other(dir);if(nt!==toId){toId=nt;P.p.remove();P=mkPreview(toId)}}
+    $("#main").style.transform=`translateX(${dx}px)`;P.p.style.transform=`translateX(${dir*P.W+dx}px)`},{passive:false});
+  const end=()=>{
+    if(state!==2){state=0;return}state=0;const el=$("#main"),fast=Date.now()-st<300&&Math.abs(dx)>40;
+    if(Math.abs(dx)>P.r.width*.25||fast){slideCar(toId,dir,dx,P);return}
+    turning=true;const q=P,dd=dir;
+    const a=el.animate([{transform:`translateX(${dx}px)`},{transform:"translateX(0)"}],{duration:220,easing:EZ});
+    q.p.animate([{transform:`translateX(${dd*q.W+dx}px)`},{transform:`translateX(${dd*q.W}px)`}],{duration:220,easing:EZ,fill:"forwards"});
+    el.style.transform="";q.p.style.transform=`translateX(${dd*q.W}px)`;
+    let dn=false;const f=()=>{if(dn)return;dn=true;el.getAnimations().forEach(x=>x.cancel());q.p.remove();turning=false;document.documentElement.classList.remove("turning")};a.finished.then(f,f);setTimeout(f,370)};
+  document.addEventListener("touchend",end,{passive:true});document.addEventListener("touchcancel",end,{passive:true});
 })();
 
 /* ---------- 동작 ---------- */
