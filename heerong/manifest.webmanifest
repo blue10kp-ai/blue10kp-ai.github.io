@@ -1,0 +1,17 @@
+{
+ "name": "heerong",
+ "short_name": "heerong",
+ "description": "내용을 주면 프롬프트대로 글을 써 주고 HWPX로 저장",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#111113",
+ "theme_color": "#111113",
+ "lang": "ko",
+ "icons": [
+  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}

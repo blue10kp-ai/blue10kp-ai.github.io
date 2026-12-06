@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>heerong</title>
+<meta name="description" content="내용을 주면 프롬프트대로 글을 써 주고 HWPX로 저장">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="heerong">
+<script>
+/* 그리기 전에 화면 모드 정하기(깜빡임 방지). 기본 다크, 말만해요 안이면 theme= 값 */
+(function(){var t="dark";try{var m=location.search.match(/[?&]theme=(dark|light)/);if(m)t=m[1];else{var s=localStorage.getItem("sseojwo.theme");if(s==="light")t="light"}}catch(e){}document.documentElement.setAttribute("data-theme",t)})();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<style>
+:root{
+  --bg:#111113;--s1:#18181b;--s2:#202024;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);
+  --t1:#ececee;--t2:#a3a3a9;--t3:#6f6f76;
+  --ink:#d6654a;
+  --paper:#f2eee5;--paperInk:#2b2824;--paperMuted:#8a8378;
+  --goBg:#ececee;--goFg:#141416;
+  --r-ctl:10px;--r-card:14px;--ease:cubic-bezier(.2,.7,.2,1);
+}
+html[data-theme="light"]{
+  --bg:#f6f5f2;--s1:#ffffff;--s2:#efeee9;--line:rgba(20,20,22,.09);--line2:rgba(20,20,22,.18);
+  --t1:#1b1b1d;--t2:#55555b;--t3:#8b8b91;
+  --ink:#b9472d;
+  --paper:#fbf9f4;--paperInk:#2b2824;--paperMuted:#8a8378;
+  --goBg:#1b1b1d;--goFg:#f6f5f2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg)}
+body{color:var(--t1);font-family:Pretendard,system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.app{max-width:390px;margin:0 auto;min-height:100vh;padding:0 16px calc(120px + env(safe-area-inset-bottom))}
+html.embed .app{padding-top:56px}
+html.embed .top{display:none}
+
+/* 로그인 (차차차 모양) */
+.login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.login h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.login h1 i{font-style:normal;color:var(--ink)}
+.login p{color:var(--t2);font-size:14px}
+.login .lm{min-height:20px;font-size:13px;color:var(--t3);margin-top:8px}
+.login .lm.err{color:#e0806a}
+.btn{height:44px;min-width:240px;padding:0 20px;border-radius:var(--r-ctl);border:1px solid var(--line2);font-size:15px;font-weight:500}
+.btn.pri{background:var(--goBg);color:var(--goFg);border-color:transparent}
+
+/* 머리줄 */
+.top{height:52px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.logo i{font-style:normal;color:var(--ink)}
+.top .r{display:flex;align-items:center;gap:4px}
+#sync{font-size:11px;color:var(--t3)}
+#sync.fail{color:#e0806a}
+.ic{width:36px;height:36px;display:grid;place-items:center;color:var(--t2);border-radius:var(--r-ctl)}
+
+.lab{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--t3);margin:16px 0 8px}
+.lab button{color:var(--t2);font-size:12px;padding:2px 0}
+
+/* 프롬프트 칩 */
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:32px;padding:0 12px;border-radius:8px;background:var(--s1);border:1px solid var(--line);color:var(--t2);font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.chip.on{background:var(--s2);color:var(--t1);border-color:var(--line2)}
+.chip.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.chip.add{color:var(--t3)}
+.chip.add svg.i{width:14px;height:14px}
+.instr{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:var(--r-ctl);background:var(--s1);border:1px solid var(--line);font-size:12.5px;color:var(--t2);line-height:1.55;white-space:pre-wrap}
+.instr b{font-weight:500;color:var(--t1)}
+
+/* 내용 입력 */
+.box{border-radius:var(--r-card);background:var(--s1);border:1px solid var(--line)}
+.box textarea{display:block;width:100%;min-height:120px;resize:none;background:none;border:0;outline:0;color:var(--t1);font:inherit;font-size:14px;padding:12px 12px 4px;line-height:1.6}
+.box textarea::placeholder{color:var(--t3)}
+.boxbar{display:flex;align-items:center;gap:4px;padding:4px 6px 6px}
+.tool{height:28px;padding:0 8px;border-radius:8px;color:var(--t3);display:flex;align-items:center;gap:4px;font-size:12px}
+.tool svg.i{width:16px;height:16px}
+.tool.rec{color:var(--ink)}
+.count{margin-left:auto;padding-right:6px;font-size:11px;color:var(--t3);font-variant-numeric:tabular-nums}
+
+/* 길이 + 써줘 */
+.row{display:flex;gap:8px;margin-top:8px;align-items:center}
+.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-ctl);padding:2px}
+.seg button{height:30px;padding:0 10px;border-radius:8px;font-size:12.5px;color:var(--t3)}
+.seg button.on{background:var(--s2);color:var(--t1)}
+.go{margin-left:auto;height:36px;padding:0 16px;border-radius:var(--r-ctl);background:var(--goBg);color:var(--goFg);font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px}
+.go svg.i{width:16px;height:16px}
+.go:disabled{opacity:.5}
+
+/* 결과 = 종이 한 장 */
+.paper{margin-top:20px;border-radius:var(--r-card);background:var(--paper);color:var(--paperInk);padding:16px 16px 12px;box-shadow:0 1px 0 rgba(255,255,255,.04),0 8px 24px rgba(0,0,0,.35)}
+html[data-theme="light"] .paper{box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px rgba(0,0,0,.07);border:1px solid rgba(43,40,36,.08)}
+.paper .meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--paperMuted);margin-bottom:10px;font-variant-numeric:tabular-nums}
+.paper .meta .stamp{display:inline-flex;align-items:center;gap:5px;color:var(--ink);white-space:nowrap}
+.paper .meta .stamp::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.paper .meta .sv{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paper h2{font-size:15px;font-weight:600;margin-bottom:8px}
+.paper .body p{font-size:14.5px;line-height:1.75;letter-spacing:-.005em;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.paper .body p+p{margin-top:8px}
+.paper .body p.l1{font-weight:600;margin-top:12px}
+.paper .wait{font-size:14px;color:var(--paperMuted);padding:8px 0}
+.pact{display:flex;gap:4px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(43,40,36,.1)}
+.pact button{height:30px;padding:0 10px;border-radius:8px;font-size:12.5px;color:#5d574e;display:flex;align-items:center;gap:5px}
+.pact button svg.i{width:15px;height:15px}
+.pact .main{background:var(--paperInk);color:var(--paper);margin-left:auto}
+.pact button:disabled{opacity:.45}
+
+/* 고쳐 달라는 한 줄 */
+.fix{margin-top:8px;display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 12px;border-radius:var(--r-ctl);background:var(--s1);border:1px solid var(--line)}
+.fix input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--t1);font:inherit;font-size:13px}
+.fix input::placeholder{color:var(--t3)}
+.send{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--s2);color:var(--t2)}
+.send svg.i{width:16px;height:16px}
+
+/* 최근 */
+.list{border-radius:var(--r-card);background:var(--s1);border:1px solid var(--line)}
+.item{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;text-align:left}
+.item+.item{border-top:1px solid var(--line)}
+.item .t{flex:1;min-width:0}
+.item .t div{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t small{display:block;font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item time{font-size:11px;color:var(--t3);font-variant-numeric:tabular-nums;flex:none}
+.empty{padding:16px 12px;font-size:12.5px;color:var(--t3)}
+
+/* 시트(아래에서 올라오는 창) */
+.dim{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);animation:fade .15s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;max-width:420px;margin:0 auto;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));animation:rise .2s var(--ease)}
+.sheet h3{font-size:15px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+.sheet h3 small{font-size:12px;font-weight:400;color:var(--t3)}
+.fld{display:block;margin-bottom:12px}
+.fld span{display:block;font-size:12px;color:var(--t3);margin-bottom:6px}
+.fld input,.fld textarea{display:block;width:100%;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-ctl);color:var(--t1);font:inherit;font-size:14px;padding:10px 12px;outline:0}
+.fld textarea{min-height:140px;resize:vertical;line-height:1.55}
+.foot{display:flex;gap:8px;margin-top:16px}
+.foot .sp{flex:1}
+.fbtn{height:38px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--line);font-size:13.5px;color:var(--t2)}
+.fbtn.pri{background:var(--goBg);color:var(--goFg);border-color:transparent;font-weight:600}
+.fbtn.del{color:#e0806a}
+html.embed .sheet .foot{padding-right:88px}
+.prow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.prow:first-of-type{border-top:0}
+.prow .pick{flex:1;min-width:0;text-align:left;padding:10px 0}
+.prow .pick div{font-size:14px}
+.prow .pick small{display:block;font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow.on .pick div{color:var(--ink)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:8px 0;border-top:1px solid var(--line);text-align:left;font-size:14px}
+.set:first-of-type{border-top:0}
+.set .v{font-size:12.5px;color:var(--t3);text-align:right}
+.set .v.ok{color:var(--t2)}
+.help{font-size:13px;color:var(--t2);line-height:1.65}
+.help p+p{margin-top:8px}
+.help b{color:var(--t1);font-weight:500}
+.note{font-size:12px;color:var(--t3);margin-top:12px;line-height:1.55}
+
+.toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:50;max-width:390px;margin:0 auto;background:var(--t1);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:13.5px;display:flex;align-items:center;gap:12px;animation:rise .18s var(--ease)}
+.toast button{margin-left:auto;color:var(--bg);font-weight:600;text-decoration:underline;font-size:13.5px}
+html.embed .toast{right:104px}
+@keyframes rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.spin{animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* 메뉴 2개 */
+.tabs{display:flex;gap:6px;margin-top:4px}
+.tabs .chip{height:34px;padding:0 14px;font-size:13.5px}
+/* 자료 파일 */
+.files{border-radius:var(--r-card);background:var(--s1);border:1px solid var(--line)}
+.frow{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 8px 8px 12px}
+.frow+.frow{border-top:1px solid var(--line)}
+.fico{width:32px;height:34px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font-size:9.5px;font-weight:600;color:var(--t2);letter-spacing:.02em;flex:none}
+.fico.pdf{color:#e0806a}
+.frow .t{flex:1;min-width:0}
+.frow .t div{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .t small{display:block;font-size:11px;color:var(--t3);font-variant-numeric:tabular-nums}
+.x{width:28px;height:28px;display:grid;place-items:center;color:var(--t3);border-radius:8px;flex:none}
+.x svg.i{width:15px;height:15px}
+.addf{display:flex;align-items:center;gap:6px;width:100%;height:40px;padding:0 12px;border-top:1px dashed var(--line2);color:var(--t2);font-size:12.5px}
+.addf svg.i{width:15px;height:15px}
+.addf small{margin-left:auto;color:var(--t3);font-size:11px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:96px;border-radius:var(--r-card);border:1px dashed var(--line2);background:var(--s1);color:var(--t2);font-size:13px}
+.drop svg.i{width:18px;height:18px;color:var(--t3)}
+.drop small{color:var(--t3);font-size:11.5px}
+.dropon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:120px;border-radius:var(--r-card);border:1.5px dashed var(--ink);background:color-mix(in srgb,var(--ink) 8%,var(--s1));color:var(--t1);font-size:13.5px}
+.dropon svg.i{color:var(--ink);width:22px;height:22px}
+.dropon small{color:var(--t3);font-size:11.5px}
+.hint{font-size:11.5px;color:var(--t3);font-variant-numeric:tabular-nums}
+/* 문서 미리보기 */
+.paper .doc-t{text-align:center;font-size:16px;font-weight:600;padding:4px 0 10px;border-bottom:1px solid rgba(43,40,36,.15);margin-bottom:10px}
+.paper .body.doc p{font-size:14px;line-height:1.7}
+.paper .body.doc p+p{margin-top:2px}
+.paper .body.doc p.l1{font-weight:600;margin-top:10px}
+.paper .body.doc p.gap{margin-top:10px}
+.pact button{padding:0 8px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 12v6M9 15l3 3 3-3"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="i-load" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></symbol>
+<symbol id="i-attach" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 13h6M9 17h6"/></symbol>
+</defs></svg>
+
+<section id="login" class="login">
+  <h1>heerong<i>.</i></h1>
+  <p>자료를 주면 한글 문서로 만들어 드려요</p>
+  <div class="lm" id="lmsg">확인 중…</div>
+  <button class="btn pri" id="loginBtn" hidden>Google 계정으로 로그인</button>
+  <button class="btn" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
+</section>
+
+<div class="app" id="main" hidden>
+  <header class="top">
+    <div class="logo">heerong<i>.</i></div>
+    <div class="r"><span id="sync"></span><button class="ic" data-act="settings" aria-label="설정"><svg class="i"><use href="#i-gear"/></svg></button></div>
+  </header>
+
+  <div class="tabs" id="tabs" role="tablist"><button class="chip" data-tab="hwpx" role="tab">hwpx 생성</button><button class="chip" data-tab="text" role="tab">학부모 안내문자</button></div>
+
+  <section id="paneH">
+    <div class="lab"><span>자료 파일</span><button data-act="clearFiles" id="clrF" hidden>모두 빼기</button></div>
+    <div id="files"></div>
+    <input type="file" id="fileIn" multiple hidden accept=".pdf,.hwpx,.hwp,.docx,.txt,.md,.csv,image/*">
+    <div class="lab"><span>무엇을 만들까요</span><button data-act="clearReq">지우기</button></div>
+    <div class="box">
+      <textarea id="req" placeholder="예: 첨부한 작년 계획서 틀을 살려 2027학년도 계획서로 새로 써 줘"></textarea>
+      <div class="boxbar">
+        <button class="tool" data-act="paste" data-tgt="req"><svg class="i"><use href="#i-clip"/></svg>붙여넣기</button>
+        <button class="tool" data-act="voice" data-tgt="req"><svg class="i"><use href="#i-mic"/></svg><span>말로</span></button>
+        <span class="count" id="reqCnt">0자</span>
+      </div>
+    </div>
+    <div class="row"><span class="hint" id="fHint">자료 없이 요청만으로도 돼요</span><button class="go" data-act="make" id="makeBtn"><svg class="i"><use href="#i-doc"/></svg>HWPX 만들기</button></div>
+  </section>
+
+  <section id="paneT" hidden>
+    <button class="instr" id="instr" data-act="editPrompt" aria-label="지시 고치기"></button>
+    <div class="lab"><span>내용</span><button data-act="clear">지우기</button></div>
+    <div class="box">
+      <textarea id="src" placeholder="쓸 내용을 적거나 붙여넣으세요"></textarea>
+      <div class="boxbar">
+        <button class="tool" data-act="paste" data-tgt="src"><svg class="i"><use href="#i-clip"/></svg>붙여넣기</button>
+        <button class="tool" data-act="voice" data-tgt="src"><svg class="i"><use href="#i-mic"/></svg><span>말로</span></button>
+        <span class="count" id="cnt">0자</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="seg" id="seg"><button data-len="short">짧게</button><button data-len="mid">보통</button><button data-len="long">길게</button></div>
+      <button class="go" data-act="write" id="goBtn"><svg class="i"><use href="#i-pen"/></svg>써줘</button>
+    </div>
+  </section>
+
+  <div id="out"></div>
+
+  <div class="lab" style="margin-top:24px"><span id="histLab">최근 만든 문서</span><button data-act="allHist">전체</button></div>
+  <div class="list" id="hist"></div>
+</div>
+<div id="layer"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="클로드AI.js?v=2"></script>
+<script>
+"use strict";
+/* ===== 설정 (여기만 고치면 됩니다) ===== */
+const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용할 구글 계정(소문자). 화면 보호용, 실제 보호는 각자의 Drive 권한
+const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
+const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
+const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
+const VER="5 · hwpx 생성 메뉴 (2026-12-07)";
+/* ===== 끝 ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const p2=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
+const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const EMBED=/[?&]embed=1(&|$)/.test(location.search);
+if(EMBED)document.documentElement.classList.add("embed");
+const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&/[?&]demo=1/.test(location.search); // 내 컴퓨터 확인용(로그인·Drive·AI 없음)
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+
+/* ---------- 메뉴 2개 ---------- */
+const TABS={hwpx:"hwpx 생성",text:"학부모 안내문자"};
+const PARENT_INST="학부모에게 보낼 안내문자로. 존댓말, 3~5문장, 이모지 없이. 날짜·시간·준비물이 있으면 따로 한 줄씩. 끝에 \"궁금하신 점은 담임에게 연락 주세요\" 넣기";
+const LEN={short:"짧게(핵심만, 되도록 짧게)",mid:"보통 길이",long:"길게(빠짐없이 자세히)"};
+
+/* ---------- 자료 ----------
+   설정 파일(내 드라이브/써줘/써줘_설정.json): {v:2, tab, pinst, len, dark, mailTo, hist:[{id,ts,kind,pname,title,text,req,file,fileId,link}]}
+   결과 HWPX는 내 드라이브/써줘/결과/YYYYMMDD - 제목.hwpx (폴더 이름은 예전 그대로) */
+let db=null,dirty=false,me="";
+function norm(d){
+  d=d&&typeof d==="object"?d:{};
+  d.v=2;
+  delete d.prompts;delete d.cur;delete d.ownKey; // 예전 프롬프트 8개는 쓰지 않음
+  d.tab=d.tab==="text"?"text":"hwpx";
+  d.pinst=typeof d.pinst==="string"&&d.pinst.trim()?d.pinst:PARENT_INST;
+  d.len=LEN[d.len]?d.len:"mid";
+  d.dark=typeof d.dark==="boolean"?d.dark:true;
+  d.mailTo=typeof d.mailTo==="string"?d.mailTo:"";
+  d.hist=Array.isArray(d.hist)?d.hist.filter(h=>h&&h.text).slice(0,60).map(h=>({...h,kind:h.kind==="hwpx"?"hwpx":"text"})):[];
+  return d;
+}
+const curPrompt=()=>({id:"parent",name:TABS.text,inst:db.pinst});
+
+/* ---------- 화면 모드 (기본 다크, embed면 말만해요 값) ---------- */
+let embTheme=(location.search.match(/[?&]theme=(dark|light)/)||[])[1]||"";
+function applyTheme(){
+  const t=embTheme||(db?(db.dark?"dark":"light"):(lsGet("sseojwo.theme")==="light"?"light":"dark"));
+  document.documentElement.setAttribute("data-theme",t);
+  if(!EMBED)lsSet("sseojwo.theme",t);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute("content",t==="dark"?"#111113":"#f6f5f2"));
+}
+
+/* ---------- 말만해요와 연결 ---------- */
+function canBack(){return !!LAYER}
+function reportWhere(){
+  if(!EMBED||window.parent===window||!db)return;
+  const w=LAYER&&LAYER.kind==="set"?{go:"settings"}:{go:"home"};
+  try{window.parent.postMessage({type:"blue10kp-where",app:"sseojwo",go:w.go,q:"",kind:"",id:"",canBack:canBack()},location.origin)}catch(e){}
+}
+let lastLift=-1;
+function fabLift(){
+  if(!EMBED||window.parent===window)return;
+  let lift=0;const H=innerHeight;
+  document.querySelectorAll(".sheet .foot .fbtn").forEach(b=>{const r=b.getBoundingClientRect();if(r.height>0&&r.bottom>0&&r.top<H)lift=Math.max(lift,Math.round(H-r.top))});
+  if(lift===lastLift)return;lastLift=lift;
+  try{window.parent.postMessage({type:"blue10kp-fab",lift},location.origin)}catch(e){}
+}
+window.addEventListener("resize",()=>fabLift());
+function hashGo(){try{const u=new URLSearchParams(location.hash.replace(/^#/,""));return u.get("go")?{go:u.get("go"),q:u.get("q")||""}:null}catch(e){return null}}
+let pendingGo=hashGo();
+function cleanHash(){try{if(location.hash)history.replaceState(history.state,"",location.pathname+location.search)}catch(e){}}
+window.blue10kpGo=function(o){
+  o=o||{};
+  if(!db){pendingGo=o;return}
+  closeLayer();
+  if(o.go==="settings")openSettings();
+  else if(o.q){$("#src").value=String(o.q);onSrc()}
+  cleanHash();
+};
+function runPendingGo(){if(pendingGo&&db){const o=pendingGo;pendingGo=null;window.blue10kpGo(o)}}
+window.addEventListener("message",e=>{
+  if(e.origin!==location.origin||e.source!==window.parent)return;
+  const d=e.data;if(!d)return;
+  if(d.type==="blue10kp-back"){closeLayer();return}
+  if(d.type==="blue10kp-theme"){if(d.theme==="dark"||d.theme==="light"){embTheme=d.theme;applyTheme()}return}
+  if(d.type==="blue10kp-go")window.blue10kpGo({go:String(d.go||""),q:String(d.q||"")});
+});
+window.addEventListener("hashchange",()=>{const o=hashGo();if(o)window.blue10kpGo(o)});
+
+/* ---------- 구글 로그인 (공통 출입증 blue10kp.gauth, 오전 6시 일괄 로그아웃) ---------- */
+const GA="blue10kp.gauth",GAC="sseojwo.gaccount",FID_KEY="sseojwo.fid",AM6="blue10kp.gauth.am6";
+const DRIVEFILE="https://www.googleapis.com/auth/drive.file";
+const SUPER={[DRIVEFILE]:["https://www.googleapis.com/auth/drive"]};
+let gTok=null,pend=null,gaSeen=false;
+const allowedEm=e=>ALLOWED.map(x=>x.toLowerCase()).includes(String(e||"").toLowerCase());
+const hasScope=(sc,need)=>sc.includes(need)||(SUPER[need]||[]).some(x=>sc.includes(x));
+function readGa(){try{const g=JSON.parse(lsGet(GA)||"null");return g&&typeof g.token==="string"&&+g.exp&&Array.isArray(g.scopes)?g:null}catch(e){return null}}
+function writeGa(token,exp,scopes,email,login){ // 같은 출입증을 다시 쓸 때 모르는 칸은 그대로 둠
+  const o=readGa(),keep=o&&o.token===token?o:{};
+  lsSet(GA,JSON.stringify({...keep,v:1,token,exp,scopes,email:email||"",login:login||keep.login||Date.now()}));gaSeen=!!readGa();
+}
+const gaFresh=g=>!!g&&g.exp>Date.now()+120000;
+const gaScopeOk=g=>!!g&&hasScope(g.scopes,DRIVEFILE);
+function storedTok(){const g=readGa();return gaFresh(g)&&gaScopeOk(g)?g.token:null}
+function clearTok(t){const g=readGa();if(g&&(!t||g.token===t))lsDel(GA);gTok=null}
+const gAcct=()=>{const g=readGa();return(g&&g.email)||lsGet(GAC)||""};
+const gLoginAt=a=>a&&a.login>0?a.login:a?a.exp-3600000:0;
+function am6Cut(){const d=new Date(),c=new Date(d.getFullYear(),d.getMonth(),d.getDate(),6,0,0);if(d<c)c.setDate(c.getDate()-1);return +c}
+const am6Today=()=>{const d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
+const am6Pending=()=>lsGet(AM6)===am6Today();
+function am6Check(){
+  if(DEMO)return false;
+  const a=readGa();
+  if(!a||gLoginAt(a)>=am6Cut())return false;
+  lsDel(GA);lsSet(AM6,am6Today());gTok=null;
+  if(db){resetData();showLogin("오전 6시가 지나 로그아웃되었습니다. 다시 로그인해 주세요.",false)}
+  return true;
+}
+function requestTok(prompt,noHint,scope){
+  return new Promise((res,rej)=>{
+    const g=window.google&&google.accounts&&google.accounts.oauth2;
+    if(!g)return rej(new Error("구글 로그인 모듈을 불러오지 못했습니다. 잠시 후 다시 시도하세요."));
+    const c=g.initTokenClient({client_id:GCLIENT,scope:scope||GSCOPE,include_granted_scopes:true,hint:noHint?undefined:(gAcct()||undefined),
+      callback:r=>{
+        if(r.error)return rej(new Error("구글 연결 실패: "+r.error));
+        const sc=String(r.scope||"").split(/\s+/).filter(Boolean);
+        if(!hasScope(sc,DRIVEFILE))return rej(new Error("Google Drive 권한을 허용해야 합니다. 다시 로그인하면서 모든 항목에 체크해 주세요."));
+        pend={exp:Date.now()+(r.expires_in||3600)*1000,scopes:sc,login:Date.now()};
+        gTok=r.access_token;res(r.access_token);
+      },
+      error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"구글 로그인 창이 닫혔습니다.":"구글 로그인 창을 열 수 없습니다. 팝업 차단을 확인하세요."))});
+    c.requestAccessToken({prompt:prompt==null?"":prompt});
+  });
+}
+async function gfetch(url,opt,as,retry){ // as: undefined=json, true=text
+  const t=gTok||storedTok();if(!t)throw new Error("GOOGLE_AUTH");
+  const o=opt||{},r=await fetch(url,{...o,headers:{Authorization:"Bearer "+t,...(o.headers||{})},cache:"no-store"});
+  if(r.status===401){
+    const n=storedTok();
+    if(n&&n!==t&&!retry){gTok=n;return gfetch(url,opt,as,true)}
+    clearTok(t);throw new Error("GOOGLE_AUTH");
+  }
+  if(!r.ok)throw new Error("Drive "+r.status+": "+(await r.text()).slice(0,160));
+  if(r.status===204)return null;
+  return as?r.text():r.json();
+}
+function gaSync(){
+  if(DEMO||!db)return;
+  if(am6Check())return;
+  const g=readGa();
+  if(g){gaSeen=true;if(g.token!==gTok&&gaFresh(g)&&gaScopeOk(g)&&allowedEm(g.email)&&(!me||g.email.toLowerCase()===me))gTok=g.token;return}
+  if(gaSeen&&!dirty){gaSeen=false;gTok=null;resetData();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)gaSync()});
+window.addEventListener("focus",gaSync);
+setInterval(()=>{if(!DEMO)am6Check()},60000);
+
+/* ---------- 내 Google Drive (써줘/써줘_설정.json, 써줘/결과) ---------- */
+const DAPI="https://www.googleapis.com/drive/v3",DUP="https://www.googleapis.com/upload/drive/v3";
+let fileId=null,folderId=null,resultDir=null,lastMod=null,saving=false,again=false,retryT=null,saveT=null;
+function resetData(){db=null;dirty=false;fileId=null;folderId=null;resultDir=null;lastMod=null;me="";aiSt=null;R=null}
+const qv=x=>String(x).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+async function dFind(parent,name,folder){
+  const q="'"+qv(parent)+"' in parents and name='"+qv(name)+"' and trashed=false"+(folder?" and mimeType='application/vnd.google-apps.folder'":"");
+  const d=await gfetch(DAPI+"/files?pageSize=10&fields="+encodeURIComponent("files(id,name,modifiedTime)")+"&q="+encodeURIComponent(q));
+  return(d.files||[])[0]||null;
+}
+async function mkFolder(name,parent){return gfetch(DAPI+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parent]})})}
+async function dFolder(create){
+  if(folderId)return folderId;
+  let f=await dFind("root",DRIVE_DIR,true);
+  if(!f){if(!create)return null;f=await mkFolder(DRIVE_DIR,"root")}
+  return folderId=f.id;
+}
+async function dResultDir(){if(resultDir)return resultDir;const fo=await dFolder(true);let d=await dFind(fo,RESULT_DIR,true);if(!d)d=await mkFolder(RESULT_DIR,fo);return resultDir=d.id}
+const cachedFid=()=>{try{return JSON.parse(lsGet(FID_KEY)||"null")}catch(e){return null}};
+const cacheFid=()=>lsSet(FID_KEY,JSON.stringify({file:fileId,folder:folderId,acct:gAcct()}));
+const parseDoc=t=>JSON.parse(String(t).replace(/^﻿/,""));
+async function loadDrive(){
+  const c=cachedFid();
+  if(c&&c.file&&c.acct===gAcct()){ // 지난번 파일 번호로 바로 읽기(빠르게)
+    try{
+      const [meta,txt]=await Promise.all([gfetch(DAPI+"/files/"+c.file+"?fields=modifiedTime,trashed"),gfetch(DAPI+"/files/"+c.file+"?alt=media",null,true)]);
+      if(!meta.trashed){fileId=c.file;folderId=c.folder||null;lastMod=meta.modifiedTime;return parseDoc(txt)}
+    }catch(e){if(e.message==="GOOGLE_AUTH")throw e}
+  }
+  const fo=await dFolder(false);if(!fo)return null;
+  const f=await dFind(fo,CFG_FILE,false);if(!f)return null;
+  fileId=f.id;lastMod=f.modifiedTime;cacheFid();
+  return parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
+}
+function setSync(st){const el=$("#sync");if(!el)return;el.className=st==="fail"?"fail":"";el.textContent=st==="saving"?"저장 중":st==="fail"?"저장 안 됨":""}
+function save(){if(DEMO)return;dirty=true;setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),600)}
+async function driveSave(force){
+  if(DEMO||!db||!dirty&&!force)return;
+  if(saving){again=true;return}
+  saving=true;clearTimeout(retryT);
+  try{
+    if(!fileId){const fo0=await dFolder(true),f=await dFind(fo0,CFG_FILE,false);if(f){fileId=f.id;lastMod=f.modifiedTime;cacheFid()}}
+    const body=JSON.stringify(db);let meta;
+    if(fileId){
+      if(!force){
+        const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
+        if(lastMod&&cur.modifiedTime!==lastMod&&!confirm("다른 기기에서 설정이 바뀌었어요.\n확인 = 지금 화면 것으로 덮어쓰기\n취소 = 드라이브에 있는 것 불러오기")){
+          const d=await loadDrive();if(d){db=norm(d);dirty=false;setSync("ok");applyTheme();render()}return;
+        }
+      }
+      meta=await gfetch(DUP+"/files/"+fileId+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+    }else{
+      const fo=await dFolder(true),bd="sj"+uid();
+      const mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:CFG_FILE,parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
+      meta=await gfetch(DUP+"/files?uploadType=multipart&fields=id,modifiedTime",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp});
+      fileId=meta.id;cacheFid();
+    }
+    lastMod=meta.modifiedTime;dirty=false;setSync("ok");
+  }catch(e){
+    setSync("fail");
+    if(e.message==="GOOGLE_AUTH")showLogin("로그인이 만료되었습니다. 다시 로그인하면 저장되지 않은 것이 자동으로 저장됩니다.");
+    else retryT=setTimeout(()=>driveSave(),15000);
+  }finally{saving=false;if(again){again=false;driveSave()}}
+}
+async function uploadBlob(name,blob,mime,parent){
+  const meta={name,parents:[parent],mimeType:mime};
+  const fd=new FormData();
+  fd.append("metadata",new Blob([JSON.stringify(meta)],{type:"application/json"}));
+  fd.append("file",blob,name);
+  return gfetch(DUP+"/files?uploadType=multipart&fields=id,name,webViewLink",{method:"POST",body:fd});
+}
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+
+/* ---------- Claude (공통 중계 서버, app\_공통\클로드AI.js. 키는 서버에만) ---------- */
+const OUT_SCHEMA={type:"object",properties:{title:{type:"string"},text:{type:"string"}},required:["title","text"],additionalProperties:false};
+let aiSt=null; // 마지막 결과 {ok:true} 또는 {ok:false,why}
+async function claude(q){ // q: {prompt} 또는 {messages}, 그 밖 옵션
+  let r;
+  try{r=await ClaudeAI.ask({app:"sseojwo",schema:OUT_SCHEMA,maxTokens:16000,effort:"medium",timeoutMs:300000,token:storedTok()||gTok||undefined,...q})}
+  catch(e){const m=e.status===401?"GOOGLE_AUTH":e.message;aiSt={ok:false,why:m==="GOOGLE_AUTH"?"로그인이 만료되었어요":m};throw new Error(m)}
+  aiSt={ok:true};
+  const o=r.data||{title:"",text:r.text||""};
+  return{title:String(o.title||"").trim(),text:String(o.text||"").replace(/\*\*/g,"").replace(/^#+\s*/gm,"").trim(),cut:!!r.cut};
+}
+/* 민감 숫자·이메일은 자리표시로 바꿔 보내고 받은 뒤 되돌림 */
+function mask(t,map0){ // map0을 주면 번호를 이어 붙임(여러 글을 한 번에 보낼 때)
+  const map=map0||[];let n=map.length;
+  t=String(t).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g,m=>{const k="[이메일"+(++n)+"]";map.push([k,m]);return k})
+    .replace(/\d{6}\s*-\s*[1-4]\d{6}|\d{2,4}-\d{3,4}-\d{4}|01\d\s?\d{3,4}\s?\d{4}|\d{3,6}-\d{2,6}-\d{2,8}(-\d{1,6})?|\d{10,}/g,m=>{const k="[번호"+(++n)+"]";map.push([k,m]);return k});
+  return{t,map};
+}
+const unmask=(t,map)=>map.reduce((s,[k,v])=>s.split(k).join(v),String(t));
+const RULES="규칙: 내용에 없는 사실(이름·날짜·숫자·장소)을 지어내지 마라. 모르는 칸은 비우거나 '○○'로 둔다. 마크다운 기호(**, #, 표)는 쓰지 마라. 문단 사이는 빈 줄 하나. 항목이 필요하면 지시에 맞는 부호(1. 가. 1) 가) -)를 줄 맨 앞에 쓴다. [이메일1]·[번호1] 같은 자리표시는 그대로 둔다.\n"+
+  "답은 JSON 하나만: {\"title\":\"25자 안쪽 제목\",\"text\":\"본문\"}";
+function writePrompt(p,src,len){
+  return"너는 한국어 글쓰기 도우미다. 아래 [지시]대로 [내용]을 바탕으로 글을 써라.\n[지시] "+p.inst+"\n[길이] "+LEN[len]+"\n[내용]\n"+src+"\n\n"+RULES;
+}
+function fixPrompt(p,prev,req){
+  return"너는 한국어 글쓰기 도우미다. 아래 [지금 글]을 [고칠 점]대로 고쳐라. 원래 지시도 지켜라.\n[원래 지시] "+p.inst+"\n[고칠 점] "+req+"\n[지금 글]\n"+prev+"\n\n"+RULES;
+}
+const HWPX_INST="한국 학교·기관 공문서(계획서·보고서·안내문 등)로 쓴다. 항목 부호는 1. → 가. → 1) → 가) → (1) → (가) 순서, 그 밑 설명은 '- '. 문장 끝은 '~함', '~임' 같은 개조식(요청이 다르면 요청대로). 날짜는 2027. 3. 2. 꼴. 쌍점은 앞말에 붙이고 뒤 한 칸(예: 대상: 전교생). 표는 만들지 말고 항목으로 풀어 쓴다. 항목은 한 줄에 하나, 줄 맨 앞에 부호.";
+const RULES_DOC="규칙: 자료와 요청에 없는 사실(이름·날짜·숫자·장소)을 지어내지 마라. 모르는 칸은 '○○'로 둔다. 마크다운 기호(**, #, | 표)는 쓰지 마라. 큰 항목(1. 2. …) 앞에만 빈 줄 하나. [이메일1]·[번호1] 같은 자리표시는 그대로 둔다. title은 문서 제목(30자 안쪽), text는 제목을 뺀 본문.";
+function makePrompt(req,hasFiles){
+  return"너는 한국어 공문서 작성 도우미다. "+(hasFiles?"위 첨부 자료와 ":"")+"[요청]을 바탕으로 한글(HWPX) 문서에 들어갈 문서를 써라.\n[쓰는 법] "+HWPX_INST+"\n[요청]\n"+req+"\n\n"+RULES_DOC;
+}
+function fixDocPrompt(req0,prev,req){
+  return"너는 한국어 공문서 작성 도우미다. 아래 [지금 문서]를 [고칠 점]대로 고쳐라. 고치라는 곳 말고는 그대로 둔다.\n[쓰는 법] "+HWPX_INST+"\n[처음 요청] "+req0+"\n[고칠 점] "+req+"\n[지금 문서]\n"+prev+"\n\n"+RULES_DOC;
+}
+function demoMake(req,n,fix){
+  return new Promise(r=>setTimeout(()=>r({title:"확인용 문서",text:(fix?"("+fix+" 반영)\n":"")+"1. 목적\n가. "+req.replace(/\s+/g," ").slice(0,40)+"\n나. 첨부 자료 "+n+"개 반영\n\n2. 방침\n가. 운영 결과의 개선점 반영\n1) 체험 중심 프로그램 확대\n2) 학부모 참여 연수 1회 추가\n- 대상: 전교생"}),700));
+}
+function demoWrite(src,req){
+  const base=src.replace(/\s+/g," ").trim();
+  return new Promise(r=>setTimeout(()=>r({title:base.slice(0,18)||"제목",text:(req?"("+req+" 반영)\n\n":"")+"안녕하세요.\n\n"+base+"\n\n궁금하신 점은 편하게 연락 주세요."}),600));
+}
+
+/* ---------- HWPX 만들기 (양식.hwpx를 채움. 부호별 들여쓰기·내어쓰기, 큰 제목 굵게) ---------- */
+const P_LV=[[1,/^\d{1,2}\.\s/],[2,/^[가-힣]\.\s/],[3,/^\d{1,2}\)\s/],[4,/^[가-힣]\)\s/],[5,/^\(\d{1,2}\)\s/],[6,/^\([가-힣]\)\s/]];
+const P_BUL=/^[-ㅇ○◦•·※□]\s?/;
+function classify(t){
+  for(const [lv,p] of P_LV){const m=t.match(p);if(m)return{lv,mk:m[0],t}}
+  const m=t.match(P_BUL);if(m){let mk=m[0];if(!mk.endsWith(" ")){mk+=" ";t=mk+t.slice(m[0].length)}return{lv:"b",mk,t}}
+  return{lv:null,mk:"",t};
+}
+function mkWidth(s,em){let w=0;for(const ch of s){w+=/[가-힣※○ㅇ◦□]/.test(ch)?em:/\d/.test(ch)?em*.55:/[.)( ]/.test(ch)?em*.33:ch==="-"?em*.4:em*.55}return Math.round(w)}
+const xesc=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+let tplBuf=null;
+async function buildHwpx(title,text){
+  if(!window.JSZip)throw new Error("HWPX 도구를 불러오지 못했어요. 인터넷을 확인해 주세요");
+  if(!tplBuf){const r=await fetch("양식.hwpx?v=1");if(!r.ok)throw new Error("양식 파일을 못 읽었어요");tplBuf=await r.arrayBuffer()}
+  const zip=await JSZip.loadAsync(tplBuf);
+  let head=await zip.file("Contents/header.xml").async("string");
+  let sec=await zip.file("Contents/section0.xml").async("string");
+  const cp=head.match(/<hh:charPr id="20"[\s\S]*?<\/hh:charPr>/)[0];
+  const em=+cp.match(/height="(\d+)"/)[1];
+  let ncp=+head.match(/<hh:charProperties itemCnt="(\d+)"/)[1];
+  const addChar=(bold,h)=>{
+    let c=cp.replace(/id="\d+"/,'id="'+ncp+'"').replace(/height="\d+"/,'height="'+h+'"');
+    if(bold)c=c.replace(/borderFillIDRef="(\d+)">/,'borderFillIDRef="$1" bold="1">').replace("</hh:charPr>","<hh:bold/></hh:charPr>");
+    head=head.replace("</hh:charProperties>",c+"</hh:charProperties>");return ncp++;
+  };
+  const C_BODY=20,C_BOLD=addChar(true,em),C_H1=addChar(true,em+100);
+  head=head.replace(/<hh:charProperties itemCnt="\d+"/,'<hh:charProperties itemCnt="'+ncp+'"');
+  const pp=head.match(/<hh:paraPr id="13"[\s\S]*?<\/hh:paraPr>/)[0];
+  let npp=+head.match(/<hh:paraProperties itemCnt="(\d+)"/)[1];const cache={};
+  const paraId=(left,intent,prev)=>{
+    const k=left+"|"+intent+"|"+prev;if(cache[k]!=null)return cache[k];
+    const p=pp.replace(/id="\d+"/,'id="'+npp+'"').replace(/<hc:intent value="-?\d+"/,'<hc:intent value="'+intent+'"').replace(/<hc:left value="-?\d+"/,'<hc:left value="'+left+'"').replace(/<hc:prev value="-?\d+"/,'<hc:prev value="'+prev+'"');
+    head=head.replace("</hh:paraProperties>",p+"</hh:paraProperties>");return cache[k]=npp++;
+  };
+  const step=Math.round(em*1.5);
+  const lines=String(text).replace(/\r/g,"").split("\n");
+  const items=[];let blank=false;
+  for(const raw of lines){const t=raw.replace(/ /g," ").trim();if(!t){blank=true;continue}items.push({...classify(t),gap:blank&&items.length>0});blank=false}
+  const hasH1=items.some(x=>x.lv===1);
+  const P=(pid,cid,t)=>'<hp:p id="0" paraPrIDRef="'+pid+'" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="'+cid+'">'+(t?"<hp:t>"+xesc(t)+"</hp:t>":"")+"</hp:run></hp:p>";
+  const out=[];let cur=0,firstH1=true;
+  items.forEach((it,i)=>{
+    let depth;
+    if(it.lv===1){if(!firstH1)out.push(P(paraId(0,0,0),C_BODY,""));firstH1=false}
+    if(it.lv==="b")depth=cur+1;else if(typeof it.lv==="number"){depth=it.lv;cur=it.lv}else depth=Math.max(1,cur+(hasH1?1:0));
+    if(!hasH1&&it.lv===null)depth=1;
+    const w=it.mk?mkWidth(it.mk,em):0,start=(depth-1)*step;
+    const prev=!hasH1&&it.gap?Math.round(em*.6):0;
+    const nx=items[i+1];
+    const child=nx&&(nx.lv==="b"||(typeof nx.lv==="number"&&typeof it.lv==="number"&&nx.lv>it.lv));
+    const cid=it.lv===1?C_H1:(it.lv===2||it.lv===3)&&child&&it.t.length<=45&&!/다\.$/.test(it.t)?C_BOLD:C_BODY;
+    out.push(P(paraId(start+w,-w,prev),cid,it.t));
+  });
+  head=head.replace(/<hh:paraProperties itemCnt="\d+"/,'<hh:paraProperties itemCnt="'+npp+'"');
+  const firstEnd=sec.indexOf("</hp:p>")+7;
+  let first=sec.slice(0,firstEnd).replace("<hp:t>제목자리</hp:t>","<hp:t>"+xesc(title||"")+"</hp:t>");
+  if(title)first=first.replace(/(<hp:p paraPrIDRef="12"[^>]*>)/,"$1"); // 제목 문단(가운데·굵게) 그대로
+  const tail=sec.slice(sec.lastIndexOf("</hs:sec>"));
+  sec=first+"\n"+(title?P(paraId(0,0,0),C_BODY,"")+"\n":"")+out.join("\n")+"\n"+tail;
+  sec=sec.replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g,"");
+  zip.file("Contents/header.xml",head);
+  zip.file("Contents/section0.xml",sec);
+  zip.file("Preview/PrvText.txt",((title?title+"\n":"")+text).slice(0,1000));
+  zip.file("mimetype","application/hwp+zip",{compression:"STORE"});
+  return zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/hwp+zip"});
+}
+const safeName=s=>String(s||"").replace(/[\\/:*?"<>|\n\r\t]/g," ").replace(/\s+/g," ").trim().slice(0,40)||"heerong 문서";
+
+/* ---------- 화면 ---------- */
+let R=null; // 지금 결과 {id,kind,title,text,req,pname,busy,err,file,fileId,link,blob}
+const RS={hwpx:null,text:null}; // 메뉴마다 결과를 따로 둠
+function renderTab(){
+  document.querySelectorAll("#tabs .chip").forEach(b=>{const on=b.dataset.tab===db.tab;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});
+  $("#paneH").hidden=db.tab!=="hwpx";$("#paneT").hidden=db.tab!=="text";
+  $("#histLab").textContent=db.tab==="hwpx"?"최근 만든 문서":"최근 쓴 글";
+}
+function setTab(t){
+  if(!TABS[t]||!db)return;
+  RS[db.tab]=R;db.tab=t;R=RS[t]||null;save();
+  renderTab();renderOut();renderHist();
+}
+function renderInstr(){$("#instr").innerHTML="<b>지시</b> · "+esc(db.pinst||"지시를 적어 주세요")}
+function renderLen(){document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",b.dataset.len===db.len))}
+function paras(text){
+  return String(text).replace(/\r/g,"").split(/\n{2,}/).map(b=>b.trim()).filter(Boolean)
+    .map(b=>`<p${/^\d{1,2}\.\s/.test(b)&&b.length<40?' class="l1"':""}>${esc(b)}</p>`).join("");
+}
+function docParas(text){ // 문서 미리보기: 부호 단계만큼 들여쓰기
+  const out=[];let cur=0,gap=false;
+  for(const raw of String(text).replace(/\r/g,"").split("\n")){
+    const t=raw.trim();if(!t){gap=true;continue}
+    const c=classify(t);let d;
+    if(typeof c.lv==="number"){d=c.lv;cur=c.lv}else d=c.lv==="b"?cur+1:Math.max(1,cur);
+    const pad=Math.max(0,d-1)*1.1,hang=c.mk?Math.min(2.2,c.mk.length*.55):0;
+    out.push(`<p class="${c.lv===1?"l1":gap&&out.length?"gap":""}" style="padding-left:${(pad+hang).toFixed(2)}em;text-indent:-${hang.toFixed(2)}em">${esc(c.t)}</p>`);
+    gap=false;
+  }
+  return out.join("");
+}
+function renderOut(){
+  const el=$("#out");
+  if(!R){el.innerHTML="";return}
+  const doc=R.kind==="hwpx";
+  const len=(R.text||"").replace(/\s/g,"").length;
+  const sv=R.busy?(doc?"만드는 중…":"쓰는 중…"):R.saving?"HWPX 저장 중…":R.file?"저장됨 · 써줘/결과":R.text?len+"자":"";
+  const stamp=doc?(R.file?"HWPX로 만듦":TABS.hwpx):(R.pname||"");
+  const body=R.busy&&!R.text?`<div class="wait">${doc?"만드는 중… 자료가 많으면 1~2분 걸려요":"쓰는 중…"}</div>`:R.err?`<div class="wait">${esc(R.err)}</div>`:
+    doc?`${R.title?`<div class="doc-t">${esc(R.title)}</div>`:""}<div class="body doc">${docParas(R.text)}</div>`:`${R.title?`<h2>${esc(R.title)}</h2>`:""}<div class="body">${paras(R.text)}</div>`;
+  const ready=R.text&&!R.busy&&!R.saving;
+  el.innerHTML=`<article class="paper" aria-live="polite">
+    <div class="meta"><span class="stamp">${esc(stamp)}</span><span class="sv">${esc(sv)}</span></div>
+    ${body}
+    <div class="pact">
+      <button data-act="again"${R.busy?" disabled":""}>${ico("redo")}다시</button>
+      <button data-act="copy"${R.text?"":" disabled"}>${ico("copy")}복사</button>
+      ${doc?`<button data-act="mail"${ready?"":" disabled"}>${ico("mail")}메일로</button>
+      <button class="main" data-act="dl"${ready?"":" disabled"}>${R.saving?`<svg class="i spin"><use href="#i-load"/></svg>`:ico("file")}HWPX 받기</button>`:
+      `${R.file&&R.link?`<button data-act="open">${ico("file")}열기</button>`:""}
+      <button class="main" data-act="hwpx"${ready?"":" disabled"}>${R.saving?`<svg class="i spin"><use href="#i-load"/></svg>`:ico("file")}${R.file?"다시 저장":"HWPX 저장"}</button>`}
+    </div>
+  </article>
+  ${R.text&&!R.busy?`<form class="fix" id="fixF"><input id="fixIn" placeholder="${doc?"고쳐 달라고 말하기 · 예: 3. 세부 계획을 더 자세히":"고쳐 달라고 말하기 · 예: 더 짧게, 날짜 넣어"}" enterkeyhint="send"><button class="send" type="submit" aria-label="고치기">${ico("arrow")}</button></form>`:""}`;
+  const f=$("#fixF");if(f)f.addEventListener("submit",e=>{e.preventDefault();doFix()});
+}
+function when(ts){
+  const d=new Date(ts),n=new Date();
+  if(d.toDateString()===n.toDateString())return p2(d.getHours())+":"+p2(d.getMinutes());
+  const y=new Date(n);y.setDate(n.getDate()-1);if(d.toDateString()===y.toDateString())return"어제";
+  return p2(d.getMonth()+1)+"."+p2(d.getDate());
+}
+function histRow(h){
+  return`<button class="item" data-hid="${esc(h.id)}"><div class="t"><div>${esc(h.title||h.text.split("\n")[0])}</div><small>${esc(h.pname||"")}${h.file?" · "+esc(h.file):""}</small></div><time>${when(h.ts)}</time></button>`;
+}
+const tabHist=()=>db.hist.filter(h=>h.kind===db.tab);
+function renderHist(){
+  const a=tabHist().slice(0,5);
+  $("#hist").innerHTML=a.length?a.map(histRow).join(""):`<div class="empty">${db.tab==="hwpx"?"아직 만든 문서가 없어요":"아직 쓴 글이 없어요"}</div>`;
+}
+function render(){renderTab();renderInstr();renderLen();renderFiles();renderOut();renderHist();onSrc()}
+function onSrc(){$("#cnt").textContent=$("#src").value.replace(/\s/g,"").length+"자";$("#reqCnt").textContent=$("#req").value.replace(/\s/g,"").length+"자"}
+$("#src").addEventListener("input",onSrc);
+$("#req").addEventListener("input",onSrc);
+
+/* ---------- 자료 파일 (PDF·사진은 그대로, HWPX·워드·글은 글만 뽑아 보냄) ---------- */
+const MAX_BIN=8*1024*1024,MAX_TXT=150000;
+const CAN_DROP=matchMedia("(pointer:fine)").matches;
+let ATT=[],dragOn=false,dragN=0;
+const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+"MB":Math.max(1,Math.round(n/1024))+"KB";
+const binTotal=()=>ATT.reduce((n,a)=>n+(a.bin||0),0);
+const txtTotal=()=>ATT.reduce((n,a)=>n+(a.text?a.text.length:0),0);
+function renderFiles(){
+  const el=$("#files");if(!el)return;
+  $("#clrF").hidden=!ATT.length||dragOn;
+  if(dragOn){el.innerHTML=`<div class="dropon">${ico("up")}여기에 놓으면 자료로 들어가요<small>PDF·HWPX·워드·사진·글 · 여러 개 가능</small></div>`}
+  else if(!ATT.length){el.innerHTML=`<button class="drop" data-act="pick">${ico("attach")}자료 파일 넣기<small>PDF·HWPX·워드·사진·글${CAN_DROP?" · 끌어다 놓아도 돼요":" · 여러 개 가능"}</small></button>`}
+  else el.innerHTML=`<div class="files">${ATT.map(a=>`<div class="frow"><span class="fico${a.kind==="pdf"?" pdf":""}">${esc(a.tag)}</span><div class="t"><div>${esc(a.name)}</div><small>${esc(a.note)}</small></div><button class="x" data-rm="${esc(a.id)}" aria-label="${esc(a.name)} 빼기">${ico("x")}</button></div>`).join("")}<button class="addf" data-act="pick">${ico("attach")}파일 더 넣기<small>${CAN_DROP?"또는 여기로 끌어다 놓기":"PDF·HWPX·워드·사진·글"}</small></button></div>`;
+  const b=binTotal();
+  $("#fHint").textContent=ATT.length?"파일 "+ATT.length+"개"+(b?" · "+fmtSize(b)+" / 8MB":""):"자료 없이 요청만으로도 돼요";
+}
+function b64(buf){
+  const u=buf instanceof Uint8Array?buf:new Uint8Array(buf);let s="";
+  for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+  return btoa(s);
+}
+function pdfPages(buf){try{const t=new TextDecoder("latin1").decode(buf);return(t.match(/\/Type\s*\/Page(?![a-zA-Z])/g)||[]).length}catch(e){return 0}}
+const unent=s=>s.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi,(m,n)=>String.fromCharCode(parseInt(n,16))).replace(/&amp;/g,"&");
+const tidy=s=>s.split("\n").map(l=>l.replace(/[ \t]+$/,"")).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+async function zipOf(f){if(!window.JSZip)throw new Error("파일 도구를 불러오지 못했어요");return JSZip.loadAsync(await f.arrayBuffer())}
+async function hwpxText(f){
+  const z=await zipOf(f);
+  const names=Object.keys(z.files).filter(n=>/^Contents\/section\d+\.xml$/i.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]);
+  if(!names.length)throw new Error("HWPX 본문을 찾지 못했어요");
+  let out="";
+  for(const n of names){const x=await z.file(n).async("string");out+=x.replace(/[\r\n]+/g,"").replace(/<hp:tab[^>]*\/>/g,"\t").replace(/<hp:lineBreak[^>]*\/>/g,"\n").replace(/<\/hp:p>/g,"\n").replace(/<[^>]+>/g,"")+"\n"}
+  return tidy(unent(out));
+}
+async function docxText(f){
+  const z=await zipOf(f);const d=z.file("word/document.xml");if(!d)throw new Error("워드 본문을 찾지 못했어요");
+  const x=await d.async("string");
+  return tidy(unent(x.replace(/[\r\n]+/g,"").replace(/<w:tab\/>/g,"\t").replace(/<w:br[^>]*\/>/g,"\n").replace(/<\/w:p>/g,"\n").replace(/<[^>]+>/g,"")));
+}
+async function shrinkImg(f){ // 긴 변 2000px JPEG로 줄임(사진 속 위치 정보는 빠짐)
+  let bmp;try{bmp=await createImageBitmap(f)}catch(e){throw new Error("이 사진 형식은 못 읽어요(JPG·PNG로 바꿔 주세요)")}
+  const k=Math.min(1,2000/Math.max(bmp.width,bmp.height)),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+  const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(bmp,0,0,w,h);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));if(!blob)throw new Error("사진을 줄이지 못했어요");
+  return{b64:b64(await blob.arrayBuffer()),size:blob.size};
+}
+async function addFiles(list){
+  const fs=[...(list||[])];if(!fs.length||!db)return;
+  if(db.tab!=="hwpx")setTab("hwpx");
+  for(const f of fs){
+    const ext=(f.name.split(".").pop()||"").toLowerCase();
+    if(ext==="hwp"){toast("HWP는 읽을 수 없어요. 한글에서 HWPX나 PDF로 저장해 넣어 주세요");continue}
+    const kind=ext==="pdf"||f.type==="application/pdf"?"pdf":/^image\//.test(f.type)||/^(jpe?g|png|gif|webp|heic|heif|bmp)$/.test(ext)?"image":ext==="hwpx"?"hwpx":ext==="docx"?"docx":/^(txt|md|csv)$/.test(ext)||/^text\//.test(f.type)?"txt":"";
+    if(!kind){toast(f.name+": 넣을 수 없는 파일이에요");continue}
+    const a={id:uid(),name:f.name,kind,tag:kind==="image"?"사진":(ext.toUpperCase().slice(0,4)||"FILE"),note:"읽는 중…",reading:true};
+    ATT.push(a);renderFiles();
+    try{
+      if(kind==="pdf"){
+        if(binTotal()+f.size>MAX_BIN)throw new Error("자료가 8MB를 넘어요");
+        const buf=await f.arrayBuffer();a.b64=b64(buf);a.bin=f.size;const pg=pdfPages(buf);a.note=fmtSize(f.size)+(pg?" · "+pg+"쪽":"");
+      }else if(kind==="image"){
+        const r=await shrinkImg(f);if(binTotal()+r.size>MAX_BIN)throw new Error("자료가 8MB를 넘어요");
+        a.b64=r.b64;a.bin=r.size;a.note=fmtSize(r.size)+" · 줄여서 보냄";
+      }else{
+        const t=kind==="hwpx"?await hwpxText(f):kind==="docx"?await docxText(f):await f.text();
+        a.text=String(t||"").trim();if(!a.text)throw new Error("글을 찾지 못했어요");
+        if(txtTotal()+a.text.length>MAX_TXT)throw new Error("글이 너무 길어요(모두 15만 자까지)");
+        a.kind="text";a.note=fmtSize(f.size)+" · 글 "+a.text.length.toLocaleString()+"자 읽음";
+      }
+      a.reading=false;
+    }catch(e){ATT=ATT.filter(x=>x!==a);toast(f.name+": "+(e.message||"읽지 못했어요"))}
+    renderFiles();
+  }
+}
+$("#fileIn").addEventListener("change",e=>{addFiles(e.target.files);e.target.value=""});
+const hasFiles=e=>!!e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");
+window.addEventListener("dragenter",e=>{if(!hasFiles(e)||!db||$("#main").hidden)return;e.preventDefault();dragN++;if(!dragOn){dragOn=true;if(db.tab!=="hwpx")setTab("hwpx");renderFiles()}});
+window.addEventListener("dragover",e=>{if(hasFiles(e))e.preventDefault()});
+window.addEventListener("dragleave",e=>{if(!hasFiles(e)||!dragOn)return;dragN--;if(dragN<=0){dragN=0;dragOn=false;renderFiles()}});
+window.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();dragN=0;dragOn=false;renderFiles();if(db&&!$("#main").hidden)addFiles(e.dataTransfer.files)});
+
+/* ---------- 쓰기 (학부모 안내문자) ---------- */
+const authMsg=e=>e.message==="GOOGLE_AUTH"?"로그인이 만료되었어요. 다시 로그인해 주세요":e.message;
+async function doWrite(){
+  const src=$("#src").value.trim();
+  if(!src){toast("내용을 먼저 넣어 주세요");$("#src").focus();return}
+  const p=curPrompt();
+  R={id:uid(),kind:"text",pid:p.id,pname:p.name,busy:true,text:"",title:"",src};RS.text=R;renderOut();$("#goBtn").disabled=true;
+  try{
+    const m=mask(src);
+    const o=DEMO?await demoWrite(src):await claude({prompt:writePrompt(p,m.t,db.len)});
+    if(o.cut)toast("글이 길어 끝이 잘렸을 수 있어요");
+    R.title=unmask(o.title,m.map);R.text=unmask(o.text,m.map);
+    if(!R.text)throw new Error("글을 받지 못했어요. 다시 해 주세요");
+    addHist();
+  }catch(e){R.err=authMsg(e)}
+  finally{R.busy=false;$("#goBtn").disabled=false;renderOut()}
+}
+/* ---------- hwpx 생성 ---------- */
+async function doMake(){
+  if(ATT.some(a=>a.reading)){toast("파일을 읽는 중이에요. 잠시만요");return}
+  const req=$("#req").value.trim();
+  if(!req&&!ATT.length){toast("자료 파일을 넣거나 무엇을 만들지 적어 주세요");$("#req").focus();return}
+  const q=req||"첨부 자료를 정리해 공문서로 만들어 줘";
+  R={id:uid(),kind:"hwpx",pname:TABS.hwpx,busy:true,text:"",title:"",req:q};RS.hwpx=R;renderOut();$("#makeBtn").disabled=true;
+  try{
+    const m=mask(q);let txt="";const content=[];
+    for(const a of ATT){
+      if(a.kind==="pdf")content.push({type:"document",source:{type:"base64",media_type:"application/pdf",data:a.b64},title:a.name});
+      else if(a.kind==="image")content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:a.b64}});
+      else if(a.kind==="text")txt+="[첨부 글: "+a.name+"]\n"+mask(a.text,m.map).t+"\n\n";
+    }
+    content.push({type:"text",text:txt+makePrompt(m.t,ATT.length>0)});
+    const o=DEMO?await demoMake(q,ATT.length):await claude({messages:[{role:"user",content}],maxTokens:24000});
+    if(o.cut)toast("문서가 길어 끝이 잘렸을 수 있어요");
+    R.title=unmask(o.title,m.map);R.text=unmask(o.text,m.map);
+    if(!R.text)throw new Error("문서를 받지 못했어요. 다시 해 주세요");
+    addHist();
+  }catch(e){R.err=authMsg(e)}
+  finally{R.busy=false;$("#makeBtn").disabled=false;renderOut()}
+  if(R&&R.kind==="hwpx"&&R.text&&!R.err)await doHwpx(true); // 바로 드라이브에 HWPX 저장
+}
+async function doFix(){
+  const req=($("#fixIn")&&$("#fixIn").value||"").trim();
+  if(!req||!R||!R.text)return;
+  const doc=R.kind==="hwpx";
+  const prev=R.text;R.busy=true;renderOut();
+  try{
+    const m=mask(prev),mr=mask(req,m.map),m0=doc?mask(R.req||"",m.map):null;
+    const o=DEMO?(doc?await demoMake(R.req||"",ATT.length,req):await demoWrite(prev,req)):await claude({prompt:doc?fixDocPrompt(m0.t,m.t,mr.t):fixPrompt(curPrompt(),m.t,mr.t),maxTokens:doc?24000:16000});
+    R={...R,id:uid(),title:unmask(o.title,m.map)||R.title,text:unmask(o.text,m.map)||prev,file:"",fileId:"",link:"",err:"",blob:null};RS[R.kind]=R;
+    addHist();
+  }catch(e){toast(authMsg(e))}
+  finally{R.busy=false;renderOut()}
+  if(doc&&R&&R.text&&!R.file)await doHwpx(true);
+}
+function addHist(){
+  db.hist=db.hist.filter(h=>h.id!==R.id);
+  db.hist.unshift({id:R.id,ts:Date.now(),kind:R.kind||"text",pid:R.pid||"",pname:R.pname,title:R.title,text:R.text,req:R.req||"",file:R.file||"",fileId:R.fileId||"",link:R.link||""});
+  db.hist=db.hist.slice(0,60);save();renderHist();
+}
+const fileName=()=>R.file||ymd(new Date())+" - "+safeName(R.title)+".hwpx";
+async function doHwpx(auto){
+  if(!R||!R.text)return;
+  const r=R;r.saving=true;renderOut();
+  try{
+    const blob=r.blob||await buildHwpx(r.title,r.text);
+    const name=ymd(new Date())+" - "+safeName(r.title)+".hwpx";
+    r.blob=blob;
+    if(DEMO){r.file=name;r.link="";if(!auto)download(blob,name)}
+    else{
+      const dir=await dResultDir();
+      const f=await uploadBlob(name,blob,"application/hwp+zip",dir);
+      r.file=name;r.fileId=f.id;r.link=f.webViewLink||"";
+    }
+    if(R===r)addHist();
+    if(!auto)toast("써줘/결과에 저장했어요",DEMO?null:["내려받기",()=>download(r.blob,r.file)]);
+  }catch(e){toast(e.message==="GOOGLE_AUTH"?"로그인이 만료되었어요":"드라이브에 저장하지 못했어요: "+String(e.message).slice(0,60))}
+  finally{r.saving=false;if(R===r)renderOut()}
+}
+async function dlHwpx(){
+  if(!R||!R.text)return;
+  try{if(!R.blob)R.blob=await buildHwpx(R.title,R.text);download(R.blob,fileName())}
+  catch(e){toast("HWPX를 만들지 못했어요: "+String(e.message).slice(0,60))}
+}
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function copyText(){
+  const t=(R.title?R.title+"\n\n":"")+R.text;
+  try{await navigator.clipboard.writeText(t);toast("복사했어요")}
+  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("복사했어요")}catch(x){toast("복사하지 못했어요")}ta.remove()}
+}
+async function paste(tgt){
+  const s=$("#"+(tgt||"src"));
+  try{const t=await navigator.clipboard.readText();if(!t){toast("붙여넣을 글이 없어요");return}s.value=(s.value?s.value+"\n":"")+t;onSrc()}
+  catch(e){toast("칸을 길게 눌러 붙여넣어 주세요");s.focus()}
+}
+/* 말로 넣기 (브라우저 음성 인식) */
+let rec=null;
+function voice(b){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("이 브라우저는 말로 넣기를 지원하지 않아요. 키보드의 마이크를 써 주세요");return}
+  if(rec){rec.stop();return}
+  const s=$("#"+(b.dataset.tgt||"src"));
+  rec=new SR();rec.lang="ko-KR";rec.interimResults=false;rec.continuous=true;
+  b.classList.add("rec");b.querySelector("span").textContent="듣는 중";
+  rec.onresult=e=>{let t="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)t+=e.results[i][0].transcript;if(t){s.value=(s.value?s.value.replace(/\s*$/," "):"")+t.trim();onSrc()}};
+  rec.onerror=e=>{if(e.error==="not-allowed")toast("마이크 권한을 허용해 주세요")};
+  rec.onend=()=>{rec=null;b.classList.remove("rec");b.querySelector("span").textContent="말로"};
+  try{rec.start()}catch(e){rec=null}
+}
+
+/* ---------- 메일로 받기 (Gmail로 HWPX 첨부. 메일 권한은 처음 보낼 때만 따로 물음) ---------- */
+const GMAIL="https://www.googleapis.com/auth/gmail.send";
+const hasGmail=()=>{const g=readGa();return!!g&&gaFresh(g)&&g.scopes.includes(GMAIL)};
+function openMail(){
+  if(!R||!R.text)return;
+  openLayer("mail",`<h3>메일로 받기</h3>
+    <label class="fld"><span>받는 사람</span><input id="mTo" type="email" autocomplete="email" value="${esc(db.mailTo||me)}"></label>
+    <p class="note" style="margin-top:0">'${esc(fileName())}'을 붙여 Gmail로 보냅니다.${hasGmail()||DEMO?"":" 처음 한 번은 구글이 '메일 보내기' 권한을 물어요."}</p>
+    <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">취소</button><button class="fbtn pri" data-act="mailSend" id="mSend">보내기</button></div>`);
+}
+const b64u=s=>b64(new TextEncoder().encode(s));
+async function gmailSend(to,subj,body,blob,name){
+  const bd="hr"+uid(),wrap=x=>x.replace(/.{76}/g,"$&\r\n");
+  const mime=["To: "+to,"Subject: =?UTF-8?B?"+b64u(subj)+"?=","MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+bd+'"',"",
+    "--"+bd,"Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",wrap(b64u(body)),
+    "--"+bd,'Content-Type: application/hwp+zip; name="=?UTF-8?B?'+b64u(name)+'?="',"Content-Transfer-Encoding: base64","Content-Disposition: attachment; filename*=UTF-8''"+encodeURIComponent(name),"",wrap(b64(await blob.arrayBuffer())),
+    "--"+bd+"--",""].join("\r\n");
+  const raw=b64u(mime).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const r=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:"Bearer "+(gTok||storedTok()),"Content-Type":"application/json"},body:JSON.stringify({raw})});
+  if(r.status===401)throw new Error("GOOGLE_AUTH");
+  if(r.status===403)throw new Error("메일 보내기 권한이 없어요. 다시 눌러 권한을 허용해 주세요");
+  if(!r.ok)throw new Error("메일을 보내지 못했어요 ("+r.status+")");
+}
+async function mailSend(){
+  const to=($("#mTo").value||"").trim();
+  if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)){toast("받는 사람 메일 주소를 확인해 주세요");return}
+  if(DEMO){db.mailTo=to;closeLayer();toast("확인용: "+to+"에게 보냈다고 칩니다");return}
+  const btn=$("#mSend");btn.disabled=true;btn.textContent="보내는 중…";
+  try{
+    if(!hasGmail()){ // 누른 그 순간에 권한 창을 띄워야 팝업이 막히지 않음
+      const old=readGa();
+      await requestTok("",false,GSCOPE+" "+GMAIL);
+      if(!pend||!pend.scopes.includes(GMAIL))throw new Error("메일 보내기 권한을 허용해야 보낼 수 있어요");
+      writeGa(gTok,pend.exp,pend.scopes,me,old?gLoginAt(old):pend.login);
+    }
+    if(!R.blob)R.blob=await buildHwpx(R.title,R.text);
+    const name=fileName();
+    await gmailSend(to,R.title||name,"heerong에서 만든 문서입니다.\n\n제목: "+(R.title||"")+"\n파일: "+name+"\n",R.blob,name);
+    db.mailTo=to;save();closeLayer();toast(to+"에게 보냈어요");
+  }catch(e){btn.disabled=false;btn.textContent="보내기";toast(e.message==="GOOGLE_AUTH"?"로그인이 만료되었어요. 다시 로그인해 주세요":e.message)}
+}
+
+/* ---------- 시트 ---------- */
+let LAYER=null;
+function openLayer(kind,html){
+  $("#layer").innerHTML=`<div class="dim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  LAYER={kind};reportWhere();setTimeout(fabLift,250);
+  if(!EMBED)try{history.pushState({sj:1},"")}catch(e){}
+}
+function closeLayer(fromPop){
+  if(!LAYER)return;
+  $("#layer").innerHTML="";LAYER=null;reportWhere();fabLift();
+  if(!fromPop&&!EMBED&&history.state&&history.state.sj)try{history.back()}catch(e){}
+}
+window.addEventListener("popstate",()=>{if(LAYER)closeLayer(true)});
+function openEdit(){
+  openLayer("edit",`<h3>학부모 안내문자 · 지시</h3>
+    <label class="fld"><span>어떻게 써 줄지</span><textarea id="eInst">${esc(db.pinst)}</textarea></label>
+    <div class="foot"><button class="fbtn" data-act="resetInst">처음대로</button><span class="sp"></span><button class="fbtn" data-act="close">취소</button><button class="fbtn pri" data-act="saveInst">저장</button></div>`);
+}
+function saveInst(){
+  const v=$("#eInst").value.trim();if(!v){toast("지시를 넣어 주세요");return}
+  db.pinst=v;save();closeLayer();renderInstr();toast("저장했어요");
+}
+function openAllHist(){
+  const a=tabHist(),doc=db.tab==="hwpx";
+  openLayer("hist",`<h3>${doc?"만든 문서":"쓴 글"} <small>${a.length}개</small></h3>
+    <div class="list">${a.length?a.map(histRow).join(""):`<div class="empty">${doc?"아직 만든 문서가 없어요":"아직 쓴 글이 없어요"}</div>`}</div>
+    <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
+}
+function openHist(id){
+  const h=db.hist.find(x=>x.id===id);if(!h)return;
+  closeLayer();
+  if(db.tab!==h.kind)setTab(h.kind);
+  R={id:h.id,kind:h.kind,pid:h.pid,pname:h.pname,title:h.title,text:h.text,req:h.req||"",file:h.file,fileId:h.fileId,link:h.link};RS[h.kind]=R;
+  renderOut();$("#out").scrollIntoView({behavior:"smooth",block:"start"});
+}
+let installEv=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e});
+function openSettings(){
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+  openLayer("set",`<h3>설정</h3>
+    <button class="set" data-act="theme"><span>화면</span><span class="v">${document.documentElement.getAttribute("data-theme")==="dark"?"다크":"라이트"}</span></button>
+    <button class="set" data-act="gem"><span>AI</span><span class="v${aiSt&&aiSt.ok?" ok":""}">${DEMO?"확인용":aiSt?(aiSt.ok?"Claude 연결됨":"Claude 안 됨 · "+esc(aiSt.why||"")):"Claude"}</span></button>
+    ${!standalone&&!EMBED?`<button class="set" data-act="install"><span>홈 화면에 추가</span><span class="v">${installEv?"앱 설치":"브라우저 메뉴에서"}</span></button>`:""}
+    <button class="set" data-act="help"><span>설명서</span><span class="v"></span></button>
+    ${EMBED?"":`<button class="set" data-act="logout"><span>로그아웃</span><span class="v">${esc(me)}</span></button>`}
+    <p class="note">버전 ${esc(VER)}<br>글과 자료는 회사 중계 서버를 거쳐 Claude가 씁니다(허용된 계정만). 직접 쓴 글과 HWPX·워드에서 뽑은 글의 이메일·전화·주민번호는 가려서 보내고 받은 뒤 되돌립니다. PDF·사진은 가릴 수 없어 그대로 보냅니다.</p>
+    <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
+}
+function openSettingsRefresh(){$("#layer").innerHTML="";LAYER=null;openSettings()}
+function openGem(){
+  openLayer("gem",`<h3>AI · Claude</h3>
+    <div class="help"><p><b>상태</b> · ${aiSt?(aiSt.ok?"연결됨":"안 됨 · "+esc(aiSt.why||"")):"아직 안 써 봄"}</p>
+    <p>글은 Claude(claude-opus-5-5, 생각 깊이 보통)가 씁니다. 말만해요처럼 중계 서버를 거치고, 키는 서버에만 있어 이 앱·기기에는 없습니다. 허용된 구글 계정만 쓸 수 있습니다.</p></div>
+    <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
+}
+function openHelp(){
+  openLayer("help",`<h3>설명서</h3><div class="help">
+    <p><b>메뉴</b> · 위에 'hwpx 생성'과 '학부모 안내문자' 두 가지가 있습니다.</p>
+    <p><b>hwpx 생성</b> · 자료 파일(PDF·HWPX·워드·사진·글)을 넣고 '무엇을 만들까요'에 요청을 적은 뒤 'HWPX 만들기'를 누릅니다. PC에서는 파일을 화면에 끌어다 놓아도 됩니다. 옛 HWP는 한글에서 HWPX나 PDF로 저장해 넣어 주세요. 자료는 모두 8MB까지입니다.</p>
+    <p><b>결과</b> · 문서 미리보기가 나오고, 한글 파일이 내 드라이브 '써줘/결과'에 'YYYYMMDD - 제목.hwpx'로 바로 저장됩니다. 'HWPX 받기'는 기기로 내려받기, '메일로'는 Gmail로 파일을 붙여 보냅니다(처음 한 번 메일 보내기 권한을 물음). 고칠 곳은 아래 '고쳐 달라고 말하기'에 적습니다.</p>
+    <p><b>학부모 안내문자</b> · 내용을 적거나 붙여넣고(또는 '말로') '써줘'를 누릅니다. 위 '지시'를 누르면 쓰는 방식을 고칠 수 있습니다.</p>
+    <p><b>최근</b> · 메뉴마다 최근 결과가 보이고, 누르면 다시 열어 고치거나 받을 수 있습니다.</p>
+    <p><b>로그인</b> · 한 번 로그인하면 다른 앱(신한FC·항상일상·말만해요 등)도 함께 열립니다. 로그아웃하면 모든 앱에서 로그아웃되고, 매일 오전 6시에 한 번 로그아웃됩니다.</p>
+    <p><b>설치</b> · 안드로이드 크롬은 메뉴 → '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p>
+  </div><div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
+}
+
+/* ---------- 눌렀을 때 ---------- */
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-act],[data-tab],[data-len],[data-rm],[data-hid]");if(!t)return;
+  const a=t.dataset.act;
+  if(t.dataset.tab){setTab(t.dataset.tab);return}
+  if(t.dataset.len){db.len=t.dataset.len;save();renderLen();return}
+  if(t.dataset.rm){ATT=ATT.filter(x=>x.id!==t.dataset.rm);renderFiles();return}
+  if(t.dataset.hid){openHist(t.dataset.hid);return}
+  switch(a){
+    case"close":closeLayer();break;
+    case"settings":openSettings();break;
+    case"editPrompt":openEdit();break;
+    case"saveInst":saveInst();break;
+    case"resetInst":$("#eInst").value=PARENT_INST;break;
+    case"clear":if($("#src").value&&confirm("내용을 지울까요?")){$("#src").value="";onSrc()}break;
+    case"clearReq":if($("#req").value&&confirm("요청을 지울까요?")){$("#req").value="";onSrc()}break;
+    case"clearFiles":ATT=[];renderFiles();break;
+    case"pick":$("#fileIn").click();break;
+    case"paste":paste(t.dataset.tgt);break;
+    case"voice":voice(t);break;
+    case"write":doWrite();break;
+    case"make":doMake();break;
+    case"again":
+      if(R&&R.kind==="hwpx"){if(R.req&&!$("#req").value.trim()){$("#req").value=R.req;onSrc()}doMake()}
+      else{if(R&&R.src){$("#src").value=R.src;onSrc()}doWrite()}
+      break;
+    case"copy":copyText();break;
+    case"hwpx":doHwpx();break;
+    case"dl":dlHwpx();break;
+    case"mail":openMail();break;
+    case"mailSend":mailSend();break;
+    case"open":if(R&&R.link)window.open(R.link,"_blank","noopener");break;
+    case"allHist":openAllHist();break;
+    case"theme":if(EMBED){toast("말만해요 설정을 따릅니다");break}db.dark=!db.dark;save();applyTheme();openSettingsRefresh();break;
+    case"gem":closeLayer();setTimeout(openGem,EMBED?0:60);break;
+    case"install":if(installEv){installEv.prompt();installEv=null;closeLayer()}else toast("안드로이드: 크롬 메뉴 → 앱 설치 / 아이폰: 공유 → 홈 화면에 추가");break;
+    case"help":closeLayer();setTimeout(openHelp,EMBED?0:60);break;
+    case"logout":logout();break;
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&LAYER)closeLayer()});
+
+let toastT=null;
+function toast(msg,action){
+  const el=$("#toast");el.hidden=false;
+  el.innerHTML=esc(msg)+(action?`<button id="toastAct">${esc(action[0])}</button>`:"");
+  if(action)$("#toastAct").onclick=()=>{action[1]();el.hidden=true};
+  clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},action?6000:2600);
+}
+
+/* ---------- 로그인 화면 · 시작 ---------- */
+function setShell(on){$("#main").hidden=!on;$("#login").hidden=on}
+function showLogin(msg,isErr){
+  closeLayer();setShell(false);
+  const m=$("#lmsg");m.textContent=msg||"";m.className="lm"+(msg&&isErr!==false&&/권한|실패|만료|못|않|닫혔|허용/.test(msg)?" err":"");
+  $("#loginBtn").textContent="Google 계정으로 로그인";$("#loginBtn").hidden=false;$("#loginOtherBtn").hidden=false;
+  if(EMBED){m.className="lm";m.textContent="말만해요에서 다시 로그인해 주세요";$("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true}
+}
+async function checkAccount(){
+  const u=await gfetch("https://www.googleapis.com/oauth2/v3/userinfo");
+  const em=String(u.email||"").toLowerCase();
+  if(!em)throw new Error("구글 계정 이메일을 읽지 못했습니다.");
+  return{em,ok:allowedEm(em)&&u.email_verified!==false};
+}
+async function denyAccount(){gTok=null;pend=null;lsDel(FID_KEY);resetData();showLogin("권한이 없습니다. 이 앱은 허용된 계정만 쓸 수 있어요.")}
+async function startApp(){
+  $("#lmsg").className="lm";$("#lmsg").textContent="불러오는 중…";
+  $("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true;
+  // 먼저 기본 화면을 그리고(빈 설정), 드라이브 설정은 받는 대로 채움
+  if(!db){db=norm(null);setShell(true);applyTheme();render()}
+  try{
+    if(dirty){await driveSave(true)}
+    else{
+      const d=await loadDrive();
+      const keepSrc=$("#src").value;
+      if(d){db=norm(d)}else{dirty=true;await driveSave(true)}
+      $("#src").value=keepSrc;
+    }
+  }catch(e){
+    if(e.message==="GOOGLE_AUTH"){resetData();showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요.");return}
+    toast("드라이브 설정을 못 읽었어요. 기본 프롬프트로 씁니다");
+  }
+  me=me||gAcct();
+  setShell(true);applyTheme();render();setSync("ok");reportWhere();runPendingGo();
+}
+async function doLogin(other){
+  $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
+  try{
+    await requestTok(other||am6Pending()?"select_account":undefined,other);
+    lsDel(AM6);
+    const a=await checkAccount();
+    if(!a.ok){await denyAccount();return}
+    const changed=gAcct()&&gAcct()!==a.em;
+    lsSet(GAC,a.em);
+    if(pend&&gTok)writeGa(gTok,pend.exp,pend.scopes,a.em,pend.login);
+    if(changed){resetData();lsDel(FID_KEY)}
+    me=a.em;await startApp();
+  }catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
+}
+$("#loginBtn").addEventListener("click",()=>doLogin(false));
+$("#loginOtherBtn").addEventListener("click",()=>doLogin(true));
+async function logout(){
+  if(!confirm("모든 앱에서 로그아웃됩니다. 로그아웃할까요?"))return;
+  await driveSave();
+  if(dirty&&!confirm("저장되지 않은 것이 있습니다. 그래도 로그아웃할까요?"))return;
+  clearTok();gaSeen=false;lsDel(GA);resetData();showLogin("로그아웃했습니다.",false);
+}
+async function boot(){
+  applyTheme();
+  if(DEMO){db=norm(null);me="demo@local";db.hist=norm({hist:[{id:uid(),ts:Date.now()-864e5,kind:"hwpx",pname:"hwpx 생성",title:"2026 인성교육 계획",text:"1. 목적\n가. 존중과 배려를 실천하는 학교 문화 조성\n\n2. 방침\n가. 체험 중심\n1) 학기당 3회",req:"작년 계획서를 새로",file:"20261206 - 인성교육 계획.hwpx"},{id:uid(),ts:Date.now()-36e5,kind:"text",pname:"학부모 안내문자",title:"현장체험학습 안내",text:"안녕하세요. 다음 주 현장체험학습 안내드립니다."}]}).hist;setShell(true);render();runPendingGo();return}
+  am6Check();
+  const g=readGa();if(g)gaSeen=true;
+  if(gaFresh(g)&&gaScopeOk(g)&&allowedEm(g.email)){
+    me=g.email.toLowerCase();lsSet(GAC,me);gTok=g.token;
+    checkAccount().then(a=>{if(!a.ok)denyAccount()},()=>{});
+    await startApp();return;
+  }
+  showLogin("");
+  if(gaFresh(g)&&allowedEm(g.email)&&!gaScopeOk(g))$("#loginBtn").textContent="구글 연결 (권한 추가)";
+}
+boot();
+if("serviceWorker" in navigator&&!DEMO)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
