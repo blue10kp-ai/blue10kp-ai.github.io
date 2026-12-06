@@ -229,6 +229,7 @@ html.embed .toast{right:104px}
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
 
+<script src="클로드AI.js?v=1"></script>
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
@@ -236,7 +237,7 @@ const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정(�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="1 · 첫 판 (2026-12-06)";
+const VER="2 · Claude로 바꿈 (2026-12-07)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -246,7 +247,7 @@ const ymd=d=>d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
 const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 const EMBED=/[?&]embed=1(&|$)/.test(location.search);
 if(EMBED)document.documentElement.classList.add("embed");
-const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&/[?&]demo=1/.test(location.search); // 내 컴퓨터 확인용(로그인·Drive·Gemini 없음)
+const DEMO=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&/[?&]demo=1/.test(location.search); // 내 컴퓨터 확인용(로그인·Drive·AI 없음)
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
@@ -398,7 +399,7 @@ setInterval(()=>{if(!DEMO)am6Check()},60000);
 /* ---------- 내 Google Drive (써줘/써줘_설정.json, 써줘/결과) ---------- */
 const DAPI="https://www.googleapis.com/drive/v3",DUP="https://www.googleapis.com/upload/drive/v3";
 let fileId=null,folderId=null,resultDir=null,lastMod=null,saving=false,again=false,retryT=null,saveT=null;
-function resetData(){db=null;dirty=false;fileId=null;folderId=null;resultDir=null;lastMod=null;me="";gcfg=null;R=null}
+function resetData(){db=null;dirty=false;fileId=null;folderId=null;resultDir=null;lastMod=null;me="";aiSt=null;R=null}
 const qv=x=>String(x).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 async function dFind(parent,name,folder){
   const q="'"+qv(parent)+"' in parents and name='"+qv(name)+"' and trashed=false"+(folder?" and mimeType='application/vnd.google-apps.folder'":"");
@@ -468,30 +469,16 @@ async function uploadBlob(name,blob,mime,parent){
 }
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 
-/* ---------- Gemini (말만해요 설정의 키를 메모리에만) ---------- */
-const GEMINI_MODEL_DEFAULT="gemini-2.5-flash";
-let gcfg=null,gcfgAt=0,gcfgLoading=null;
-function loadGemini(){
-  if(DEMO)return Promise.resolve(gcfg={geminiKey:"demo",model:"demo",src:"확인용"});
-  const acct=gAcct();
-  if(gcfg&&gcfg.acct===acct&&(gcfg.geminiKey||Date.now()-gcfgAt<300000))return Promise.resolve(gcfg);
-  if(gcfgLoading)return gcfgLoading; // 받는 중이면 그 요청을 기다림
-  gcfgLoading=(async()=>{
-    gcfgAt=Date.now();const c0={acct,geminiKey:"",model:GEMINI_MODEL_DEFAULT,why:""};
-    try{
-      const q="name='말만해요_설정.json' and trashed=false";
-      const d=await gfetch(DAPI+"/files?pageSize=5&orderBy=modifiedTime desc&fields="+encodeURIComponent("files(id)")+"&q="+encodeURIComponent(q));
-      c0.why=(d.files||[]).length?"말만해요 설정에 제미나이 키가 비어 있어요":"말만해요 설정 파일을 못 찾았어요(드라이브 권한)";
-      for(const f of d.files||[]){
-        try{const c=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
-          if(c&&typeof c.geminiKey==="string"&&c.geminiKey.trim()){c0.geminiKey=c.geminiKey.trim();c0.why="";if(c.model)c0.model=String(c.model);break}}catch(e){if(e.message==="GOOGLE_AUTH")throw e}
-      }
-    }catch(e){c0.why=e.message==="GOOGLE_AUTH"?"로그인이 만료되었어요":"드라이브에서 설정을 읽다 오류가 났어요"}
-    if(c0.geminiKey)c0.src="말만해요 설정의 키";
-    else if(db&&db.ownKey){c0.geminiKey=db.ownKey;c0.src="이 앱 설정의 키";c0.why=""} // 말만해요 키를 못 읽을 때만
-    gcfg=c0;gcfgLoading=null;return c0;
-  })();
-  return gcfgLoading;
+/* ---------- Claude (공통 중계 서버, app\_공통\클로드AI.js. 키는 서버에만) ---------- */
+const OUT_SCHEMA={type:"object",properties:{title:{type:"string"},text:{type:"string"}},required:["title","text"],additionalProperties:false};
+let aiSt=null; // 마지막 결과 {ok:true} 또는 {ok:false,why}
+async function claude(prompt){
+  let r;
+  try{r=await ClaudeAI.ask({app:"sseojwo",prompt,schema:OUT_SCHEMA,maxTokens:16000,effort:"low",timeoutMs:180000,token:storedTok()||gTok||undefined})}
+  catch(e){const m=e.status===401?"GOOGLE_AUTH":e.message;aiSt={ok:false,why:m==="GOOGLE_AUTH"?"로그인이 만료되었어요":m};throw new Error(m)}
+  aiSt={ok:true};
+  const o=r.data||{title:"",text:r.text||""};
+  return{title:String(o.title||"").trim(),text:String(o.text||"").replace(/\*\*/g,"").replace(/^#+\s*/gm,"").trim(),cut:!!r.cut};
 }
 /* 민감 숫자·이메일은 자리표시로 바꿔 보내고 받은 뒤 되돌림 */
 function mask(t){
@@ -501,15 +488,6 @@ function mask(t){
   return{t,map};
 }
 const unmask=(t,map)=>map.reduce((s,[k,v])=>s.split(k).join(v),String(t));
-async function gemini(cfg,text){
-  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(cfg.model||GEMINI_MODEL_DEFAULT)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":cfg.geminiKey},
-    body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{temperature:0.4,responseMimeType:"application/json"}})});
-  if(!res.ok){const s=res.status;throw new Error(s===429?"제미나이 사용 한도를 넘었어요. 잠시 뒤 다시 해 주세요":s===400||s===403?"제미나이 키를 확인해 주세요 ("+s+")":"제미나이 오류 ("+s+")")}
-  const j=await res.json();
-  const out=String((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||"").join(""));
-  let o;try{o=JSON.parse(out.replace(/^```(json)?|```$/g,"").trim())}catch(e){o={title:"",text:out}}
-  return{title:String(o.title||"").trim(),text:String(o.text||"").replace(/\*\*/g,"").replace(/^#+\s*/gm,"").trim()};
-}
 const RULES="규칙: 내용에 없는 사실(이름·날짜·숫자·장소)을 지어내지 마라. 모르는 칸은 비우거나 '○○'로 둔다. 마크다운 기호(**, #, 표)는 쓰지 마라. 문단 사이는 빈 줄 하나. 항목이 필요하면 지시에 맞는 부호(1. 가. 1) 가) -)를 줄 맨 앞에 쓴다. [이메일1]·[번호1] 같은 자리표시는 그대로 둔다.\n"+
   "답은 JSON 하나만: {\"title\":\"25자 안쪽 제목\",\"text\":\"본문\"}";
 function writePrompt(p,src,len){
@@ -647,10 +625,9 @@ async function doWrite(){
   const p=curPrompt();
   R={id:uid(),pid:p.id,pname:p.name,busy:true,text:"",title:"",src};renderOut();$("#goBtn").disabled=true;
   try{
-    const cfg=await loadGemini();
-    if(!cfg.geminiKey)throw new Error("제미나이 키가 없어요. 말만해요 설정에서 Gemini 키를 넣으면 쓸 수 있어요");
     const m=mask(src);
-    const o=DEMO?await demoWrite(src):await gemini(cfg,writePrompt(p,m.t,db.len));
+    const o=DEMO?await demoWrite(src):await claude(writePrompt(p,m.t,db.len));
+    if(o.cut)toast("글이 길어 끝이 잘렸을 수 있어요");
     R.title=unmask(o.title,m.map);R.text=unmask(o.text,m.map);
     if(!R.text)throw new Error("글을 받지 못했어요. 다시 해 주세요");
     addHist();
@@ -663,14 +640,12 @@ async function doFix(){
   const p=db.prompts.find(x=>x.id===R.pid)||curPrompt();
   const prev=R.text;R.busy=true;renderOut();
   try{
-    const cfg=await loadGemini();
-    if(!cfg.geminiKey)throw new Error("제미나이 키가 없어요");
     const m=mask(prev),mr=mask(req);
-    const o=DEMO?await demoWrite(prev,req):await gemini(cfg,fixPrompt(p,m.t,mr.t));
+    const o=DEMO?await demoWrite(prev,req):await claude(fixPrompt(p,m.t,mr.t));
     const map=m.map.concat(mr.map);
     R={...R,id:uid(),title:unmask(o.title,map)||R.title,text:unmask(o.text,map)||prev,file:"",fileId:"",link:"",err:""};
     addHist();
-  }catch(e){toast(e.message)}
+  }catch(e){toast(e.message==="GOOGLE_AUTH"?"로그인이 만료되었어요. 다시 로그인해 주세요":e.message)}
   finally{R.busy=false;renderOut()}
 }
 function addHist(){
@@ -775,26 +750,22 @@ function openHist(id){
 let installEv=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e});
 function openSettings(){
-  const g=gcfg;
   const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
   openLayer("set",`<h3>설정</h3>
     <button class="set" data-act="theme"><span>화면</span><span class="v">${document.documentElement.getAttribute("data-theme")==="dark"?"다크":"라이트"}</span></button>
-    <button class="set" data-act="gem"><span>제미나이 (AI)</span><span class="v${g&&g.geminiKey?" ok":""}">${g?(g.geminiKey?"연결됨 · "+esc(g.src||""):"연결 안 됨"):"확인 중"}</span></button>
+    <button class="set" data-act="gem"><span>AI</span><span class="v${aiSt&&aiSt.ok?" ok":""}">${DEMO?"확인용":aiSt?(aiSt.ok?"Claude 연결됨":"Claude 안 됨 · "+esc(aiSt.why||"")):"Claude"}</span></button>
     ${!standalone&&!EMBED?`<button class="set" data-act="install"><span>홈 화면에 추가</span><span class="v">${installEv?"앱 설치":"브라우저 메뉴에서"}</span></button>`:""}
     <button class="set" data-act="help"><span>설명서</span><span class="v"></span></button>
     ${EMBED?"":`<button class="set" data-act="logout"><span>로그아웃</span><span class="v">${esc(me)}</span></button>`}
-    <p class="note">버전 ${esc(VER)}<br>내용과 지시는 구글 Gemini로 보내져 글이 써집니다. 이메일·전화·주민번호 같은 숫자는 가려서 보내고 받은 뒤 되돌립니다.</p>
+    <p class="note">버전 ${esc(VER)}<br>내용과 지시는 중계 서버를 거쳐 Claude로 보내져 글이 써집니다. 이메일·전화·주민번호 같은 숫자는 가려서 보내고 받은 뒤 되돌립니다.</p>
     <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
-  if(!g)loadGemini().then(()=>{if(LAYER&&LAYER.kind==="set")openSettingsRefresh()});
 }
 function openSettingsRefresh(){$("#layer").innerHTML="";LAYER=null;openSettings()}
 function openGem(){
-  const g=gcfg||{};
-  openLayer("gem",`<h3>제미나이 (AI)</h3>
-    <div class="help"><p><b>상태</b> · ${g.geminiKey?"연결됨 · "+esc(g.src||"")+" ("+esc(g.model||GEMINI_MODEL_DEFAULT)+")":"연결 안 됨 · "+esc(g.why||"")}</p>
-    <p>말만해요 설정에 넣은 Gemini 키를 같이 씁니다. 말만해요 설정을 못 읽을 때만 아래에 이 앱 전용 키를 넣으세요(내 드라이브 써줘 설정 파일에만 저장).</p></div>
-    <label class="fld" style="margin-top:12px"><span>이 앱 전용 키 (선택)</span><input id="gKey" autocomplete="off" value="${esc(db.ownKey||"")}" placeholder="Gemini 키"></label>
-    <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button><button class="fbtn pri" data-act="gemSave">저장</button></div>`);
+  openLayer("gem",`<h3>AI · Claude</h3>
+    <div class="help"><p><b>상태</b> · ${aiSt?(aiSt.ok?"연결됨":"안 됨 · "+esc(aiSt.why||"")):"아직 안 써 봄"}</p>
+    <p>글은 Claude(claude-opus-5-5)가 씁니다. 말만해요처럼 중계 서버를 거치고, 키는 서버에만 있어 이 앱·기기에는 없습니다. 허용된 구글 계정만 쓸 수 있습니다.</p></div>
+    <div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
 }
 function openHelp(){
   openLayer("help",`<h3>설명서</h3><div class="help">
@@ -836,7 +807,6 @@ document.addEventListener("click",async e=>{
     case"allHist":openAllHist();break;
     case"theme":if(EMBED){toast("말만해요 설정을 따릅니다");break}db.dark=!db.dark;save();applyTheme();openSettingsRefresh();break;
     case"gem":closeLayer();setTimeout(openGem,EMBED?0:60);break;
-    case"gemSave":{const k=$("#gKey").value.trim();if(k)db.ownKey=k;else delete db.ownKey;save();gcfg=null;await loadGemini();toast(k?"키를 저장했어요":"키를 지웠어요");closeLayer();break}
     case"install":if(installEv){installEv.prompt();installEv=null;closeLayer()}else toast("안드로이드: 크롬 메뉴 → 앱 설치 / 아이폰: 공유 → 홈 화면에 추가");break;
     case"help":closeLayer();setTimeout(openHelp,EMBED?0:60);break;
     case"logout":logout();break;
@@ -872,7 +842,6 @@ async function startApp(){
   $("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true;
   // 먼저 기본 화면을 그리고(빈 설정), 드라이브 설정은 받는 대로 채움
   if(!db){db=norm(null);setShell(true);applyTheme();render()}
-  loadGemini(); // 키는 뒤에서 미리 받아 둠
   try{
     if(dirty){await driveSave(true)}
     else{
