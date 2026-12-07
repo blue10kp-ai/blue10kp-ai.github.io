@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="app-version" content="1"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -157,6 +158,7 @@ header{padding-right:60px}
 <div id="scrim"></div>
 <section id="sheet" role="dialog" aria-label="말만해요"><div class="modbar"><span class="nm">말만해요</span><button class="xbtn" id="sheetclose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="sheetBody"></div></section>
 
+<script src="autoupdate.js?v=1"></script>
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
@@ -837,8 +839,17 @@ async function startApp(pre){
   }
   await loadCfg();
   loadIndexes(); // 해석용 색인(있으면) 메모리에만 읽어 둠
-  setShell(true);setSync("ok");go("home");openSheet();scrollTo(0,0);
+  setShell(true);setSync("ok");resumeStart();scrollTo(0,0);startAU();
 }
+// 자동 업데이트: 새 버전이 배포되면 알아서 새로 불러옴. 말하는 중·확인 카드·안에 띄운 앱이 열려 있으면 끝날 때까지 미룸
+function startAU(){try{window.AutoUpdate&&AutoUpdate.start({
+  isBusy:()=>listening||!!modApp||!!(pending&&!["done","answer"].includes(pending.stage)),
+  save:()=>{try{sessionStorage.setItem("onething.resume",JSON.stringify({view,sheet:!!sheetOpen}))}catch(e){}},
+  toast:m=>{const t=document.createElement("div");t.textContent=m;t.style.cssText="position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:99;background:#222;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px";document.body.appendChild(t)}
+})}catch(e){}}
+// 새로 불러온 뒤에는 보던 화면(설정/첫 화면, 묻는 창 열림)으로 돌아감
+function resumeStart(){let r=null;try{r=JSON.parse(sessionStorage.getItem("onething.resume")||"null");sessionStorage.removeItem("onething.resume")}catch(e){}
+  if(r&&r.view==="set"){go("set");if(r.sheet)openSheet()}else{go("home");if(!r||r.sheet)openSheet()}}
 async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{await requestTok(other?"select_account":undefined,other);await afterToken()}
@@ -1007,6 +1018,7 @@ function setHtml(){
   ${(USERS[me]||[]).includes("gcal")&&!db.off.includes("gcal")?`<div class="card"><h3>구글 일정 설정</h3><div id="calset"><p class="k">캘린더 목록을 불러오는 중…</p></div></div>`:""}
   <div class="card"><h3>설명서</h3><details><summary class="t" style="cursor:pointer">이렇게 말해 보세요</summary>
     <p class="k"><b>구글 일정 전용</b>: 말만해요는 지금 내 구글 캘린더에 일정을 넣고·고치고·지우고·보는 일을 주로 해요. 신한FC·항상일상·차차차로 보내는 기능은 잠가 두었고, 설정의 ‘다른 기능 잠금 해제’를 켜면 다시 쓸 수 있어요(데이터는 그대로예요). 일정 AI는 장소·메모·끝나는 시각·알림(“한 시간 전에”)·반복(“매주 월요일”)·캘린더 이름도 알아들어요(이름·민감 값은 가려서 보내요).<br>
+    <b>자동 업데이트</b>: 새 버전이 나오면 앱을 다시 열거나 볼 때 알아서 새로 불러오고, 보던 화면으로 돌아와요. 말하는 중이거나 확인 카드·안에 띄운 앱이 열려 있으면 끝난 뒤에 바꿔요. 안에 띄운 앱들도 이때 새 버전으로 열려요.<br>
     <b>듣기</b>: 파란 버튼을 누르면 바로 듣고, 말을 마친 뒤 약 2.5초 조용하면 멈춰요. 잠깐 쉬어도 끊기지 않고 이어 받아요. 다시 누르면 바로 멈춰요.<br>
 <b>일정 등록</b>: “내일 오후 3시 김OO 고객 상담 일정 추가” — 기본은 1팀 캘린더, 제목 앞에 내 구분 글자가 붙어요. “내 일정에 …”라고 하면 내 캘린더에 글자 없이 등록해요.<br>
     <b>일정 수정</b>: “내일 3시 김OO 상담을 5시로 바꿔줘”, “금요일 회식을 다음주 월요일로 옮겨줘”<br>
