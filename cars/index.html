@@ -8,6 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
+<meta name="app-version" content="34">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -20,6 +21,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="자동업데이트.js?v=1"></script>
 <script src="datepick.js?v=1"></script>
 <title>차차차</title>
 <style>
@@ -420,6 +422,7 @@ async function startApp(pre){
   applyTheme(window.__forceTheme?window.__forceTheme==="dark":db.prefs.dark);setShell(true);setSync("ok");render();scrollTo(0,0);
   if(pendingAdds.length){const q=pendingAdds;pendingAdds=[];q.forEach(addFromParent)}
   if(tiresMigrated){tiresMigrated=false;save()} // 옛 모양에서 공용 타이어로 옮긴 결과를 저장
+  if(!pendingGo)restoreSpot(); // 자동 업데이트로 새로 열린 경우 보던 화면·위치로
   applyGo();
   importInbox().catch(()=>{}); // 말만해요 받은편지함 (실패해도 앱은 그대로)
   syncIndex().catch(()=>{});
@@ -1152,6 +1155,17 @@ document.addEventListener("click",e=>{
   else if(a==="export"){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=today().replace(/-/g,"")+"_차차차_백업.json";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
   else if(a==="import"){const f=$("#impIn");f.onchange=()=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.cars||!d.cars.length)throw 0;if(confirm("현재 기록을 이 파일의 기록으로 바꿉니다. 계속할까요?")){db=norm(d);save();render()}}catch(x){alert("올바른 기록 파일(JSON)이 아닙니다.")}};r.readAsText(f.files[0])};f.click()}
 });
+/* ---------- 자동 업데이트 (공통 자동업데이트.js, 2026-12-07 사용자 지시) ----------
+   새 버전이 배포되면 알아서 새로 불러옴. 바꾸기 전 보던 화면·차·스크롤을 적어 두고 새로 열리면 그 자리로 */
+const SPOT_KEY="chachacha.spot";
+function saveSpot(){try{sessionStorage.setItem(SPOT_KEY,JSON.stringify({view,sel:db&&db.sel,y:scrollY,at:Date.now()}))}catch(e){}}
+function restoreSpot(){let s=null;try{s=JSON.parse(sessionStorage.getItem(SPOT_KEY)||"null");sessionStorage.removeItem(SPOT_KEY)}catch(e){}
+  if(!s||Date.now()-s.at>600000)return;
+  if(s.sel&&db.cars.some(c=>c.id===s.sel))db.sel=s.sel;
+  if(s.view&&s.view!==view&&(s.view in GO_VIEW||Object.values(GO_VIEW).includes(s.view)))view=s.view;
+  render();requestAnimationFrame(()=>scrollTo(0,s.y||0))}
+function upToast(m){const e=$("#sync");if(e)e.textContent=m}
+try{AutoUpdate.start({isBusy:()=>dirty||saving||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{}); // 홈 화면 앱 설치용(없어도 앱은 동작)
 boot();
 </script>
