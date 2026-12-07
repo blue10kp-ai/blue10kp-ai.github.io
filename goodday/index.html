@@ -11,6 +11,7 @@ var q=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]theme=(dark|light)(&|$)/.ex
 document.documentElement.setAttribute("data-theme",d?"dark":"light");
 var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"#171B22":"#ffffff")})();</script>
 <meta name="robots" content="noindex,nofollow">
+<meta name="app-version" content="1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,6 +26,7 @@ var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("co
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="autoupdate.js?v=1"></script>
 <script src="datepick.js?v=1" defer></script>
 <title>항상일상</title>
 <style>
@@ -724,7 +726,14 @@ async function startApp(){
   applyTheme();setShell(true);setSync("ok");render();
   if(EMBED&&!pendingGo)openView(true); // 말만해요 안에서는 보기 페이지부터
   runPendingGo();idxSync();appCfgLoad();
+  auRestore();
+  if(window.AutoUpdate)AutoUpdate.start({isBusy:()=>!!E||saving||dirty||!!saveT,save:auSave,toast:m=>toast(m)});
 }
+/* 자동 업데이트: 새 버전으로 바꾸기 전 보던 겹 화면을 적어 두고, 다시 열리면 그 자리로 */
+function auSave(){try{sessionStorage.setItem("gd.au",JSON.stringify(LAYERS.filter(L=>/^(view|detail|set)$/.test(L.kind)).map(L=>({k:L.kind,id:L.id||"",root:!!L.root}))))}catch(e){}}
+function auRestore(){let a=null;try{a=JSON.parse(sessionStorage.getItem("gd.au")||"null");sessionStorage.removeItem("gd.au")}catch(e){}
+  if(!a||!a.length||LAYERS.length)return;
+  try{for(const x of a){if(x.k==="view")openView(x.root);else if(x.k==="set")openSettings(x.root);else if(x.k==="detail"&&x.id&&db.records.some(r=>r.id===x.id))openDetail(x.id,x.root)}}catch(e){}}
 async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{await requestTok(other?"select_account":undefined,other);await afterToken()}
