@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="54">
+<meta name="app-version" content="55">
 <meta name="apple-mobile-web-app-title" content="heerong">
 <script>
 /* 그리기 전에 화면 모드 정하기(깜빡임 방지). 기본 다크, 말만해요 안이면 theme= 값 */
@@ -204,6 +204,7 @@ html.embed .toast{right:104px}
 .paper .body.doc p+p{margin-top:2px}
 .paper .body.doc p.l1{font-weight:600;margin-top:10px}
 .paper .body.doc p.gap{margin-top:10px}
+.paper .body.doc.snip{font-size:14px;line-height:1.6;color:var(--t2,inherit)}
 .pact button{padding:0 8px}
 </style>
 </head>
@@ -293,7 +294,7 @@ const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="5.4 · 자동 업데이트 (2026-12-07)";
+const VER="5.5 · 결과 짧게 보기 (2026-12-07)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -660,6 +661,9 @@ function docParas(text){ // 문서 미리보기: 부호 단계만큼 들여쓰�
   }
   return out.join("");
 }
+function snip100(t){ // 문서는 내용을 다 보이지 않고 앞 100자 정도만
+  const s=String(t||"").replace(/\s+/g," ").trim();return s.length>100?s.slice(0,100).trim()+"…":s;
+}
 function renderOut(){
   const el=$("#out");
   if(!R){el.innerHTML="";return}
@@ -668,7 +672,7 @@ function renderOut(){
   const sv=R.busy?(doc?"만드는 중…":"쓰는 중…"):R.saving?"HWPX 저장 중…":R.file?"저장됨 · 써줘/결과":R.text?len+"자":"";
   const stamp=doc?(R.file?"HWPX로 만듦":TABS.hwpx):(R.pname||"");
   const body=R.busy&&!R.text?`<div class="wait">${doc?"만드는 중… 자료가 많으면 1~2분 걸려요":"쓰는 중…"}</div>`:R.err?`<div class="wait">${esc(R.err)}</div>`:
-    doc?`${R.title?`<div class="doc-t">${esc(R.title)}</div>`:""}<div class="body doc">${docParas(R.text)}</div>`:`${R.title?`<h2>${esc(R.title)}</h2>`:""}<div class="body">${paras(R.text)}</div>`;
+    doc?`${R.title?`<div class="doc-t">${esc(R.title)}</div>`:""}<div class="body doc snip">${esc(snip100(R.text))}</div>`:`${R.title?`<h2>${esc(R.title)}</h2>`:""}<div class="body">${paras(R.text)}</div>`;
   const ready=R.text&&!R.busy&&!R.saving;
   el.innerHTML=`<article class="paper" aria-live="polite">
     <div class="meta"><span class="stamp">${esc(stamp)}</span><span class="sv">${esc(sv)}</span></div>
