@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="34">
+<meta name="app-version" content="35">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -142,14 +142,14 @@ nav button.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;h
 .chd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 8px}
 .here{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);min-width:0}
 .here .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--t3)}.here .dot.on{background:var(--ok)}.here .dot.bad{background:var(--bad)}
-.ar{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.ar{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
 .ar:first-child{border-top:0}
 .pin{flex:0 0 24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .ar .st{flex:1;min-width:0}.ar .st .t{font-weight:500;font-size:14px}
 .ar .addr{font-size:13px;color:var(--t1);opacity:.85}
 .ar .sr{text-align:right;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .ar .km{font-size:15px;font-weight:600}.ar .km small{font-size:12px;font-weight:500;color:var(--t3)}
-.ar .go{font-size:12px;color:var(--accent);font-weight:600}
+.ar .gob{min-width:52px;height:30px;padding:0 12px;border:0;border-radius:15px;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:700;letter-spacing:.5px;cursor:pointer}.ar .gob:active{opacity:.7}
 .pgslide{position:fixed;z-index:4;overflow:hidden;background:var(--bg);pointer-events:none;will-change:transform}
 #main{will-change:auto}
 html.turning,html.turning body{overflow-x:hidden}
@@ -903,7 +903,7 @@ function form(title,fields,onSave,extra){
   $("#mok").onclick=()=>{const o={};document.querySelectorAll("#modal [data-k]").forEach(e=>o[e.dataset.k]=e.value.trim());if(onSave(o)!==false){$("#modal").innerHTML="";render()}};
 }
 
-/* ---------- 충전소: 저장한 위치 중 지금 위치에서 가까운 3곳을 지도(오픈스트리트맵, 키 없음)에 번호로, 누르면 네이버 지도 길안내 ---------- */
+/* ---------- 충전소: 저장한 위치 중 지금 위치에서 가까운 3곳을 지도(오픈스트리트맵, 키 없음)에 번호로, GO를 누르면 주소를 테슬라 앱으로 공유(2026-12-08 사용자 지시) ---------- */
 let chgPos=null,chgPosErr="",chgMap=null,chgAll=false,chgLocating=false;
 function distKm(a,b){const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function getPos(hi){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("no geo"));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{enableHighAccuracy:!!hi,timeout:15000,maximumAge:hi?0:60000})})}
@@ -916,8 +916,8 @@ function vChg(){
   let h=`<div id="cmap" class="cmap">${n?"":'<div class="empty" style="padding-top:110px">저장한 충전소가 없어요.<br>충전소에서 [＋ 현 위치 저장]을 눌러 주세요.</div>'}</div>`;
   const st=chgPos?`<span class="dot on"></span>지금 위치 기준 가까운 ${top.length}곳 · 저장 ${n}곳 중`:chgPosErr?`<span class="dot bad"></span>${esc(chgPosErr)}`:`<span class="dot"></span>지금 위치를 찾는 중…`;
   h+=`<div class="chd"><div class="here">${st}</div><button class="btn sm" data-act="chgSave">＋ 현 위치 저장</button></div>`;
-  const row=(x,i,edit)=>`<div class="ar" data-act="chgGo" data-id="${x.id}">${i!=null?`<span class="pin">${i+1}</span>`:""}<div class="st"><div class="t">${esc(x.name)}</div>${x.addr?`<div class="addr">${esc(x.addr)}</div>`:""}${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}</div><div class="sr">${x.km!=null?`<div class="km">${kmTxt(x.km)}<small> km</small></div>`:""}${edit?`<span><button class="btn sm" data-act="chgEdit" data-id="${x.id}">수정</button> <button class="btn sm dng" data-act="chgDel" data-id="${x.id}">삭제</button></span>`:`<div class="go">길안내</div>`}</div></div>`;
-  if(top.length)h+=`<div class="card" style="padding:4px 16px">${top.map((x,i)=>row(x,i)).join("")}</div><div class="note" style="text-align:center;margin-top:4px">번호나 줄을 누르면 네이버 지도 길안내로 바로 연결</div>`;
+  const row=(x,i,edit)=>`<div class="ar">${i!=null?`<span class="pin">${i+1}</span>`:""}<div class="st"><div class="t">${esc(x.name)}</div>${x.addr?`<div class="addr">${esc(x.addr)}</div>`:""}${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}</div><div class="sr">${x.km!=null?`<div class="km">${kmTxt(x.km)}<small> km</small></div>`:""}${edit?`<span><button class="btn sm" data-act="chgEdit" data-id="${x.id}">수정</button> <button class="btn sm dng" data-act="chgDel" data-id="${x.id}">삭제</button></span>`:`<button class="gob" data-act="chgShare" data-id="${x.id}">GO</button>`}</div></div>`;
+  if(top.length)h+=`<div class="card" style="padding:4px 16px">${top.map((x,i)=>row(x,i)).join("")}</div><div class="note" style="text-align:center;margin-top:4px">GO를 누르고 공유 목록에서 Tesla를 고르면 차 내비로 바로 보내져요</div>`;
   if(n)h+=`<button class="lnk" data-act="chgAll">${chgAll?"전체 목록 닫기":`저장한 충전소 전체 ${n}곳 · 수정·삭제`}</button>`;
   if(n&&chgAll)h+=`<div class="card" style="padding:4px 16px;margin-top:8px">${all.map(x=>row(x,null,true)).join("")}</div>`;
   return h;
@@ -939,23 +939,18 @@ function chgAfter(){
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(m);
     const pts=top.map(x=>[x.lat,x.lng]);
     if(chgPos){L.marker(chgPos,{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[14,14]}),interactive:false,keyboard:false}).addTo(m);pts.push(chgPos)}
-    top.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:"",html:`<div class="mk">${i+1}</div>`,iconSize:[28,28]}),title:x.name,zIndexOffset:100-i}).on("click",()=>naverGo(x)).addTo(m));
+    top.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:"",html:`<div class="mk">${i+1}</div>`,iconSize:[28,28]}),title:x.name,zIndexOffset:100-i}).on("click",()=>teslaShare(x)).addTo(m));
     if(pts.length===1)m.setView(pts[0],15);else m.fitBounds(L.latLngBounds(pts).pad(.18),{maxZoom:16});
   }).catch(()=>{const e=$("#cmap");if(e&&!e._leaflet_id)e.innerHTML='<div class="empty" style="padding-top:120px">지도를 불러오지 못했어요. 아래 목록은 그대로 쓸 수 있어요.</div>'});
 }
-function naverGo(x){ // 네이버 지도 앱 길찾기(자동차, 키 없음). 앱이 없으면 네이버 지도 웹 길찾기
-  if(x.approx&&x.addr){ // 좌표가 대략인 충전소는 주소로 네이버 지도 검색 → 거기서 [길찾기]
-    const q=encodeURIComponent(x.addr.replace(/^(전남|광주|전북|서울|경기)\s+/,"")),ua0=navigator.userAgent,go0=u=>{try{(EMBED?window.top:window).location.href=u}catch(e){location.href=u}},web0=`https://map.naver.com/p/search/${q}`;
-    if(/Android/i.test(ua0))return go0(`intent://search?query=${q}&appname=blue10kp-ai.github.io#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web0)};end`);
-    if(/iPhone|iPad|iPod/i.test(ua0)){const t=Date.now();go0(`nmap://search?query=${q}&appname=blue10kp-ai.github.io`);setTimeout(()=>{if(!document.hidden&&Date.now()-t<3000)window.open(web0,"_blank")},1500);return}
-    return window.open(web0,"_blank");
-  }
-  const nm=encodeURIComponent(x.name||"충전소"),q=`dlat=${x.lat}&dlng=${x.lng}&dname=${nm}&appname=blue10kp-ai.github.io`,
-    web=`https://map.naver.com/index.nhn?elat=${x.lat}&elng=${x.lng}&etext=${nm}&menu=route&pathType=0`,ua=navigator.userAgent;
-  const go=u=>{try{(EMBED?window.top:window).location.href=u}catch(e){location.href=u}};
-  if(/Android/i.test(ua))return go(`intent://route/car?${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`);
-  if(/iPhone|iPad|iPod/i.test(ua)){const t=Date.now();go(`nmap://route/car?${q}`);setTimeout(()=>{if(!document.hidden&&Date.now()-t<3000)window.open(web,"_blank")},1500);return}
-  window.open(web,"_blank");
+function shareText(x){ // 테슬라 앱이 찾기 쉬운 글: 번지·도로번호가 있는 주소면 주소(괄호 설명 빼고), 아니면 이름
+  const a=String(x.addr||"").replace(/\s*\([^)]*\)\s*/g," ").trim();
+  return /\d/.test(a)?a:(x.name+(a?" "+a:"")).trim()||`${x.lat},${x.lng}`;
+}
+async function teslaShare(x){ // 폰 공유 창 → Tesla 앱을 고르면 차로 목적지 전송. 공유가 안 되는 곳(PC 등)은 주소를 복사
+  const t=shareText(x);
+  if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(t);alert("주소를 복사했어요. 테슬라 앱 검색칸에 붙여 넣으세요.\n"+t)}catch(e){prompt("이 주소를 복사해 테슬라 앱에 붙여 넣으세요.",t)}
 }
 function shortRegion(s,gu){ // 지역은 화면에 예전 짧은 이름으로 (2026-11-28 규칙)
   if(/전남광주/.test(s))return /^(동구|서구|남구|북구|광산구)$/.test(gu||"")?"광주":"전남";
@@ -1089,7 +1084,7 @@ document.addEventListener("click",e=>{
   else if(a==="clearLegacy"){if(confirm("이 기기(브라우저)에 남아 있는 옛 기록을 지울까요? 드라이브에 저장된 기록은 그대로 남아요.")){try{[KEY,...OLDKEYS].forEach(k=>localStorage.removeItem(k))}catch(e){}render()}}
   else if(a==="dark"){db.prefs.dark=!!b.checked;applyTheme(db.prefs.dark);save()}
   else if(a==="chgSave")chgSaveStart();
-  else if(a==="chgGo"){const x=db.stations.find(s=>s.id===id);if(x)naverGo(x)}
+  else if(a==="chgShare"){const x=db.stations.find(s=>s.id===id);if(x)teslaShare(x)}
   else if(a==="chgAll"){chgAll=!chgAll;render()}
   else if(a==="chgEdit"){const x=db.stations.find(s=>s.id===id);if(x)form("충전소 수정",[{k:"name",l:"충전소 이름",v:x.name},{k:"addr",l:"주소",v:x.addr},{k:"memo",l:"메모",v:x.memo}],o=>{if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}Object.assign(x,o);save()})}
   else if(a==="chgDel"){const x=db.stations.find(s=>s.id===id);if(x&&confirm(`"${x.name}" 충전소를 삭제할까요?`)){db.stations=db.stations.filter(s=>s.id!==id);save();render()}}
