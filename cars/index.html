@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="55">
+<meta name="app-version" content="56">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -202,7 +202,14 @@ header small+.hbtn{margin-left:8px}
 <body>
 <script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')}catch(e){}</script>
 <script>/* 안드로이드 전체화면(홈 화면 설치)일 때: 시계 줄이 숨으므로 머리글(차차차·저장됨·새로고침·로그아웃)을 맨 위로 올림 (2026-12-10 사용자 지시) */
-try{if(/Android/i.test(navigator.userAgent)&&matchMedia('(display-mode: fullscreen)').matches)document.documentElement.classList.add('andfs')}catch(e){}</script>
+try{(function(){var de=document.documentElement;if(!/Android/i.test(navigator.userAgent)||/[?&]embed=1/.test(location.search))return;
+  var inst=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
+  var mark=function(){de.classList.toggle('andfs',matchMedia('(display-mode: fullscreen)').matches||!!document.fullscreenElement)};mark();
+  if(!inst||!de.requestFullscreen)return;
+  /* 설치 앱인데 시계 줄이 남아 있으면(예전 설치 아이콘 등): 화면을 처음 누를 때 전체화면으로 바꿈 (2026-12-10 사용자 지시) */
+  var go=function(){if(!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches){de.requestFullscreen({navigationUI:'hide'}).catch(function(){})}};
+  document.addEventListener('click',go,true);document.addEventListener('fullscreenchange',mark);
+})()}catch(e){}</script>
 <section id="login" class="login">
   <h1>차차차</h1>
   <p>나의 차 기록장</p>
