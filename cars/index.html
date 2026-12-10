@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="38">
+<meta name="app-version" content="39">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -51,7 +51,11 @@ body{margin:0;padding-bottom:calc(var(--navh) + 36px + env(safe-area-inset-botto
 button,input,select,textarea{font-family:var(--font)}
 button{color:inherit;cursor:pointer}
 /* 상단 바: 색 없이 표면 + 헤어라인 */
-.favtabs{margin:12px 0 0}.srch{flex:1;min-width:0;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--t1);padding:0 10px;font:inherit;font-size:13.5px}
+.favtabs{margin:12px 0 0}
+.ar.one{align-items:center;gap:10px;padding:7px 0}.ar.one .st{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}
+.ar.one .t{overflow:hidden;text-overflow:ellipsis;font-size:14px}.ar.one .rg{flex:none;font-size:12px;color:var(--t3)}.ar.one .cn{flex:none;font-size:12px;color:var(--t3)}.ar.one .gob{height:28px;min-width:46px}
+.psb{margin:0 0 10px}.psb #psR{margin-top:6px;max-height:210px;overflow:auto}.psr{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--t1);padding:7px 2px;font:inherit;cursor:pointer}
+.psr b{display:block;font-size:13.5px;font-weight:600}.psr span{display:block;font-size:12px;color:var(--t3)}.psr small{font-weight:400;font-size:11.5px;color:var(--t3)}.srch{flex:1;min-width:0;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--t1);padding:0 10px;font:inherit;font-size:13.5px}
 .rcs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.rcs::-webkit-scrollbar{display:none}.rc{flex:none;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--t2);font:inherit;font-size:12.5px;cursor:pointer}
 .rc.on{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
 #ttlMode{font-weight:600;color:var(--accent)}
@@ -979,7 +983,7 @@ async function teslaShare(x){ // 폰 공유 창 → Tesla 앱을 고르면 차�
    탭 개인·회사·고객, 탭마다 Drive Claude/app/차차차/설정/자주_<탭>.json  {v:1,updated,items:[{id,name,birth,cid,addr,memo,count,first,last,src}]}
    고객 파일은 신한FC도 같이 씀(일정에서 GO → count+1·last). 쓰기 직전에 다시 읽어 합치므로 서로 덮어쓰지 않음
    정렬: 많이 간 순 → 같으면 주소순. 고객 탭: 검색 + 지역 여러 개 고르기, 이름(지역 생년) */
-const FAV_TABS=["개인","회사","고객"];let favTab="개인",favQ="",favReg=new Set();
+const FAV_TABS=["개인","맛집","회사","고객"];let favTab="개인",favQ="",favReg=new Set(); // 맛집: 2026-12-10 사용자 지시(개인 오른쪽, 주소검색으로 넣기, 목록은 한 줄)
 const favDocs={},favIds={},favBusy={},favErr={};
 const favKey=t=>"chacha.fav."+t;
 FAV_TABS.forEach(t=>{try{const d=JSON.parse(localStorage.getItem(favKey(t))||"null");if(d)favDocs[t]=d}catch(e){}});
@@ -1032,7 +1036,11 @@ function favFiltered(){
   }
   return its;
 }
-function favRow(x){
+function favRow1(x){ // 맛집: 한 줄 (이름 · 지역 … 횟수 GO)
+  const reg=favRegion(x.addr);
+  return`<div class="ar one" data-act="favEdit" data-id="${esc(x.id)}" style="cursor:pointer"><div class="st"><span class="t">${esc(x.name||x.addr||"")}</span>${reg?`<span class="rg">${esc(reg)}</span>`:""}</div><span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}">GO</button></div>`;
+}
+function favRow(x){if(favTab==="맛집")return favRow1(x);
   const nm=favTab==="고객"?`${esc(x.name||"")}(${esc([favRegion(x.addr),x.birth].filter(Boolean).join(" "))})`:esc(x.name||x.addr||"");
   const meta=[(x.count||0)+"회",x.last?"최근 "+esc(String(x.last).slice(5)):""].filter(Boolean).join(" · ");
   return`<div class="ar" data-act="favEdit" data-id="${esc(x.id)}" style="cursor:pointer"><div class="st"><div class="t">${nm}</div>${x.addr?`<div class="addr">${esc(scAddr(x.addr))}</div>`:""}<div class="sub">${meta}${x.memo?" · "+esc(x.memo):""}</div></div><div class="sr"><button class="gob" data-act="favGo" data-id="${esc(x.id)}">GO</button></div></div>`;
@@ -1040,7 +1048,8 @@ function favRow(x){
 function favListHtml(){
   const its=favFiltered(),all=favItems(favTab).length,d=favDocs[favTab];
   if(!d&&!favErr[favTab])return`<div class="empty">불러오는 중…</div>`;
-  if(!all)return`<div class="empty">${favErr[favTab]?esc(favErr[favTab]):favTab==="고객"?"아직 없어요.<br>신한FC 일정에서 GO를 누르면 여기에 쌓여요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣어 주세요."}</div>`;
+  if(!all)return`<div class="empty">${favErr[favTab]?esc(favErr[favTab]):favTab==="고객"?"아직 없어요.<br>신한FC 일정에서 GO를 누르면 여기에 쌓여요.":favTab==="맛집"?"아직 없어요.<br>[＋ 추가]에서 가게 이름이나 주소로 찾아 넣어 주세요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣어 주세요."}</div>`;
+  if(favTab==="맛집"&&its.length)return`<div class="here" style="color:var(--t3);font-size:12.5px;margin:8px 0 6px">많이 간 곳부터 · ${its.length}곳</div><div class="card" style="padding:2px 14px">${its.map(favRow).join("")}</div>`;
   const lab=favTab==="고객"?`많이 간 고객부터 · ${favReg.size?[...favReg].join("·")+" ":""}${its.length}명`:`많이 간 곳부터 · ${its.length}곳`;
   return`<div class="here" style="color:var(--t3);font-size:12.5px;margin:8px 0 6px">${lab}</div>`+(its.length?`<div class="card" style="padding:4px 16px">${its.map(favRow).join("")}</div>`:`<div class="empty">찾는 고객이 없어요</div>`);
 }
@@ -1057,16 +1066,57 @@ function vFav(){
 }
 function favRender(){const l=$("#favList");if(view==="fav"&&l&&document.activeElement&&document.activeElement.id==="favQ")l.innerHTML=favListHtml();else if(view==="fav")render()}
 function favAfter(){if(!favBusy[favTab])favLoad(favTab)}
+function nomAddr(a){ // Nominatim 주소 칸 → 한국어 주소 한 줄
+  const ps=[a.province||a.state,a.city,a.county,a.borough||a.city_district,a.town||a.village||a.suburb||a.quarter,a.road,a.house_number],seen=new Set();
+  return ps.filter(p=>p&&!seen.has(p)&&seen.add(p)).join(" ");
+}
+/* 장소 검색: 신한FC와 같은 카카오 로컬 검색(키는 신한FC 관리자 설정 파일 Drive Claude/app/신한FC/설정/shlife-설정.json의 kakaoRestKey를 읽어 씀 —
+   코드·GitHub에 키를 두지 않음). 키를 못 읽으면 OpenStreetMap 검색으로 (2026-12-10 사용자 지시: "신한FC에서 쓰는 카카오지도를 써") */
+let kakaoKey=null,kakaoKeyP=null;
+function getKakaoKey(){
+  if(kakaoKey!==null)return Promise.resolve(kakaoKey);
+  return kakaoKeyP||(kakaoKeyP=(async()=>{try{let id="root";for(const n of ["Claude","app","신한FC","설정"]){const f=await dFind(id,n,true);if(!f)throw 0;id=f.id}
+    const f=await dFind(id,"shlife-설정.json",false);if(!f)throw 0;const d=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));kakaoKey=String(d.kakaoRestKey||"")}catch(e){kakaoKey=""}finally{kakaoKeyP=null}return kakaoKey})());
+}
+async function kakaoSearch(q,key){
+  const H={headers:{Authorization:"KakaoAK "+key}},near=chgPos?`&y=${chgPos[0]}&x=${chgPos[1]}`:"";
+  const [k,a]=await Promise.all([fetch("https://dapi.kakao.com/v2/local/search/keyword.json?size=10&query="+encodeURIComponent(q)+near,H).then(r=>r.ok?r.json():{documents:[]}),
+    fetch("https://dapi.kakao.com/v2/local/search/address.json?size=5&query="+encodeURIComponent(q),H).then(r=>r.ok?r.json():{documents:[]})]);
+  const out=(a.documents||[]).map(d=>({name:"",addr:scAddr((d.road_address&&d.road_address.address_name)||d.address_name),lat:+d.y,lng:+d.x}))
+    .concat((k.documents||[]).map(d=>({name:d.place_name,addr:scAddr(d.road_address_name||d.address_name),lat:+d.y,lng:+d.x,cat:(d.category_name||"").split(" > ").pop()})));
+  return out;
+}
+async function placeSearch(q){
+  const key=await getKakaoKey();
+  if(key){try{return await kakaoSearch(q,key)}catch(e){}}
+  const u="https://nominatim.openstreetmap.org/search?"+new URLSearchParams({format:"jsonv2",q,countrycodes:"kr","accept-language":"ko",limit:"8",addressdetails:"1",namedetails:"1"});
+  const r=await fetch(u);if(!r.ok)throw new Error("search "+r.status);
+  return(await r.json()).map(d=>({name:(d.namedetails&&(d.namedetails["name:ko"]||d.namedetails.name))||d.name||"",addr:scAddr(nomAddr(d.address||{}))||d.display_name,lat:+d.lat,lng:+d.lon}));
+}
+function favSearchBox(){
+  return`<div class="psb"><div style="display:flex;gap:6px"><input id="psQ" class="srch" placeholder="가게 이름이나 주소로 찾기" autocomplete="off"><button class="btn sm" id="psGo" type="button">찾기</button></div><div id="psR"></div></div>`;
+}
+function favSearchWire(){
+  const q=$("#psQ"),b=$("#psGo"),out=$("#psR");if(!q)return;
+  const run=async()=>{const v=q.value.trim();if(!v)return;out.innerHTML='<div class="sub">찾는 중…</div>';
+    try{const rs=await placeSearch(v);
+      out.innerHTML=rs.length?rs.map((x,i)=>`<button type="button" class="psr" data-i="${i}"><b>${esc(x.name||x.addr)}${x.cat?` <small>${esc(x.cat)}</small>`:""}</b><span>${esc(x.addr)}</span></button>`).join(""):'<div class="sub">찾지 못했어요. 주소를 직접 넣어 주세요.</div>';
+      out.querySelectorAll(".psr").forEach(el=>el.onclick=()=>{const x=rs[+el.dataset.i],f=k=>document.querySelector('#modal [data-k="'+k+'"]');
+        if(x.name&&f("name"))f("name").value=x.name;if(f("addr"))f("addr").value=x.addr;out.innerHTML=`<div class="sub">고른 곳: ${esc(x.name||x.addr)}</div>`})}
+    catch(e){out.innerHTML='<div class="sub">검색이 안 돼요. 주소를 직접 넣어 주세요.</div>'}};
+  b.onclick=run;q.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
+}
 function favForm(x){
   const isC=favTab==="고객",t=favTab;
-  const fields=[{k:"name",l:isC?"고객명":"이름",v:x?x.name:"",p:isC?"예: 김현성":"예: 집"}].concat(isC?[{k:"birth",l:"생년(두 자리)",t:"number",v:x?x.birth:"",p:"예: 75"}]:[],[{k:"addr",l:"주소·장소",v:x?x.addr:"",p:"예: 광주 광산구 첨단중앙로 182"},{k:"memo",l:"메모",v:x?x.memo:""}]);
+  const fields=[{k:"name",l:isC?"고객명":"이름",v:x?x.name:"",p:isC?"예: 김현성":t==="맛집"?"예: 할매국밥":"예: 집"}].concat(isC?[{k:"birth",l:"생년(두 자리)",t:"number",v:x?x.birth:"",p:"예: 75"}]:[],[{k:"addr",l:"주소·장소",v:x?x.addr:"",p:"예: 광주 광산구 첨단중앙로 182"},{k:"memo",l:"메모",v:x?x.memo:""}]);
   const info=x?`<div class="sub" style="margin:-4px 0 10px">공유 ${x.count||0}회${x.first?" · 처음 "+esc(String(x.first).slice(5,10)):""}${x.last?" · 최근 "+esc(String(x.last).slice(5)):""}${x.src?" · "+esc(x.src):""}</div>`:"";
   form(x?"자주 가는 곳 수정":"자주 가는 곳 추가",fields,o=>{
     if(!o.name&&!o.addr){alert("이름이나 주소를 넣어 주세요.");return false}
     if(o.birth)o.birth=String(o.birth).replace(/\D/g,"").slice(-2);
     favWrite(t,d=>{const it=x&&d.items.find(i=>i.id===x.id);
       if(it)Object.assign(it,o);else d.items.push({id:"f"+uid(),cid:"",count:0,first:"",last:"",src:"차차차",birth:"",...o})}).catch(()=>{});
-  },info);
+  },info+(t==="맛집"?favSearchBox():""));
+  if(t==="맛집")favSearchWire();
   if(x){const a=document.querySelector("#modal .acts");if(a)a.insertAdjacentHTML("afterbegin",`<button class="btn dng" data-act="favDel" data-id="${esc(x.id)}" style="margin-right:auto">삭제</button>`)}
 }
 function shortRegion(s,gu){ // 지역은 화면에 예전 짧은 이름으로 (2026-11-28 규칙)
