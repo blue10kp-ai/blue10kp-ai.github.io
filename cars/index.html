@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="56">
+<meta name="app-version" content="58">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -61,7 +61,8 @@ button{color:inherit;cursor:pointer}
 .ar.dragging{position:relative;z-index:3;background:var(--raised);box-shadow:0 6px 18px rgba(0,0,0,.35);border-radius:8px}
 .pinb{flex:none;width:30px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--t3);cursor:pointer;margin-left:-2px}.pinb.on{color:var(--accent);background:var(--accent-weak)}
 .ar.pinned+.ar:not(.pinned){border-top:1px dashed var(--accent)}
-.btn.sm.pinbtn{display:inline-flex;align-items:center;gap:4px;color:#3fb950;border-color:#3fb950;background:none}.btn.sm.delbtn{color:#f0606a;border-color:#f0606a}.btn.sm.pinbtn.on{color:#3fb950;background:rgba(63,185,80,.14)}
+.btn.sm.pinbtn{display:inline-flex;align-items:center;gap:4px;color:#3fb950;border-color:#3fb950;background:none}.btn.sm.pinbtn.pini{flex:none;width:30px;height:26px;padding:0;margin-right:6px;border-radius:13px;justify-content:center}.btn.sm.pinbtn.pini svg{width:14px;height:14px}
+.btn.sm.delbtn{color:#f0606a;border-color:#f0606a}.btn.sm.pinbtn.on{color:#3fb950;background:rgba(63,185,80,.14)}
 .favbar{display:flex;gap:8px;margin:10px 0 8px}.cars.favtabs{margin:12px 0 0;max-width:none}
 .btn.sm.fadd{height:34px;padding:0 12px;flex:none}
 .fdet{padding:2px 0 10px 2px;font-size:13px}.fdet .dr{display:flex;gap:10px;padding:2px 0}.fdet .dr span{flex:none;width:64px;color:var(--t3)}.fdet .dr b{font-weight:500;color:var(--t1);word-break:keep-all}.ar.one .st{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}
@@ -217,7 +218,7 @@ try{(function(){var de=document.documentElement;if(!/Android/i.test(navigator.us
   <button class="btn pri" id="loginBtn" hidden>Google 계정으로 로그인</button>
   <button class="btn" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
 </section>
-<header id="title" hidden><span>차차차<b id="ttlMode"></b></span><small id="sync"></small><button id="reloadBtn" class="hbtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="logoutBtn" class="hbtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
+<header id="title" hidden><span><span id="ttlName">차차차</span><b id="ttlMode"></b></span><small id="sync"></small><button id="reloadBtn" class="hbtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button id="logoutBtn" class="hbtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
 <div class="cars" id="cars" hidden></div>
 <div class="wrap" id="main" hidden></div>
 <nav id="nav" hidden></nav>
@@ -761,6 +762,7 @@ function render(){
   $("#ttlMode").textContent=view==="chg"&&chgMode?["","(고속도로)","(슈퍼차저)"][chgMode]:"";
   $("#cars").classList.toggle("off",view==="chg"||view==="fav"); // 충전소는 두 차 공용이라 차 고르기 숨김
   const T=[["home","대시보드"],["trip","주행"],["maint","정비"],["tire","타이어"],["chg","충전소"],["fav","자주"]];
+  {const pg=T.find(x=>x[0]===view);$("#ttlName").textContent=pg?pg[1]:"차차차"} // 머리글 왼쪽 = 지금 페이지 이름 (2026-12-10 사용자 지시, 모든 앱 공통)
   const IC={fav:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 6.8l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z"/>',chg:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h14"/><path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M10.5 7 8 11.5h3L8.5 16"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/>',trip:'<path d="M3.3 17a9 9 0 1 1 17.4 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',maint:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',ins:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
   $("#nav").innerHTML=T.map(([k,l])=>`<button class="${view===k?"on":""}" data-act="view" data-id="${k}"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${l}</button>`).join("");
   const c=car();
@@ -1085,11 +1087,11 @@ function favRow(x){
   const right=isC&&x.last?`<span class="cn">${esc(String(x.last).slice(5,10))}</span>`:"";
   const isM=favTab==="맛집";
   let h=isM?`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${esc(x.name||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}</span>${x.phone?`<span class="ph">${esc(x.phone)}</span>`:""}</div><button class="mapb" data-act="favMap" data-id="${esc(x.id)}">지도</button><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
-    :FAV_PIN(favTab)?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${nm}</span></div><span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
+    :FAV_PIN(favTab)?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${nm}</span></div><span class="cn">${x.count||0}회</span><button class="btn sm pinbtn pini${x.pin?" on":""}" data-act="favPin" data-id="${esc(x.id)}" aria-label="${x.pin?"고정 풀기":"고정"}">${PIN_SVG}</button><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
     :`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><div class="st"><span class="t">${nm}</span></div>${right}<span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`;
   if(op){
     const L=(k,v)=>v?`<div class="dr"><span>${k}</span><b>${v}</b></div>`:"";
-    h+=`<div class="fdet">${L(isC?"고객":"이름",esc(x.name||""))}${L("생년",isC&&x.birth?esc(x.birth)+"년생":"")}${L("종류",esc(x.cat||""))}${L("태그",(x.tags||[]).map(t=>"#"+esc(t)).join(" "))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("주소",esc(scAddr(x.addr||"")))}${L("공유",(x.count||0)+"회")}${L("최근 공유",esc(x.last||""))}${L("처음 공유",esc(x.first||""))}${L("메모",esc(x.memo||""))}${L("기록",esc(x.src||""))}<div style="display:flex;justify-content:flex-end;gap:12px;margin-top:6px">${FAV_PIN(favTab)?`<button class="btn sm pinbtn${x.pin?" on":""}" data-act="favPin" data-id="${esc(x.id)}">${PIN_SVG}${x.pin?"고정 풀기":"고정"}</button>`:""}<button class="btn sm" data-act="favEdit" data-id="${esc(x.id)}">수정</button><button class="btn sm delbtn" data-act="favDel" data-id="${esc(x.id)}" style="margin-left:14px">삭제</button></div></div>`;
+    h+=`<div class="fdet">${L(isC?"고객":"이름",esc(x.name||""))}${L("생년",isC&&x.birth?esc(x.birth)+"년생":"")}${L("종류",esc(x.cat||""))}${L("태그",(x.tags||[]).map(t=>"#"+esc(t)).join(" "))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("주소",esc(scAddr(x.addr||"")))}${L("공유",(x.count||0)+"회")}${L("최근 공유",esc(x.last||""))}${L("처음 공유",esc(x.first||""))}${L("메모",esc(x.memo||""))}${L("기록",esc(x.src||""))}<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn sm" data-act="favEdit" data-id="${esc(x.id)}">수정</button><button class="btn sm delbtn" data-act="favDel" data-id="${esc(x.id)}">삭제</button></div></div>`;
   }
   return h;
 }
