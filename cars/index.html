@@ -8,14 +8,14 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="50">
+<meta name="app-version" content="55">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="차차차">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://www.googleapis.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -57,12 +57,12 @@ button{color:inherit;cursor:pointer}
 .tgb{margin-bottom:10px}.tgs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.tgs.sug{max-height:96px;overflow:auto;margin-top:8px}
 .tg{height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--t2);font:inherit;font-size:12.5px;cursor:pointer}.tg small{margin-left:3px;color:var(--t3);font-size:11px}
 .tg.on{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
-.dragh{flex:none;width:18px;margin-right:-4px;color:var(--t3);font-size:14px;letter-spacing:-3px;line-height:28px;text-align:center;cursor:grab;touch-action:none;user-select:none}.dragh.off{cursor:default}
+.dragh{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:34px;margin:0 2px 0 -10px;color:var(--t3);cursor:grab;touch-action:none;user-select:none}
 .ar.dragging{position:relative;z-index:3;background:var(--raised);box-shadow:0 6px 18px rgba(0,0,0,.35);border-radius:8px}
 .pinb{flex:none;width:30px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--t3);cursor:pointer;margin-left:-2px}.pinb.on{color:var(--accent);background:var(--accent-weak)}
 .ar.pinned+.ar:not(.pinned){border-top:1px dashed var(--accent)}
-.btn.sm.pinbtn{display:inline-flex;align-items:center;gap:4px;color:#3fb950;border-color:transparent;background:none}.btn.sm.pinbtn.on{color:#3fb950;background:rgba(63,185,80,.14)}
-.favbar{display:flex;gap:8px;margin:10px 16px 8px}#v .rcs,.rcs{margin-left:16px;margin-right:16px}
+.btn.sm.pinbtn{display:inline-flex;align-items:center;gap:4px;color:#3fb950;border-color:#3fb950;background:none}.btn.sm.delbtn{color:#f0606a;border-color:#f0606a}.btn.sm.pinbtn.on{color:#3fb950;background:rgba(63,185,80,.14)}
+.favbar{display:flex;gap:8px;margin:10px 0 8px}.cars.favtabs{margin:12px 0 0;max-width:none}
 .btn.sm.fadd{height:34px;padding:0 12px;flex:none}
 .fdet{padding:2px 0 10px 2px;font-size:13px}.fdet .dr{display:flex;gap:10px;padding:2px 0}.fdet .dr span{flex:none;width:64px;color:var(--t3)}.fdet .dr b{font-weight:500;color:var(--t1);word-break:keep-all}.ar.one .st{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}
 .ar.one .t{overflow:hidden;text-overflow:ellipsis;font-size:14px}.ar.one .rg{flex:none;font-size:12px;color:var(--t3)}.ar.one .cn{flex:none;font-size:12px;color:var(--t3)}.ar.one .gob{height:26px;min-width:36px}
@@ -194,11 +194,15 @@ header small+.hbtn{margin-left:8px}
 .embed header,.embed nav,.embed .ai,.embed .scrim{display:none!important}
 .embed body{padding-top:56px;padding-bottom:96px} /* 위: 말만해요 플로팅 버튼 자리, 아래: 말만해요 버튼(오른쪽 아래)에 마지막 내용이 가리지 않게 */
 .embed [data-act="logout"]{display:none}
+#logoutBtn{color:#f0606a}
+.andfs header{padding-top:4px;padding-bottom:4px;min-height:44px}
 .embed .login{margin-top:22vh}
 </style>
 </head>
 <body>
 <script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')}catch(e){}</script>
+<script>/* 안드로이드 전체화면(홈 화면 설치)일 때: 시계 줄이 숨으므로 머리글(차차차·저장됨·새로고침·로그아웃)을 맨 위로 올림 (2026-12-10 사용자 지시) */
+try{if(/Android/i.test(navigator.userAgent)&&matchMedia('(display-mode: fullscreen)').matches)document.documentElement.classList.add('andfs')}catch(e){}</script>
 <section id="login" class="login">
   <h1>차차차</h1>
   <p>나의 차 기록장</p>
@@ -1034,11 +1038,18 @@ function favRegion(a){ // 주소 → 광주·순천·서울… (예전 짧은 �
   if(/^(서울|부산|대구|인천|광주|대전|울산|세종)/.test(t[0]))return t[0].slice(0,2);
   return t[1]&&/(시|군)$/.test(t[1])?t[1].replace(/(시|군)$/,""):s;
 }
+function favArea(a){ // 줄에 보일 지역 (2026-12-10 사용자 지시): 광역시는 "광주 서구", 도는 "영광군 영광읍"
+  const t=String(a||"").trim().split(/\s+/);if(!t[0])return"";
+  const big=favRegion(a);
+  if(/^(서울|부산|대구|인천|광주|대전|울산|세종)$/.test(big)){const gu=(/전남광주/.test(t[0])&&t[1]==="광주")?t[2]:t[1];return gu&&/(구|군)$/.test(gu)?big+" "+gu:big}
+  const si=t.find((x,i)=>i>0&&/(시|군)$/.test(x));if(!si)return big;
+  const nx=t[t.indexOf(si)+1]||"";return /(읍|면|동|구)$/.test(nx)?si+" "+nx:si;
+}
 function favItems(t){
   const its=((favDocs[t]&&favDocs[t].items)||[]).slice();
   const tk=x=>String(x.last||x.first||x.created||""); // 고객: 쌓인(최근 공유·추가) 순으로 위에 (2026-12-10 사용자 지시)
   if(t==="고객")its.sort((a,b)=>tk(b).localeCompare(tk(a))||String(a.name||"").localeCompare(String(b.name||""),"ko"));
-  else its.sort((a,b)=>(b.count||0)-(a.count||0)||String(a.addr||"").localeCompare(String(b.addr||""),"ko"));
+  else{const ix=new Map(its.map((x,i)=>[x,i]));its.sort((a,b)=>(a.uo??-1e15)-(b.uo??-1e15)||String(b.created||"").localeCompare(String(a.created||""))||ix.get(b)-ix.get(a))} // uo = 끌어서 정한 순서, 없으면(새로 넣은 곳) 맨 위 // 개인·맛집·회사: 새로 추가한 곳이 위(고정 아래) (2026-12-10 사용자 지시)
   if(FAV_PIN(t)){const pin=its.filter(x=>x.pin).sort((a,b)=>(a.ord??1e9)-(b.ord??1e9));return pin.concat(its.filter(x=>!x.pin))} // 고정한 곳이 위(내가 정한 순서), 새로 넣은 곳은 그 아래
   return its;
 }
@@ -1059,18 +1070,19 @@ function favFiltered(){
 const GO_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>'; // GO = 위쪽 화살표(보내기) 아이콘 (2026-12-10 사용자 지시)
 const FAV_PIN=t=>t==="개인"||t==="회사"; // 개인·회사: 오른쪽 끝 고정 버튼 + 왼쪽 손잡이로 고정한 곳 자리 바꾸기 (2026-12-10 사용자 지시)
 const PIN_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
+const GRIP_SVG='<svg viewBox="0 0 12 18" width="10" height="16" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
 let favOpen=null; // 펼친 줄 (모든 탭: 한 줄 목록, 누르면 아래로 상세 — 2026-12-10 사용자 지시)
 function favRow(x){
-  const reg=favRegion(x.addr),isC=favTab==="고객",op=favOpen===x.id;
+  const reg=favArea(x.addr),isC=favTab==="고객",op=favOpen===x.id;
   const nm=isC?`${esc(x.name||"")}<span class="rg">(${esc([reg,x.birth].filter(Boolean).join(" "))})</span>`:`${esc(x.name||x.addr||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}`;
   const right=isC&&x.last?`<span class="cn">${esc(String(x.last).slice(5,10))}</span>`:"";
   const isM=favTab==="맛집";
-  let h=isM?`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><div class="st"><span class="t">${esc(x.name||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}</span>${x.phone?`<span class="ph">${esc(x.phone)}</span>`:""}</div><button class="mapb" data-act="favMap" data-id="${esc(x.id)}">지도</button><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
-    :FAV_PIN(favTab)?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}">${x.pin?`<span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">⋮⋮</span>`:`<span class="dragh off"></span>`}<div class="st"><span class="t">${nm}</span></div><span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
+  let h=isM?`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${esc(x.name||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}</span>${x.phone?`<span class="ph">${esc(x.phone)}</span>`:""}</div><button class="mapb" data-act="favMap" data-id="${esc(x.id)}">지도</button><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
+    :FAV_PIN(favTab)?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${nm}</span></div><span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
     :`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><div class="st"><span class="t">${nm}</span></div>${right}<span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`;
   if(op){
     const L=(k,v)=>v?`<div class="dr"><span>${k}</span><b>${v}</b></div>`:"";
-    h+=`<div class="fdet">${L(isC?"고객":"이름",esc(x.name||""))}${L("생년",isC&&x.birth?esc(x.birth)+"년생":"")}${L("종류",esc(x.cat||""))}${L("태그",(x.tags||[]).map(t=>"#"+esc(t)).join(" "))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("주소",esc(scAddr(x.addr||"")))}${L("공유",(x.count||0)+"회")}${L("최근 공유",esc(x.last||""))}${L("처음 공유",esc(x.first||""))}${L("메모",esc(x.memo||""))}${L("기록",esc(x.src||""))}<div style="display:flex;justify-content:flex-end;gap:12px;margin-top:6px">${FAV_PIN(favTab)?`<button class="btn sm pinbtn${x.pin?" on":""}" data-act="favPin" data-id="${esc(x.id)}">${PIN_SVG}${x.pin?"고정 풀기":"고정"}</button>`:""}<button class="btn sm" data-act="favEdit" data-id="${esc(x.id)}">수정·삭제</button></div></div>`;
+    h+=`<div class="fdet">${L(isC?"고객":"이름",esc(x.name||""))}${L("생년",isC&&x.birth?esc(x.birth)+"년생":"")}${L("종류",esc(x.cat||""))}${L("태그",(x.tags||[]).map(t=>"#"+esc(t)).join(" "))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("주소",esc(scAddr(x.addr||"")))}${L("공유",(x.count||0)+"회")}${L("최근 공유",esc(x.last||""))}${L("처음 공유",esc(x.first||""))}${L("메모",esc(x.memo||""))}${L("기록",esc(x.src||""))}<div style="display:flex;justify-content:flex-end;gap:12px;margin-top:6px">${FAV_PIN(favTab)?`<button class="btn sm pinbtn${x.pin?" on":""}" data-act="favPin" data-id="${esc(x.id)}">${PIN_SVG}${x.pin?"고정 풀기":"고정"}</button>`:""}<button class="btn sm" data-act="favEdit" data-id="${esc(x.id)}">수정</button><button class="btn sm delbtn" data-act="favDel" data-id="${esc(x.id)}" style="margin-left:14px">삭제</button></div></div>`;
   }
   return h;
 }
@@ -1078,8 +1090,8 @@ function favListHtml(){
   const its=favFiltered(),all=favItems(favTab).length,d=favDocs[favTab];
   if(!d&&!favErr[favTab])return`<div class="empty">불러오는 중…</div>`;
   if(!all)return`<div class="empty">${favErr[favTab]?esc(favErr[favTab]):favTab==="고객"?"아직 없어요.<br>신한FC 일정에서 GO를 누르면 여기에 쌓여요.":favTab==="맛집"?"아직 없어요.<br>[＋ 추가]에서 카카오 지도로 찾아 넣어 주세요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣어 주세요."}</div>`;
-  const lab=favTab==="고객"?`최근 공유 순 · ${favReg.size?[...favReg].join("·")+" ":""}${its.length}명`:`${favTab==="맛집"&&favTagSel.size?[...favTagSel].map(t=>"#"+t).join(" ")+" · ":"많이 간 곳부터 · "}${its.length}곳`;
-  return`<div class="here" style="color:var(--t3);font-size:12.5px;margin:8px 16px 6px">${lab}</div>`+(its.length?`<div class="card" style="padding:2px 14px">${its.map(favRow).join("")}</div>`:`<div class="empty">${favTab==="고객"?"찾는 고객이 없어요":"찾는 곳이 없어요"}</div>`);
+  const lab=favTab==="고객"?`최근 공유 순 · ${favReg.size?[...favReg].join("·")+" ":""}${its.length}명`:(favTab==="맛집"&&favTagSel.size?`${[...favTagSel].map(t=>"#"+t).join(" ")} · ${its.length}곳`:"");
+  return`${lab?`<div class="here" style="color:var(--t3);font-size:12.5px;margin:8px 2px 6px">${lab}</div>`:'<div style="height:2px"></div>'}`+(its.length?`<div class="card" style="padding:2px 14px">${its.map(favRow).join("")}</div>`:`<div class="empty">${favTab==="고객"?"찾는 고객이 없어요":"찾는 곳이 없어요"}</div>`);
 }
 function vFav(){
   let h=`<div class="cars favtabs">${FAV_TABS.map(t=>`<button class="chip ${t===favTab?"on":""}" data-act="favTab" data-id="${t}">${t}</button>`).join("")}</div>`;
@@ -1195,7 +1207,6 @@ function favForm(x){
       if(it)Object.assign(it,o);else d.items.push({id:"f"+uid(),cid:"",count:0,first:"",last:"",created:nowStr(),src:"차차차",birth:"",...o})}).catch(()=>{});
   },info);
   if(tags){const a=document.querySelector("#modal .acts");if(a){a.insertAdjacentHTML("beforebegin",tagBoxHtml());flush=tagBoxWire(tags,x&&x.cat)}}
-  if(x){const a=document.querySelector("#modal .acts");if(a)a.insertAdjacentHTML("afterbegin",`<button class="btn dng" data-act="favDel" data-id="${esc(x.id)}" style="flex:0 0 72px;margin-right:40px">삭제</button>`)}
 }
 function shortRegion(s,gu){ // 지역은 화면에 예전 짧은 이름으로 (2026-11-28 규칙)
   if(/전남광주/.test(s))return /^(동구|서구|남구|북구|광산구)$/.test(gu||"")?"광주":"전남";
@@ -1420,11 +1431,12 @@ function upToast(m){const e=$("#sync");if(e)e.textContent=m}
 try{AutoUpdate.start({isBusy:()=>dirty||saving||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
 /* 자주 개인·회사: 고정한 줄의 왼쪽 손잡이(⋮⋮)를 눌러 위아래로 끌면 자리 바뀜 → 놓으면 저장 */
 document.addEventListener("pointerdown",e=>{
-  const h=e.target.closest&&e.target.closest(".dragh:not(.off)");if(!h||view!=="fav")return;
+  const h=e.target.closest&&e.target.closest(".dragh");if(!h||view!=="fav"||favTab==="고객")return;
   e.preventDefault();if(favOpen){favOpen=null;const l=$("#favList");if(l)l.innerHTML=favListHtml();return}
   const row=h.closest(".ar"),list=row.parentElement;let sy=e.clientY,moved=false;
   row.classList.add("dragging");try{h.setPointerCapture(e.pointerId)}catch(x){}
-  const sib=(el,dir)=>{let s=dir<0?el.previousElementSibling:el.nextElementSibling;return s&&s.classList.contains("pinned")?s:null};
+  const grp=row.classList.contains("pinned");
+  const sib=(el,dir)=>{let s=dir<0?el.previousElementSibling:el.nextElementSibling;return s&&s.classList.contains("ar")&&s.classList.contains("pinned")===grp?s:null};
   const mv=ev=>{moved=true;row.style.transform=`translateY(${ev.clientY-sy}px)`;
     const p=sib(row,-1),n=sib(row,1);
     if(p){const r=p.getBoundingClientRect();if(ev.clientY<r.top+r.height/2){list.insertBefore(row,p);sy-=r.height}}
@@ -1432,8 +1444,8 @@ document.addEventListener("pointerdown",e=>{
     row.style.transform=`translateY(${ev.clientY-sy}px)`};
   const up=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);
     row.style.transform="";row.classList.remove("dragging");if(!moved)return;
-    const ids=[...list.querySelectorAll(".ar.pinned")].map(x=>x.dataset.id),t=favTab;
-    favWrite(t,d=>{ids.forEach((id,i)=>{const it=d.items.find(x=>x.id===id);if(it){it.pin=true;it.ord=i}})}).catch(()=>{})};
+    const ids=[...list.querySelectorAll(grp?".ar.pinned":".ar:not(.pinned)")].map(x=>x.dataset.id),t=favTab;
+    favWrite(t,d=>{ids.forEach((id,i)=>{const it=d.items.find(x=>x.id===id);if(it){if(grp)it.ord=i;else it.uo=i}})}).catch(()=>{})};
   h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up);
 });
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="favQ"){favQ=e.target.value;const l=$("#favList");if(l)l.innerHTML=favListHtml()}}); // 자주 고객 검색: 목록만 다시 그려 입력칸 포커스 유지

@@ -4,10 +4,10 @@
  "description": "나의 차 기록장",
  "start_url": "./",
  "scope": "./",
- "display": "standalone",
+ "display": "fullscreen",
  "orientation": "portrait",
  "background_color": "#0F1217",
- "theme_color": "#0F1217",
+ "theme_color": "#171B22",
  "lang": "ko",
  "icons": [
   {
