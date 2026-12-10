@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="37">
+<meta name="app-version" content="38">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -51,6 +51,9 @@ body{margin:0;padding-bottom:calc(var(--navh) + 36px + env(safe-area-inset-botto
 button,input,select,textarea{font-family:var(--font)}
 button{color:inherit;cursor:pointer}
 /* 상단 바: 색 없이 표면 + 헤어라인 */
+.favtabs{margin:12px 0 0}.srch{flex:1;min-width:0;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--t1);padding:0 10px;font:inherit;font-size:13.5px}
+.rcs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.rcs::-webkit-scrollbar{display:none}.rc{flex:none;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--t2);font:inherit;font-size:12.5px;cursor:pointer}
+.rc.on{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
 #ttlMode{font-weight:600;color:var(--accent)}
 header{position:sticky;top:0;z-index:5;background:var(--surface);color:var(--t1);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 16px 8px;min-height:56px;display:flex;align-items:center;font-size:17px;font-weight:600;cursor:pointer}
 .wrap{padding:16px 16px 0;max-width:640px;margin:0 auto}
@@ -554,8 +557,8 @@ let view="home";
    #go=summary&month=YYYY-MM  그 달 요약(차별 주행·합계·지난달 대비·그 달 비용)
    #go=tire / #go=ins / #go=home */
 let sumYm=null,pendingGo=null;const navStack=[];
-const GO_VIEW={records:"trip",trip:"trip",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home",charge:"chg",chg:"chg"};
-const VIEW_GO={chg:"charge",trip:"records",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home"};
+const GO_VIEW={records:"trip",trip:"trip",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home",charge:"chg",chg:"chg",fav:"fav",favorite:"fav"};
+const VIEW_GO={fav:"fav",chg:"charge",trip:"records",maint:"maint",tire:"tire",ins:"ins",summary:"summary",home:"home"};
 function parseGo(h){ // "#go=records&car=…" → {go,month,car,id}
   try{const p=new URLSearchParams(String(h||"").replace(/^#/,""));return p.get("go")?{go:p.get("go"),month:p.get("month")||"",car:p.get("car")||"",id:p.get("id")||""}:null}catch(e){return null}
 }
@@ -729,13 +732,13 @@ function render(){
   if(!db)return;
   $("#cars").innerHTML=db.cars.map(c=>`<button class="chip ${c.id===db.sel?"on":""}" data-act="sel" data-id="${c.id}">${esc(c.nick)}</button>`).join(""); // 차는 하양이·빨강이 둘뿐이라 추가 버튼 없음 (2026-12-06 사용자 지시)
   $("#ttlMode").textContent=view==="chg"&&chgMode?["","(고속도로)","(슈퍼차저)"][chgMode]:"";
-  $("#cars").classList.toggle("off",view==="chg"); // 충전소는 두 차 공용이라 차 고르기 숨김
-  const T=[["home","대시보드"],["trip","주행"],["maint","정비"],["tire","타이어"],["chg","충전소"]];
-  const IC={chg:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h14"/><path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M10.5 7 8 11.5h3L8.5 16"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/>',trip:'<path d="M3.3 17a9 9 0 1 1 17.4 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',maint:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',ins:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+  $("#cars").classList.toggle("off",view==="chg"||view==="fav"); // 충전소는 두 차 공용이라 차 고르기 숨김
+  const T=[["home","대시보드"],["trip","주행"],["maint","정비"],["tire","타이어"],["chg","충전소"],["fav","자주"]];
+  const IC={fav:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 6.8l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z"/>',chg:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h14"/><path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M10.5 7 8 11.5h3L8.5 16"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/>',trip:'<path d="M3.3 17a9 9 0 1 1 17.4 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',maint:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',ins:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
   $("#nav").innerHTML=T.map(([k,l])=>`<button class="${view===k?"on":""}" data-act="view" data-id="${k}"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${l}</button>`).join("");
   const c=car();
-  $("#main").innerHTML=({home:vHome,trip:vTrip,maint:vMaint,tire:vTire,ins:vIns,summary:vSummary,chg:vChg}[view])(c);
-  if(view==="chg")chgAfter();
+  $("#main").innerHTML=({home:vHome,trip:vTrip,maint:vMaint,tire:vTire,ins:vIns,summary:vSummary,chg:vChg,fav:vFav}[view])(c);
+  if(view==="chg")chgAfter();if(view==="fav")favAfter();
   notifyWhere();
 }
 // 차 사진: 내가 올린 사진이 있으면 그것, 없으면 색에 맞는 기본 사진(앱과 같은 폴더의 파일), 그것도 없으면 그림
@@ -969,8 +972,102 @@ function shareText(x){ // 테슬라 앱이 찾기 쉬운 글: 번지·도로번�
 }
 async function teslaShare(x){ // 폰 공유 창 → Tesla 앱을 고르면 차로 목적지 전송. 공유가 안 되는 곳(PC 등)은 주소를 복사
   const t=shareText(x);
-  if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==="AbortError")return}}
-  try{await navigator.clipboard.writeText(t);alert("주소를 복사했어요. 테슬라 앱 검색칸에 붙여 넣으세요.\n"+t)}catch(e){prompt("이 주소를 복사해 테슬라 앱에 붙여 넣으세요.",t)}
+  if(navigator.share){try{await navigator.share({text:t});return true}catch(e){if(e&&e.name==="AbortError")return false}}
+  try{await navigator.clipboard.writeText(t);alert("주소를 복사했어요. 테슬라 앱 검색칸에 붙여 넣으세요.\n"+t)}catch(e){prompt("이 주소를 복사해 테슬라 앱에 붙여 넣으세요.",t)}return true
+}
+/* ---------- 자주: 자주 가는 곳 (2026-12-10 사용자 지시) ----------
+   탭 개인·회사·고객, 탭마다 Drive Claude/app/차차차/설정/자주_<탭>.json  {v:1,updated,items:[{id,name,birth,cid,addr,memo,count,first,last,src}]}
+   고객 파일은 신한FC도 같이 씀(일정에서 GO → count+1·last). 쓰기 직전에 다시 읽어 합치므로 서로 덮어쓰지 않음
+   정렬: 많이 간 순 → 같으면 주소순. 고객 탭: 검색 + 지역 여러 개 고르기, 이름(지역 생년) */
+const FAV_TABS=["개인","회사","고객"];let favTab="개인",favQ="",favReg=new Set();
+const favDocs={},favIds={},favBusy={},favErr={};
+const favKey=t=>"chacha.fav."+t;
+FAV_TABS.forEach(t=>{try{const d=JSON.parse(localStorage.getItem(favKey(t))||"null");if(d)favDocs[t]=d}catch(e){}});
+const nowStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const favName=t=>"자주_"+t+".json";
+function favKeep(t,d){favDocs[t]=d;try{localStorage.setItem(favKey(t),JSON.stringify(d))}catch(e){}}
+async function favRead(t){ // Drive에서 새로 읽음 (없으면 빈 문서)
+  const fo=await dFolder(true);
+  if(!favIds[t]){const f=await dFind(fo,favName(t),false);if(f)favIds[t]=f.id}
+  if(!favIds[t])return{v:1,updated:"",items:[]};
+  try{const d=parseDoc(await gfetch(DAPI+"/files/"+favIds[t]+"?alt=media",null,true));d.items=Array.isArray(d.items)?d.items:[];return d}
+  catch(e){if(/Drive 404/.test(e.message)){favIds[t]=null;return favRead(t)}throw e}
+}
+function favLoad(t){
+  if(favBusy[t])return favBusy[t];
+  return favBusy[t]=favRead(t).then(d=>{favErr[t]="";const ch=JSON.stringify(d)!==JSON.stringify(favDocs[t]);favKeep(t,d);if(ch&&view==="fav"&&favTab===t)favRender()})
+    .catch(e=>{favErr[t]="불러오지 못했어요";if(view==="fav"&&favTab===t)favRender()}).finally(()=>{favBusy[t]=null});
+}
+async function favWrite(t,fn){ // 다시 읽고 → 고치고 → 저장 (다른 앱이 쓴 것과 합침)
+  setSync("saving");
+  try{
+    const d=await favRead(t);fn(d);d.v=1;d.updated=nowStr();
+    const body=JSON.stringify(d),fo=await dFolder(true);
+    if(favIds[t])await gfetch(DUP+"/files/"+favIds[t]+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+    else{const bd="cha"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:favName(t),parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
+      favIds[t]=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
+    favKeep(t,d);setSync("ok");
+  }catch(e){setSync("fail");alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");throw e}
+  finally{if(view==="fav"&&favTab===t)favRender()}
+}
+function favRegion(a){ // 주소 → 광주·순천·서울… (예전 짧은 이름)
+  const t=String(a||"").trim().split(/\s+/);if(!t[0])return"";
+  if(/전남광주/.test(t[0])){if(t[1]==="광주"||/^(동구|서구|남구|북구|광산구)$/.test(t[1]||""))return"광주";return(t[1]||"전남").replace(/(시|군)$/,"")}
+  const s=shortRegion(t[0],t[1]);
+  if(/^(서울|부산|대구|인천|광주|대전|울산|세종)$/.test(s))return s;
+  if(/^(서울|부산|대구|인천|광주|대전|울산|세종)/.test(t[0]))return t[0].slice(0,2);
+  return t[1]&&/(시|군)$/.test(t[1])?t[1].replace(/(시|군)$/,""):s;
+}
+function favItems(t){
+  const its=((favDocs[t]&&favDocs[t].items)||[]).slice();
+  its.sort((a,b)=>(b.count||0)-(a.count||0)||String(a.addr||"").localeCompare(String(b.addr||""),"ko"));
+  return its;
+}
+function favFiltered(){
+  let its=favItems(favTab);
+  if(favTab==="고객"){
+    const q=favQ.trim().toLowerCase();
+    if(favReg.size)its=its.filter(x=>favReg.has(favRegion(x.addr)));
+    if(q)its=its.filter(x=>[x.name,x.addr,x.memo].join(" ").toLowerCase().includes(q));
+  }
+  return its;
+}
+function favRow(x){
+  const nm=favTab==="고객"?`${esc(x.name||"")}(${esc([favRegion(x.addr),x.birth].filter(Boolean).join(" "))})`:esc(x.name||x.addr||"");
+  const meta=[(x.count||0)+"회",x.last?"최근 "+esc(String(x.last).slice(5)):""].filter(Boolean).join(" · ");
+  return`<div class="ar" data-act="favEdit" data-id="${esc(x.id)}" style="cursor:pointer"><div class="st"><div class="t">${nm}</div>${x.addr?`<div class="addr">${esc(scAddr(x.addr))}</div>`:""}<div class="sub">${meta}${x.memo?" · "+esc(x.memo):""}</div></div><div class="sr"><button class="gob" data-act="favGo" data-id="${esc(x.id)}">GO</button></div></div>`;
+}
+function favListHtml(){
+  const its=favFiltered(),all=favItems(favTab).length,d=favDocs[favTab];
+  if(!d&&!favErr[favTab])return`<div class="empty">불러오는 중…</div>`;
+  if(!all)return`<div class="empty">${favErr[favTab]?esc(favErr[favTab]):favTab==="고객"?"아직 없어요.<br>신한FC 일정에서 GO를 누르면 여기에 쌓여요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣어 주세요."}</div>`;
+  const lab=favTab==="고객"?`많이 간 고객부터 · ${favReg.size?[...favReg].join("·")+" ":""}${its.length}명`:`많이 간 곳부터 · ${its.length}곳`;
+  return`<div class="here" style="color:var(--t3);font-size:12.5px;margin:8px 0 6px">${lab}</div>`+(its.length?`<div class="card" style="padding:4px 16px">${its.map(favRow).join("")}</div>`:`<div class="empty">찾는 고객이 없어요</div>`);
+}
+function vFav(){
+  let h=`<div class="cars favtabs">${FAV_TABS.map(t=>`<button class="chip ${t===favTab?"on":""}" data-act="favTab" data-id="${t}">${t}</button>`).join("")}</div>`;
+  if(favTab==="고객"){
+    const cnt={};favItems("고객").forEach(x=>{const r=favRegion(x.addr);if(r)cnt[r]=(cnt[r]||0)+1});
+    const regs=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,"ko"));
+    h+=`<div style="display:flex;gap:8px;margin:10px 0 8px"><input id="favQ" class="srch" placeholder="이름·주소 검색" value="${esc(favQ)}" autocomplete="off"><button class="btn sm" data-act="favAdd">＋ 추가</button></div>`;
+    if(regs.length)h+=`<div class="rcs">${regs.map(r=>`<button class="rc ${favReg.has(r)?"on":""}" data-act="favReg" data-id="${esc(r)}">${esc(r)} ${cnt[r]}</button>`).join("")}</div>`;
+  }else h+=`<div style="display:flex;justify-content:flex-end;margin:10px 0 0"><button class="btn sm" data-act="favAdd">＋ 추가</button></div>`;
+  h+=`<div id="favList">${favListHtml()}</div><div class="note" style="text-align:center;margin-top:6px">${favTab==="고객"?"신한FC 일정에서 GO를 누르면 여기에 쌓여요 · ":""}줄을 누르면 수정·삭제 · GO는 테슬라 앱으로 공유</div>`;
+  return h;
+}
+function favRender(){const l=$("#favList");if(view==="fav"&&l&&document.activeElement&&document.activeElement.id==="favQ")l.innerHTML=favListHtml();else if(view==="fav")render()}
+function favAfter(){if(!favBusy[favTab])favLoad(favTab)}
+function favForm(x){
+  const isC=favTab==="고객",t=favTab;
+  const fields=[{k:"name",l:isC?"고객명":"이름",v:x?x.name:"",p:isC?"예: 김현성":"예: 집"}].concat(isC?[{k:"birth",l:"생년(두 자리)",t:"number",v:x?x.birth:"",p:"예: 75"}]:[],[{k:"addr",l:"주소·장소",v:x?x.addr:"",p:"예: 광주 광산구 첨단중앙로 182"},{k:"memo",l:"메모",v:x?x.memo:""}]);
+  const info=x?`<div class="sub" style="margin:-4px 0 10px">공유 ${x.count||0}회${x.first?" · 처음 "+esc(String(x.first).slice(5,10)):""}${x.last?" · 최근 "+esc(String(x.last).slice(5)):""}${x.src?" · "+esc(x.src):""}</div>`:"";
+  form(x?"자주 가는 곳 수정":"자주 가는 곳 추가",fields,o=>{
+    if(!o.name&&!o.addr){alert("이름이나 주소를 넣어 주세요.");return false}
+    if(o.birth)o.birth=String(o.birth).replace(/\D/g,"").slice(-2);
+    favWrite(t,d=>{const it=x&&d.items.find(i=>i.id===x.id);
+      if(it)Object.assign(it,o);else d.items.push({id:"f"+uid(),cid:"",count:0,first:"",last:"",src:"차차차",birth:"",...o})}).catch(()=>{});
+  },info);
+  if(x){const a=document.querySelector("#modal .acts");if(a)a.insertAdjacentHTML("afterbegin",`<button class="btn dng" data-act="favDel" data-id="${esc(x.id)}" style="margin-right:auto">삭제</button>`)}
 }
 function shortRegion(s,gu){ // 지역은 화면에 예전 짧은 이름으로 (2026-11-28 규칙)
   if(/전남광주/.test(s))return /^(동구|서구|남구|북구|광산구)$/.test(gu||"")?"광주":"전남";
@@ -1028,7 +1125,7 @@ function turnCar(toId,dir){if(!turning)slideCar(toId,dir,0,null)}
   let sx=0,sy=0,st=0,state=0,dx=0,dir=0,toId=null,P=null; // state 1 = 판단 중, 2 = 옆으로 미는 중, -1 = 위아래 스크롤
   const other=d=>{const n=db.cars.length,i=db.cars.findIndex(x=>x.id===db.sel);return db.cars[(i+d+n)%n].id};
   document.addEventListener("touchstart",e=>{
-    state=0;if(e.touches.length!==1||!db||turning||view==="chg"||db.cars.length<2||$("#modal").innerHTML)return;
+    state=0;if(e.touches.length!==1||!db||turning||view==="chg"||view==="fav"||db.cars.length<2||$("#modal").innerHTML)return;
     const t=e.target;if(!$("#main").contains(t))return;
     if(t.closest("input,textarea,select,.tw,.leaflet-container,.crop"))return;
     sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();dx=0;state=1},{passive:true});
@@ -1104,6 +1201,12 @@ document.addEventListener("click",e=>{
   else if(a==="clearLegacy"){if(confirm("이 기기(브라우저)에 남아 있는 옛 기록을 지울까요? 드라이브에 저장된 기록은 그대로 남아요.")){try{[KEY,...OLDKEYS].forEach(k=>localStorage.removeItem(k))}catch(e){}render()}}
   else if(a==="dark"){db.prefs.dark=!!b.checked;applyTheme(db.prefs.dark);save()}
   else if(a==="chgSave")chgSaveStart();
+  else if(a==="favTab"){favTab=id;favQ="";favReg.clear();render();scrollTo(0,0)}
+  else if(a==="favReg"){favReg.has(id)?favReg.delete(id):favReg.add(id);render()}
+  else if(a==="favAdd")favForm(null);
+  else if(a==="favEdit"){const x=favItems(favTab).find(i=>i.id===id);if(x)favForm(x)}
+  else if(a==="favDel"){const x=favItems(favTab).find(i=>i.id===id);if(x&&confirm(`'${x.name||x.addr}'을(를) 자주 목록에서 삭제할까요?`)){$("#modal").innerHTML="";favWrite(favTab,d=>{d.items=d.items.filter(i=>i.id!==id)}).catch(()=>{})}}
+  else if(a==="favGo"){e.stopPropagation&&e.stopPropagation();const t=favTab,x=favItems(t).find(i=>i.id===id);if(x)teslaShare(t==="고객"?{name:"",addr:x.addr||x.name}:{name:x.name,addr:x.addr}).then(ok=>{if(ok)favWrite(t,d=>{const it=d.items.find(i=>i.id===id);if(it){it.count=(it.count||0)+1;it.last=nowStr();if(!it.first)it.first=it.last}}).catch(()=>{})})}
   else if(a==="chgShare"){const x=chgList().find(s=>s.id===id);if(x)teslaShare(x)}
   else if(a==="chgAll"){chgAll=!chgAll;render()}
   else if(a==="chgEdit"){const x=db.stations.find(s=>s.id===id);if(x)form("충전소 수정",[{k:"name",l:"충전소 이름",v:x.name},{k:"addr",l:"주소",v:x.addr},{k:"memo",l:"메모",v:x.memo}],o=>{if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}Object.assign(x,o);save()})}
@@ -1111,7 +1214,7 @@ document.addEventListener("click",e=>{
   else if(a==="view"){
     if(id==="chg"){chgMode=view==="chg"?(chgMode+1)%3:0;chgAll=false;if(chgMode===2)scLoad()} // 충전소에서 다시 누르면 일반 → 고속도로 휴게소 → 슈퍼차저 → 일반
     if(id==="chg"&&(view!=="chg"||!chgLocating)){chgPos=null;chgPosErr=""} // 충전소는 열 때마다(다시 눌러도) 지금 위치를 새로 찾음
-    if(view===id&&id!=="chg"&&db.cars.length>1){const i=db.cars.findIndex(x=>x.id===db.sel);turnCar(db.cars[(i+1)%db.cars.length].id,1)} // 이미 그 페이지에서 다시 누르면 차 바꾸기(하양이↔빨강이)
+    if(view===id&&id!=="chg"&&id!=="fav"&&db.cars.length>1){const i=db.cars.findIndex(x=>x.id===db.sel);turnCar(db.cars[(i+1)%db.cars.length].id,1)} // 이미 그 페이지에서 다시 누르면 차 바꾸기(하양이↔빨강이)
     else{if(view!==id)navStack.push({view,sumYm});view=id;render();scrollTo(0,0)}}
   else if(a==="sumMonth"){sumYm=id;render();scrollTo(0,0)}
   else if(a==="mclose"){if(e.target===b||b.classList.contains("btn"))$("#modal").innerHTML=""}
@@ -1182,6 +1285,7 @@ function restoreSpot(){let s=null;try{s=JSON.parse(sessionStorage.getItem(SPOT_K
   render();requestAnimationFrame(()=>scrollTo(0,s.y||0))}
 function upToast(m){const e=$("#sync");if(e)e.textContent=m}
 try{AutoUpdate.start({isBusy:()=>dirty||saving||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="favQ"){favQ=e.target.value;const l=$("#favList");if(l)l.innerHTML=favListHtml()}}); // 자주 고객 검색: 목록만 다시 그려 입력칸 포커스 유지
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{}); // 홈 화면 앱 설치용(없어도 앱은 동작)
 boot();
 </script>
