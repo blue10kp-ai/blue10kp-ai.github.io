@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="2"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="3"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -121,8 +121,6 @@ html.modopen,html.modopen body{overflow:hidden} /* 모듈이 떠 있을 땐 뒤 
 #gear:active{background:var(--accent-weak)}
 #gear svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 header{padding-right:60px}
-.andfs header{padding-top:4px;padding-bottom:4px;min-height:44px} /* 안드로이드 전체화면: 시계 줄이 없으니 머리글을 얇게 맨 위로 (2026-12-10) */
-.andfs #gear{top:0}
 #fab.rec{background:var(--bad);color:#fff}
 #fab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #scrim{position:fixed;inset:0;z-index:40;background:rgba(10,14,20,.4);opacity:0;visibility:hidden;transition:opacity 200ms,visibility 0s linear 200ms}
@@ -142,14 +140,6 @@ header{padding-right:60px}
 </style>
 </head>
 <body>
-<script>/* 안드로이드 전체화면(홈 화면 설치)일 때 시계 줄이 숨으므로 머리글을 맨 위로 (2026-12-10 사용자 지시, app\_공통\안드로이드전체화면.md) */
-try{(function(){var de=document.documentElement;if(!/Android/i.test(navigator.userAgent)||/[?&]embed=1/.test(location.search))return;
-  var inst=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
-  var mark=function(){de.classList.toggle('andfs',matchMedia('(display-mode: fullscreen)').matches||!!document.fullscreenElement)};mark();
-  if(!inst||!de.requestFullscreen)return;
-  var go=function(){if(!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches){de.requestFullscreen({navigationUI:'hide'}).catch(function(){})}};
-  document.addEventListener('click',go,true);document.addEventListener('fullscreenchange',mark);
-})()}catch(e){}</script>
 <section id="login" class="login">
   <h1>말만해요</h1>
   <p>말 한마디로 알맞은 앱에 기록</p>
