@@ -11,7 +11,7 @@ var q=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]theme=(dark|light)(&|$)/.ex
 document.documentElement.setAttribute("data-theme",d?"dark":"light");
 var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"#171B22":"#ffffff")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="2">
+<meta name="app-version" content="4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -77,9 +77,6 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stro
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,var(--c-none));flex:none}
 /* 머리 */
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 12px 4px 16px}
-.andfs header{padding-top:4px;padding-bottom:4px;min-height:44px}
-.andfs .lh{padding-top:4px;padding-bottom:4px}
-.andfs .vtop{padding-top:4px}
 .hrow{display:flex;align-items:center;gap:4px;min-height:40px}
 .hrow h1{margin:0;font-size:20px;font-weight:500;flex:1;min-width:0;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .hrow h1 .cnt{font-size:12px;color:var(--t3);font-weight:400;margin-left:6px}
@@ -310,14 +307,6 @@ html.embed .vtop{padding-top:56px}
 </style>
 </head>
 <body>
-<script>/* 안드로이드 전체화면(홈 화면 설치)일 때 시계 줄이 숨으므로 머리글을 맨 위로 (2026-12-10 사용자 지시) */
-try{(function(){var de=document.documentElement;if(!/Android/i.test(navigator.userAgent)||/[?&]embed=1/.test(location.search))return;
-  var inst=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
-  var mark=function(){de.classList.toggle('andfs',matchMedia('(display-mode: fullscreen)').matches||!!document.fullscreenElement)};mark();
-  if(!inst||!de.requestFullscreen)return;
-  var go=function(){if(!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches){de.requestFullscreen({navigationUI:'hide'}).catch(function(){})}};
-  document.addEventListener('click',go,true);document.addEventListener('fullscreenchange',mark);
-})()}catch(e){}</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 9"/></symbol>

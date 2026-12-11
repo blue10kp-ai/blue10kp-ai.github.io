@@ -4,7 +4,7 @@
  "description": "나의 일상 기록장",
  "start_url": "./",
  "scope": "./",
- "display": "fullscreen",
+ "display": "standalone",
  "orientation": "portrait",
  "background_color": "#0F1217",
  "theme_color": "#171B22",
