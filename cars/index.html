@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="차차차">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://www.googleapis.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -196,19 +196,11 @@ header small+.hbtn{margin-left:8px}
 .embed body{padding-top:56px;padding-bottom:96px} /* 위: 말만해요 플로팅 버튼 자리, 아래: 말만해요 버튼(오른쪽 아래)에 마지막 내용이 가리지 않게 */
 .embed [data-act="logout"]{display:none}
 #logoutBtn{color:#f0606a}
-.andfs header{padding-top:4px;padding-bottom:4px;min-height:44px}
 .embed .login{margin-top:22vh}
 </style>
 </head>
 <body>
 <script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')}catch(e){}</script>
-<script>/* 안드로이드 전체화면(홈 화면 설치)일 때: 시계 줄이 숨으므로 머리글(차차차·저장됨·새로고침·로그아웃)을 맨 위로 올림 (2026-12-10 사용자 지시) */
-try{(function(){var de=document.documentElement;if(!/Android/i.test(navigator.userAgent)||/[?&]embed=1/.test(location.search))return;
-  var inst=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
-  var mark=function(){de.classList.toggle('andfs',matchMedia('(display-mode: fullscreen)').matches||!!document.fullscreenElement)};mark();
-  /* 화면을 누를 때 전체화면으로 바꾸던 방식은 뺌: 열 때마다 브라우저의 '전체화면 종료' 안내가 떠서 (2026-12-11 사용자 지적). 전체화면은 manifest(fullscreen)로만 */
-  document.addEventListener('fullscreenchange',mark);
-})()}catch(e){}</script>
 <section id="login" class="login">
   <h1>차차차</h1>
   <p>나의 차 기록장</p>
