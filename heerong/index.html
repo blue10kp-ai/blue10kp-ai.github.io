@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="59">
+<meta name="app-version" content="60">
 <meta name="apple-mobile-web-app-title" content="heerong">
 <script>
 /* 그리기 전에 화면 모드 정하기(깜빡임 방지). 기본 다크, 말만해요 안이면 theme= 값 */
@@ -254,7 +254,7 @@ html{scrollbar-gutter:stable}
     <input type="file" id="fileIn" multiple hidden accept=".pdf,.hwp,.hwpx,.docx,.txt,.md,.csv,image/*">
     <div class="lab"><span>무엇을 만들까요</span><button data-act="clearReq">지우기</button></div>
     <div class="box">
-      <textarea id="req" placeholder="예: 첨부한 작년 계획서 틀을 살려 2027학년도 계획서로 새로 써 줘"></textarea>
+      <textarea id="req" autocomplete="off" placeholder="예: 첨부한 작년 계획서 틀을 살려 2027학년도 계획서로 새로 써 줘"></textarea>
       <div class="boxbar">
         <button class="tool" data-act="paste" data-tgt="req"><svg class="i"><use href="#i-clip"/></svg>붙여넣기</button>
         <button class="tool" data-act="voice" data-tgt="req"><svg class="i"><use href="#i-mic"/></svg><span>말로</span></button>
@@ -268,7 +268,7 @@ html{scrollbar-gutter:stable}
     <button class="instr" id="instr" data-act="editPrompt" aria-label="지시 고치기"></button>
     <div class="lab"><span>내용</span><button data-act="clear">지우기</button></div>
     <div class="box">
-      <textarea id="src" placeholder="쓸 내용을 적거나 붙여넣으세요"></textarea>
+      <textarea id="src" autocomplete="off" placeholder="쓸 내용을 적거나 붙여넣으세요"></textarea>
       <div class="boxbar">
         <button class="tool" data-act="paste" data-tgt="src"><svg class="i"><use href="#i-clip"/></svg>붙여넣기</button>
         <button class="tool" data-act="voice" data-tgt="src"><svg class="i"><use href="#i-mic"/></svg><span>말로</span></button>
@@ -298,7 +298,7 @@ const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="5.9 · 전체화면 뺌 (2026-12-11)";
+const VER="6.0 · 입력칸 자동완성 줄 끔 (2026-12-11)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -691,7 +691,7 @@ function renderOut(){
       <button class="main" data-act="hwpx"${ready?"":" disabled"}>${R.saving?`<svg class="i spin"><use href="#i-load"/></svg>`:ico("file")}${R.file?"다시 저장":"HWPX 저장"}</button>`}
     </div>
   </article>
-  ${R.text&&!R.busy?`<form class="fix" id="fixF"><input id="fixIn" placeholder="${doc?"고쳐 달라고 말하기 · 예: 3. 세부 계획을 더 자세히":"고쳐 달라고 말하기 · 예: 더 짧게, 날짜 넣어"}" enterkeyhint="send"><button class="send" type="submit" aria-label="고치기">${ico("arrow")}</button></form>`:""}`;
+  ${R.text&&!R.busy?`<form class="fix" id="fixF"><input id="fixIn" autocomplete="off" placeholder="${doc?"고쳐 달라고 말하기 · 예: 3. 세부 계획을 더 자세히":"고쳐 달라고 말하기 · 예: 더 짧게, 날짜 넣어"}" enterkeyhint="send"><button class="send" type="submit" aria-label="고치기">${ico("arrow")}</button></form>`:""}`;
   const f=$("#fixF");if(f)f.addEventListener("submit",e=>{e.preventDefault();doFix()});
 }
 function when(ts){
@@ -1014,7 +1014,7 @@ function closeLayer(fromPop){
 window.addEventListener("popstate",()=>{if(LAYER)closeLayer(true)});
 function openEdit(){
   openLayer("edit",`<h3>학부모 안내문자 · 지시</h3>
-    <label class="fld"><span>어떻게 써 줄지</span><textarea id="eInst">${esc(db.pinst)}</textarea></label>
+    <label class="fld"><span>어떻게 써 줄지</span><textarea id="eInst" autocomplete="off">${esc(db.pinst)}</textarea></label>
     <div class="foot"><button class="fbtn" data-act="resetInst">처음대로</button><span class="sp"></span><button class="fbtn" data-act="close">취소</button><button class="fbtn pri" data-act="saveInst">저장</button></div>`);
 }
 function saveInst(){
