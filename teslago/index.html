@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="6">
+<meta name="app-version" content="7">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -420,7 +420,7 @@ function pick(t,x){
   const isM=t==="맛집",same=i=>x.kid?i.kid===x.kid:(!i.kid&&i.addr===x.addr);
   if(((docs[t]&&docs[t].items)||[]).some(same)){alert("이미 "+tabName(t)+"에 있어요.");return}
   const tags=[];
-  sheet(`<h3>${isM?esc(x.name):esc(tabName(t))+" 추가"}</h3><div class="sub">${esc(scAddr(x.addr))}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fnm" value="${esc(x.name||"")}" placeholder="예: 집, 회사, 부모님 댁">`}<label>메모</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fmemo" placeholder="예: 지하 2층 주차"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  sheet(`<h3>${isM?esc(x.name):esc(tabName(t))+" 추가"}</h3><div class="sub">${esc(scAddr(x.addr))}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fnm" value="" placeholder="${esc(x.name||scAddr(x.addr))}">`}<label>메모</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fmemo" placeholder="예: 지하 2층 주차"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
   const flush=isM?tagBoxWire(tags,x.cat):()=>{};
   $("#mok").onclick=()=>{flush();const nm=isM?x.name:($("#fnm").value.trim()||x.name||scAddr(x.addr)),memo=$("#fmemo").value.trim();$("#modal").innerHTML="";
     favWrite(t,d=>{if(d.items.some(same))return;d.items.push({id:"f"+uid(),kid:x.kid||"",name:nm,addr:x.addr,phone:x.phone||"",cat:x.cat||"",url:x.url||"",lat:x.lat,lng:x.lng,tags:tags.slice(),memo,count:0,last:"",created:nowStr()})}).catch(()=>{})};
