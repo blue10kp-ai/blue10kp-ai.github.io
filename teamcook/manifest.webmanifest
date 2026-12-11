@@ -4,7 +4,7 @@
  "description": "팀 운영 일과판",
  "start_url": "./",
  "scope": "./",
- "display": "fullscreen",
+ "display": "standalone",
  "orientation": "portrait",
  "background_color": "#141415",
  "theme_color": "#141415",
