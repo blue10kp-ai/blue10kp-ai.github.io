@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="60">
+<meta name="app-version" content="62">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -62,7 +62,7 @@ button{color:inherit;cursor:pointer}
 .pinb{flex:none;width:30px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--t3);cursor:pointer;margin-left:-2px}.pinb.on{color:var(--accent);background:var(--accent-weak)}
 .ar.pinned+.ar:not(.pinned){border-top:1px dashed var(--accent)}
 .btn.sm.pinbtn{display:inline-flex;align-items:center;gap:4px;color:#3fb950;border-color:#3fb950;background:none}.btn.sm.pinbtn.pini{flex:none;width:30px;height:26px;padding:0;margin-right:6px;border-radius:13px;justify-content:center}.btn.sm.pinbtn.pini svg{width:14px;height:14px}
-.btn.sm.delbtn{color:#f0606a;border-color:#f0606a}.btn.sm.pinbtn.on{color:#3fb950;background:rgba(63,185,80,.14)}
+.btn.sm.delbtn{color:#f0606a;border-color:#f0606a}.btn.sm.editbtn{border-color:var(--accent)}.clrw{position:relative}.clrx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:14px;background:var(--line);color:var(--t1);font-size:17px;line-height:1;padding:0;cursor:pointer}.clrx[hidden]{display:none}.btn.sm.pinbtn.on{color:#3fb950;background:rgba(63,185,80,.14)}
 .favbar{display:flex;gap:8px;margin:10px 0 8px}.cars.favtabs{margin:12px 0 0;max-width:none}
 .btn.sm.fadd{height:34px;padding:0 12px;flex:none}
 .fdet{padding:2px 0 10px 2px;font-size:13px}.fdet .dr{display:flex;gap:10px;padding:2px 0}.fdet .dr span{flex:none;width:64px;color:var(--t3)}.fdet .dr b{font-weight:500;color:var(--t1);word-break:keep-all}.ar.one .st{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}
@@ -1082,7 +1082,7 @@ function favRow(x){
     :`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><div class="st"><span class="t">${nm}</span></div>${right}<span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`;
   if(op){
     const L=(k,v)=>v?`<div class="dr"><span>${k}</span><b>${v}</b></div>`:"";
-    h+=`<div class="fdet">${L(isC?"고객":"이름",esc(x.name||""))}${L("생년",isC&&x.birth?esc(x.birth)+"년생":"")}${L("종류",esc(x.cat||""))}${L("태그",(x.tags||[]).map(t=>"#"+esc(t)).join(" "))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("주소",esc(scAddr(x.addr||"")))}${L("공유",(x.count||0)+"회")}${L("최근 공유",esc(x.last||""))}${L("처음 공유",esc(x.first||""))}${L("메모",esc(x.memo||""))}${L("기록",esc(x.src||""))}<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn sm" data-act="favEdit" data-id="${esc(x.id)}">수정</button><button class="btn sm delbtn" data-act="favDel" data-id="${esc(x.id)}">삭제</button></div></div>`;
+    h+=`<div class="fdet">${L(isC?"고객":"이름",esc(x.name||""))}${L("생년",isC&&x.birth?esc(x.birth)+"년생":"")}${L("종류",esc(x.cat||""))}${L("태그",(x.tags||[]).map(t=>"#"+esc(t)).join(" "))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("주소",esc(scAddr(x.addr||"")))}${L("공유",(x.count||0)+"회")}${L("최근 공유",esc(x.last||""))}${L("처음 공유",esc(x.first||""))}${L("메모",esc(x.memo||""))}${L("기록",esc(x.src||""))}<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px"><button class="btn sm editbtn" data-act="favEdit" data-id="${esc(x.id)}">수정</button><button class="btn sm delbtn" data-act="favDel" data-id="${esc(x.id)}">삭제</button></div></div>`;
   }
   return h;
 }
@@ -1187,8 +1187,9 @@ function favMatAdd(t){ // 개인·맛집·회사 추가 = 카카오 지도 검�
       const same=i=>x.kid?i.kid===x.kid:(!i.kid&&i.addr===x.addr);
       if(((favDocs[t]&&favDocs[t].items)||[]).some(same)){alert("이미 "+t+"에 있어요.");return}
       const tags=[];
-      $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${isM?esc(x.name):t+" 추가"}</h3><div class="sub" style="margin:-4px 0 10px">${esc(favRegion(x.addr))} · ${esc(x.addr)}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><input id="fnm" class="srch" style="width:100%;margin-bottom:10px" value="${esc(x.name||"")}" placeholder="예: 집, 본사">`}<div class="acts"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div></div></div>`;
+      $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${isM?esc(x.name):t+" 추가"}</h3><div class="sub" style="margin:-4px 0 10px">${esc(favRegion(x.addr))} · ${esc(x.addr)}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><div class="clrw" style="margin-bottom:10px"><input id="fnm" class="srch" style="width:100%;padding-right:36px" value="${esc(x.name||"")}" placeholder="예: 집, 본사"><button type="button" class="clrx" id="fnmx" aria-label="모두 지우기"${x.name?"":" hidden"}>×</button></div>`}<div class="acts"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div></div></div>`;
       const flush=isM?tagBoxWire(tags,x.cat):()=>{};
+      if(!isM){const ni=$("#fnm"),nx=$("#fnmx");ni.oninput=()=>{nx.hidden=!ni.value};nx.onclick=()=>{ni.value="";nx.hidden=true;ni.focus()}}
       $("#mok").onclick=()=>{flush();const nm=isM?x.name:($("#fnm").value.trim()||x.name||"");$("#modal").innerHTML="";
         favWrite(t,d=>{if(d.items.some(same))return;d.items.push({id:"f"+uid(),kid:x.kid||"",name:nm,addr:x.addr,phone:x.phone||"",cat:x.cat||"",url:x.url||"",lat:x.lat,lng:x.lng,tags:tags.slice(),memo:"",count:0,first:"",last:"",created:nowStr(),src:"카카오"})}).catch(()=>{})}})};
   $("#psGo").onclick=run;q.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
