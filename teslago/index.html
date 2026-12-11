@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="10">
+<meta name="app-version" content="11">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -46,7 +46,13 @@ header small{font-size:11px;color:var(--t3)}header small.fail{color:var(--bad)}
 .hbtn{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;padding:8px;border:0;background:none;color:var(--t2);border-radius:var(--r-ctl)}.hbtn:active{background:var(--raised)}.hbtn.out{color:var(--red)}.hbtn:last-child{margin-right:-6px}
 .wrap{padding:0 16px;max-width:640px;margin:0 auto}
 /* 탭 */
-.tabs{display:flex;gap:2px;background:var(--raised);border-radius:10px;padding:3px;margin-top:12px}
+.tabs{display:flex;gap:2px;background:var(--raised);border-radius:10px;padding:3px}
+/* 탭 칩·검색은 아래(엄지 닿는 곳)에 고정 (2026-12-11 사용자 지시) */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
+.dock>*{max-width:616px;margin-left:auto;margin-right:auto}
+.dock .bar{margin:0 auto 6px}.dock .rcs{margin-bottom:6px}
+.embed .dock{padding-right:96px} /* 말만해요 버튼 자리 비움 */
+.top12{margin-top:12px}
 .tab{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;height:30px;border:0;border-radius:8px;background:none;color:var(--t2);font-size:13.5px;font-weight:600}
 .tab.plus{flex:0 0 34px;color:var(--accent);font-size:16px}
 .tab.on{background:var(--surface);color:var(--t1);box-shadow:0 0 0 1px var(--line)}
@@ -336,8 +342,9 @@ function tagCounts(){const c={};((docs["맛집"]&&docs["맛집"].items)||[]).for
 function vFav(){
   let h=`<div class="bar"><input id="q" class="srch" placeholder="${tab==="맛집"?"이름·#태그 검색":"이름·주소 검색"}" value="${esc(q)}" autocomplete="off"><button class="add" data-act="add">＋ 추가</button></div>`;
   if(tab==="맛집"){const c=tagCounts(),tg=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,"ko"));
-    if(tg.length)h+=`<div class="rcs">${tg.map(t=>`<button class="rc ${tagSel.has(t)?"on":""}" data-act="tagF" data-id="${esc(t)}">#${esc(t)} ${c[t]}</button>`).join("")}</div>`}
-  return h+`<div id="list">${listHtml()}</div>${/^c_/.test(tab)?`<div class="note"><button class="lnk" data-act="tabEditBtn">탭 이름 바꾸기·지우기</button></div>`:""}<div class="note">줄을 누르면 자세히 · ↑ 누르면 테슬라로 보내기</div>`;
+    if(tg.length)h=`<div class="rcs">${tg.map(t=>`<button class="rc ${tagSel.has(t)?"on":""}" data-act="tagF" data-id="${esc(t)}">#${esc(t)} ${c[t]}</button>`).join("")}</div>`+h}
+  dockTop=h;
+  return`<div id="list" class="top12">${listHtml()}</div>${/^c_/.test(tab)?`<div class="note"><button class="lnk" data-act="tabEditBtn">탭 이름 바꾸기·지우기</button></div>`:""}<div class="note">줄을 누르면 자세히 · ↑ 누르면 테슬라로 보내기</div>`;
 }
 
 /* ---------- 수퍼차저: 앱 폴더의 supercharger.json (supercharge.info 공개 목록, 매달 갱신) ---------- */
@@ -492,12 +499,17 @@ $("#installBtn").onclick=()=>{const d=deferredInstall;if(d){deferredInstall=null
 const installBtn=()=>deferredInstall?`<div class="acts2"><button class="btn pri" data-act="install">앱 설치</button></div>`:"";
 
 /* ---------- 화면 ---------- */
+let dockTop="";
 function render(){
-  const m=$("#main");if(m.hidden)return;
+  const m=$("#main");if(m.hidden)return;dockTop="";
+  const qf=document.activeElement&&document.activeElement.id==="q";
   if(map){try{map.remove()}catch(e){}map=null}
   if(!allTabs().includes(tab))tab="개인";
-  m.innerHTML=`<div class="tabs">${allTabs().map(t=>`<button class="tab ${t===tab?"on":""}" data-act="tab" data-id="${esc(t)}">${esc(tabName(t))}</button>`).join("")}${ctabs().length<CT_MAX?`<button class="tab plus" data-act="tabAdd" aria-label="탭 더하기">＋</button>`:""}</div>`+(tab==="수퍼차저"?vSc():vFav())
-    +`<div class="note" style="margin-top:14px"><button class="lnk" data-act="help">사용법</button> · <a href="privacy.html">개인정보처리방침</a></div>`;
+  const body=tab==="수퍼차저"?`<div class="top12">${vSc()}</div>`:vFav();
+  m.innerHTML=body+`<div class="note" style="margin-top:14px"><button class="lnk" data-act="help">사용법</button> · <a href="privacy.html">개인정보처리방침</a></div>`
+    +`<div class="dock" id="dock">${dockTop}<div class="tabs">${allTabs().map(t=>`<button class="tab ${t===tab?"on":""}" data-act="tab" data-id="${esc(t)}">${esc(tabName(t))}</button>`).join("")}${ctabs().length<CT_MAX?`<button class="tab plus" data-act="tabAdd" aria-label="탭 더하기">＋</button>`:""}</div></div>`;
+  const dk=$("#dock");m.style.paddingBottom=(dk.offsetHeight+12)+"px";
+  if(qf){const i=$("#q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
   if(tab==="수퍼차저")scAfter();
 }
 function setShell(on){$("#title").hidden=!on;$("#main").hidden=!on;$("#login").hidden=on}
