@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="11">
+<meta name="app-version" content="12">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -64,6 +64,10 @@ header small{font-size:11px;color:var(--t3)}header small.fail{color:var(--bad)}
 .rcs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-bottom:8px}.rcs::-webkit-scrollbar{display:none}
 .rc{flex:none;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12.5px}
 .rc.on{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
+/* 맛집 태그 줄 오른쪽 끝 "근처" (2026-12-11 사용자 지시): 켜면 파란 글씨, 가까운 5곳 */
+.rcw{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}.rcw .rcs{flex:1;min-width:0;margin-bottom:0}
+.rc.near{flex:none;height:34px;border-radius:8px;font-weight:600}.rc.near.on{background:none;border-color:var(--line);color:var(--accent)}
+.km{color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
 /* 목록 줄 */
 .row{display:flex;align-items:center;min-height:52px;padding:6px 10px 6px 4px;border-top:1px solid var(--line);cursor:pointer}
@@ -304,7 +308,7 @@ function area(a){ // 줄에 보일 지역: 광역시는 "광주 서구", 도는 
 }
 
 /* ---------- 자주 목록 ---------- */
-let tab="개인",q="",open=null,tagSel=new Set();
+let tab="개인",q="",open=null,tagSel=new Set(),near=false;
 const loadLS=t=>{try{const d=JSON.parse(LS.get(lkey(t))||"null");if(d)docs[t]=d}catch(e){}};
 loadLS(CT);favTabs().forEach(loadLS);
 (()=>{const t=LS.get("teslago.tab");if(allTabs().includes(t))tab=t})();
@@ -318,14 +322,15 @@ function filtered(){
   let its=items(tab);const s=q.trim().toLowerCase().replace(/^#/,"");
   if(tab==="맛집"&&tagSel.size)its=its.filter(x=>[...tagSel].every(t=>(x.tags||[]).includes(t)));
   if(s)its=its.filter(x=>[x.name,x.addr,x.memo,x.cat,(x.tags||[]).join(" ")].join(" ").toLowerCase().includes(s));
+  if(tab==="맛집"&&near&&pos)its=its.filter(x=>x.lat&&x.lng).map(x=>({...x,km:distKm(pos,[x.lat,x.lng])})).sort((a,b)=>a.km-b.km).slice(0,5); // 근처: 가까운 5곳
   return its;
 }
 const GO_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
 const PIN_SVG='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
 const GRIP_SVG='<svg viewBox="0 0 10 16" width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/></svg>';
 function rowHtml(x){
-  const id=esc(x.id),isM=tab==="맛집",sub=[area(x.addr),isM&&(x.tags||[]).length?(x.tags||[]).map(t=>"#"+t).join(" "):""].filter(Boolean).join(" · ");
-  let h=`<div class="row${x.pin?" pinned":""}" data-act="open" data-id="${id}"><span class="grip" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="nm"><b>${esc(x.name||x.addr||"")}</b>${sub?`<span>${esc(sub)}</span>`:""}</div>${isM?`<button class="mapb" data-act="map" data-id="${id}">지도</button>`:""}<button class="pinb${x.pin?" on":""}" data-act="pin" data-id="${id}" aria-label="${x.pin?"고정 풀기":"고정"}">${PIN_SVG}</button><button class="go" data-act="go" data-id="${id}" aria-label="테슬라로 보내기">${GO_SVG}</button></div>`;
+  const id=esc(x.id),isM=tab==="맛집",sub=[x.km!=null?(x.km<1?Math.round(x.km*1000)+"m":x.km.toFixed(1)+"km"):"",area(x.addr),isM&&(x.tags||[]).length?(x.tags||[]).map(t=>"#"+t).join(" "):""].filter(Boolean).join(" · ");
+  let h=`<div class="row${x.pin?" pinned":""}" data-act="open" data-id="${id}">${x.km!=null?"":`<span class="grip" title="끌어서 자리 바꾸기">${GRIP_SVG}</span>`}<div class="nm"><b>${esc(x.name||x.addr||"")}</b>${sub?`<span>${esc(sub)}</span>`:""}</div>${isM?`<button class="mapb" data-act="map" data-id="${id}">지도</button>`:""}<button class="pinb${x.pin?" on":""}" data-act="pin" data-id="${id}" aria-label="${x.pin?"고정 풀기":"고정"}">${PIN_SVG}</button><button class="go" data-act="go" data-id="${id}" aria-label="테슬라로 보내기">${GO_SVG}</button></div>`;
   if(open===x.id){
     const L=(k,v)=>v?`<div class="dr"><span>${k}</span><b>${v}</b></div>`:"";
     h+=`<div class="det">${L("주소",esc(scAddr(x.addr||"")))}${L("종류",esc(x.cat||""))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("메모",esc(x.memo||""))}${L("보낸 횟수",(x.count||0)+"회")}${L("최근",esc(x.last||""))}<div class="acts"><button class="sbtn" data-act="edit" data-id="${id}">수정</button><button class="sbtn del" data-act="del" data-id="${id}">삭제</button></div></div>`;
@@ -333,6 +338,7 @@ function rowHtml(x){
   return h;
 }
 function listHtml(){
+  if(tab==="맛집"&&near&&!pos)return`<div class="empty">${posErr?esc(posErr.replace("수퍼차저 탭을 다시 누르면 다시 찾아요.","근처를 다시 누르면 다시 찾아요.")):"지금 위치를 찾는 중…"}</div>`;
   const its=filtered(),all=items(tab).length;
   if(!docs[tab]&&!errs[tab])return`<div class="empty">${tok()?"불러오는 중…":"화면을 한 번 누르면 다시 연결해요"}</div>`;
   if(!all)return`<div class="empty">${errs[tab]?esc(errs[tab]):tab==="맛집"?"아직 없어요.<br>[＋ 추가]에서 카카오 지도로 가게를 찾아 넣으세요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣으세요."}</div>`;
@@ -340,7 +346,7 @@ function listHtml(){
 }
 function tagCounts(){const c={};((docs["맛집"]&&docs["맛집"].items)||[]).forEach(x=>(x.tags||[]).forEach(t=>c[t]=(c[t]||0)+1));return c}
 function vFav(){
-  let h=`<div class="bar"><input id="q" class="srch" placeholder="${tab==="맛집"?"이름·#태그 검색":"이름·주소 검색"}" value="${esc(q)}" autocomplete="off"><button class="add" data-act="add">＋ 추가</button></div>`;
+  let h=`<div class="bar"><input id="q" class="srch" placeholder="${tab==="맛집"?"이름·#태그 검색":"이름·주소 검색"}" value="${esc(q)}" autocomplete="off"><button class="add" data-act="add">＋ 추가</button>${tab==="맛집"?`<button class="rc near${near?" on":""}" data-act="near">근처</button>`:""}</div>`;
   if(tab==="맛집"){const c=tagCounts(),tg=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,"ko"));
     if(tg.length)h=`<div class="rcs">${tg.map(t=>`<button class="rc ${tagSel.has(t)?"on":""}" data-act="tagF" data-id="${esc(t)}">#${esc(t)} ${c[t]}</button>`).join("")}</div>`+h}
   dockTop=h;
@@ -359,7 +365,7 @@ function scLoad(){
 const scItems=()=>((scDoc&&scDoc.sites)||[]).map(x=>{const pl=x.place||String(x.en||"").split(" - ")[1]||"";return{id:"sc"+x.id,name:/슈퍼차저|수퍼차저|supercharger|tesla|테슬라/i.test(pl)?pl.replace(/수퍼차저/g,"수퍼차저"):"테슬라 수퍼차저"+(pl?" · "+pl:""),addr:scAddr(x.addr),lat:x.lat,lng:x.lng,memo:[x.stalls?x.stalls+"기":"",x.kw?x.kw+"kW":"",x.hw?"고속도로":""].filter(Boolean).join(" · ")}});
 function distKm(a,b){const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function getPos(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("no geo"));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{enableHighAccuracy:false,timeout:15000,maximumAge:60000})})}
-function locate(){if(locating)return;locating=true;getPos().then(c=>{pos=[c.latitude,c.longitude];posErr=""}).catch(e=>{posErr=e&&e.code===1?"위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.":"지금 위치를 못 읽었어요. 수퍼차저 탭을 다시 누르면 다시 찾아요."}).finally(()=>{locating=false;if(tab==="수퍼차저")render()})}
+function locate(){if(locating)return;locating=true;getPos().then(c=>{pos=[c.latitude,c.longitude];posErr=""}).catch(e=>{posErr=e&&e.code===1?"위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.":"지금 위치를 못 읽었어요. 수퍼차저 탭을 다시 누르면 다시 찾아요."}).finally(()=>{locating=false;if(tab==="수퍼차저"||(tab==="맛집"&&near))render()})}
 function scList(){const s=scItems().map(x=>({...x,km:pos?distKm(pos,[x.lat,x.lng]):null}));if(pos)s.sort((a,b)=>a.km-b.km);return s}
 const kmTxt=k=>k<10?k.toFixed(1):Math.round(k).toLocaleString("ko-KR");
 function vSc(){
@@ -567,6 +573,7 @@ document.addEventListener("click",e=>{
   else if(a==="tabAdd")tabEdit(null);
   else if(a==="help")helpStart();
   else if(a==="tabEditBtn")tabEdit(tab);
+  else if(a==="near"){near=!near;if(near){posErr="";locate()}render()}
   else if(a==="tagF"){tagSel.has(id)?tagSel.delete(id):tagSel.add(id);render()}
   else if(a==="open"){if(e.target.closest(".grip"))return;open=open===id?null:id;const l=$("#list");if(l)l.innerHTML=listHtml()}
   else if(a==="map"){e.stopPropagation();const x=find(id);if(x)window.open(kakaoMapUrl(x),"_blank","noopener")}
