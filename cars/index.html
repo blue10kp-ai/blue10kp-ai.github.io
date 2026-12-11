@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="63">
+<meta name="app-version" content="64">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -200,6 +200,11 @@ header small+.hbtn{margin-left:8px}
 </style>
 </head>
 <body>
+<script>/* 폰 크롬 자동완성 막대(열쇠·카드·위치) 덜 뜨게: 모든 글 입력칸에 autocomplete="off" (2026-12-11 사용자 지시, 테슬라고와 같게) */
+try{(function(){var Q='input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([autocomplete]),textarea:not([autocomplete])';
+var fix=function(r){try{(r.matches&&r.matches(Q)?[r]:[]).concat([].slice.call(r.querySelectorAll?r.querySelectorAll(Q):[])).forEach(function(e){e.setAttribute('autocomplete','off');e.setAttribute('autocorrect','off');e.setAttribute('data-form-type','other')})}catch(e){}};
+var go=function(){fix(document.body);new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)fix(n)})})}).observe(document.body,{childList:true,subtree:true})};
+if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})()}catch(e){}</script>
 <script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')}catch(e){}</script>
 <section id="login" class="login">
   <h1>차차차</h1>
