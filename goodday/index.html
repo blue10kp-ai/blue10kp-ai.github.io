@@ -11,7 +11,7 @@ var q=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]theme=(dark|light)(&|$)/.ex
 document.documentElement.setAttribute("data-theme",d?"dark":"light");
 var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"#171B22":"#ffffff")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="4">
+<meta name="app-version" content="5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1142,10 +1142,10 @@ function drawEntry(){
    <div class="epola"><div class="pola ${thCls(E.theme)}"><div class="ph">${hasImg?`<img alt="" ${E.prev?`src="${esc(E.prev)}"`:`data-dimg="${esc(E.photo.full)}"`}><span class="stamp mono">${esc(E.date.slice(2).replace(/-/g," "))}</span>`:`<div class="emp"><span>사진 없이 쓰면<br>글에 맞는 사진을 찾아 붙여요</span><div class="btnrow"><button class="btn" data-act="eCam">${ico("cam")}찍기</button><button class="btn" data-act="eAlb">${ico("img")}앨범</button></div></div>`}</div><div class="pen" id="epen">${esc(capOf({note:E.note}).slice(0,48))}</div></div></div>
    ${hasImg?`<div class="eacts"><button class="btn" data-act="${E.id?"eCam":"retake"}">${ico("cam")}다시 찍기</button><button class="btn" data-act="eAlb">${ico("img")}앨범</button><button class="btn" data-act="noPhoto">${ico("x")}사진 빼기</button></div>`:""}
    <div class="auto">
-     ${ico("clock")}<div class="two"><input type="text" data-dp="date" id="edate" value="${esc(E.date)}"><input type="time" id="etime" value="${esc(E.time)}"></div><span class="s">${E.exifTime?"사진에서 읽음":""}</span>
+     ${ico("clock")}<div class="two"><input type="text" autocomplete="off" data-dp="date" id="edate" value="${esc(E.date)}"><input type="time" id="etime" value="${esc(E.time)}"></div><span class="s">${E.exifTime?"사진에서 읽음":""}</span>
      ${ico("pin")}<span class="lv">${E.locNote?esc(E.locNote)+"…":E.loc?esc(E.loc.addr||"위치 확인 중"):"위치 없음"}</span>${E.loc?`<button class="btn" style="height:26px;padding:0 8px;font-size:12px" data-act="noLoc">빼기</button>`:`<span class="s">${E.locSrc||""}</span>`}
    </div>
-   <textarea class="note" id="enote" rows="2" placeholder="한 줄 남기기 (예: 오펜하이머 봤다, 연남동 칼국수)">${esc(E.note)}</textarea>
+   <textarea class="note" id="enote" autocomplete="off" rows="2" placeholder="한 줄 남기기 (예: 오펜하이머 봤다, 연남동 칼국수)">${esc(E.note)}</textarea>
    <div class="themes5">${THEMES.map(t=>`<button class="chip pick ${t[0]}${E.theme===t[0]?" on":""}" data-eth="${t[0]}" aria-pressed="${E.theme===t[0]}"><i class="dot"></i>${t[1]}</button>`).join("")}</div>
    <div class="hint">${E.theme?thName(E.theme)+" 테마로 저장해요. 한 번 더 누르면 자동으로 돌아가요":"테마를 안 고르면 제미나이가 글과 사진을 보고 정해요"}</div>
    <div id="ecand">${candHtml()}</div>`;
