@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="62">
+<meta name="app-version" content="63">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -749,7 +749,7 @@ function nextCard(c,btn){ // 보험 페이지의 '다음 갱신' 카드 (대시�
 function render(){
   if(!db)return;
   $("#cars").innerHTML=db.cars.map(c=>`<button class="chip ${c.id===db.sel?"on":""}" data-act="sel" data-id="${c.id}">${esc(c.nick)}</button>`).join(""); // 차는 하양이·빨강이 둘뿐이라 추가 버튼 없음 (2026-12-06 사용자 지시)
-  $("#ttlMode").textContent=view==="chg"&&chgMode?["","(고속도로)","(슈퍼차저)"][chgMode]:"";
+  $("#ttlMode").textContent=view==="chg"&&chgMode?["","(고속도로)","(수퍼차저)"][chgMode]:"";
   $("#cars").classList.toggle("off",view==="chg"||view==="fav"); // 충전소는 두 차 공용이라 차 고르기 숨김
   const T=[["home","대시보드"],["trip","주행"],["maint","정비"],["tire","타이어"],["chg","충전소"],["fav","자주"]];
   {const pg=T.find(x=>x[0]===view);$("#ttlName").textContent=pg?pg[1]:"차차차"} // 머리글 왼쪽 = 지금 페이지 이름 (2026-12-10 사용자 지시, 모든 앱 공통)
@@ -928,8 +928,8 @@ function form(title,fields,onSave,extra){
 }
 
 /* ---------- 충전소: 저장한 위치 중 지금 위치에서 가까운 3곳을 지도(오픈스트리트맵, 키 없음)에 번호로, GO를 누르면 주소를 테슬라 앱으로 공유(2026-12-08 사용자 지시) ---------- */
-let chgPos=null,chgPosErr="",chgMap=null,chgAll=false,chgLocating=false,chgMode=0; // 충전소를 다시 누를 때마다 0 일반 → 1 고속도로 휴게소 → 2 슈퍼차저 → 0 (2026-12-10 사용자 지시)
-/* 슈퍼차저: Drive 설정/슈퍼차저.json (supercharge.info 한국 운영 중 목록, 매달 1일 도구/supercharger_update.py로 갱신)
+let chgPos=null,chgPosErr="",chgMap=null,chgAll=false,chgLocating=false,chgMode=0; // 충전소를 다시 누를 때마다 0 일반 → 1 고속도로 휴게소 → 2 수퍼차저 → 0 (2026-12-10 사용자 지시)
+/* 수퍼차저: Drive 설정/슈퍼차저.json (supercharge.info 한국 운영 중 목록, 매달 1일 도구/supercharger_update.py로 갱신)
    이 기기에 받아 둔 것을 먼저 쓰고, 뒤에서 새로 받아 바뀌었으면 다시 그림 */
 const SC_FILE="슈퍼차저.json",SC_KEY="chacha.sc";let scDoc=null,scBusy=null,scErr="";
 try{scDoc=JSON.parse(localStorage.getItem(SC_KEY)||"null")}catch(e){}
@@ -937,13 +937,13 @@ function scLoad(){
   if(scBusy)return scBusy;
   return scBusy=(async()=>{try{
     const fo=await dFolder(false);const f=fo&&await dFind(fo,SC_FILE,false);
-    if(!f){scErr="슈퍼차저 목록 파일이 아직 없어요.";return}
+    if(!f){scErr="수퍼차저 목록 파일이 아직 없어요.";return}
     const d=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));scErr="";
     if(!scDoc||scDoc.updated!==d.updated){scDoc=d;try{localStorage.setItem(SC_KEY,JSON.stringify(d))}catch(e){}if(view==="chg"&&chgMode===2)render()}
-  }catch(e){scErr="슈퍼차저 목록을 불러오지 못했어요."}finally{scBusy=null}})();
+  }catch(e){scErr="수퍼차저 목록을 불러오지 못했어요."}finally{scBusy=null}})();
 }
 const scAddr=a=>{const t=String(a||"").split(" ");if(/전남광주/.test(t[0])&&t[1]==="광주")t.shift();else if(t.length>1)t[0]=shortRegion(t[0],t[1]);return t.join(" ")}; // 지역은 예전 짧은 이름으로
-const scItems=()=>((scDoc&&scDoc.sites)||[]).map(x=>{const pl=x.place||String(x.en||"").split(" - ")[1]||"";return{id:"sc"+x.id,name:/슈퍼차저|supercharger|tesla|테슬라/i.test(pl)?pl:"테슬라 슈퍼차저"+(pl?" · "+pl:""),addr:scAddr(x.addr),lat:x.lat,lng:x.lng,memo:[x.stalls?x.stalls+"기":"",x.kw?x.kw+"kW":"",x.hw?"고속도로":""].filter(Boolean).join(" · "),sc:1}});
+const scItems=()=>((scDoc&&scDoc.sites)||[]).map(x=>{const pl=x.place||String(x.en||"").split(" - ")[1]||"";return{id:"sc"+x.id,name:/수퍼차저|슈퍼차저|supercharger|tesla|테슬라/i.test(pl)?pl:"테슬라 수퍼차저"+(pl?" · "+pl:""),addr:scAddr(x.addr),lat:x.lat,lng:x.lng,memo:[x.stalls?x.stalls+"기":"",x.kw?x.kw+"kW":"",x.hw?"고속도로":""].filter(Boolean).join(" · "),sc:1}});
 const isHw=x=>!!x.hw||/휴게소|고속도로/.test((x.name||"")+" "+(x.addr||""));
 function distKm(a,b){const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function getPos(hi){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("no geo"));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{enableHighAccuracy:!!hi,timeout:15000,maximumAge:hi?0:60000})})}
@@ -953,13 +953,13 @@ function chgList(){const s=(chgMode===2?scItems():db.stations.filter(x=>(chgMode
 const kmTxt=k=>k<10?k.toFixed(1):num(k);
 function vChg(){
   const all=chgList(),top=all.slice(0,3),n=all.length;
-  const MN=["일반","휴게소","슈퍼차저"][chgMode];
-  let h=`<div id="cmap" class="cmap">${n?"":chgMode===2?`<div class="empty" style="padding-top:110px">${scErr?esc(scErr):"슈퍼차저 목록을 불러오는 중…"}</div>`:chgMode===1?'<div class="empty" style="padding-top:110px">저장한 고속도로 휴게소 충전소가 없어요.<br>충전소를 다시 누르면 슈퍼차저로 넘어가요.</div>':'<div class="empty" style="padding-top:110px">저장한 충전소가 없어요.<br>충전소에서 [＋ 현 위치 저장]을 눌러 주세요.</div>'}</div>`;
+  const MN=["일반","휴게소","수퍼차저"][chgMode];
+  let h=`<div id="cmap" class="cmap">${n?"":chgMode===2?`<div class="empty" style="padding-top:110px">${scErr?esc(scErr):"수퍼차저 목록을 불러오는 중…"}</div>`:chgMode===1?'<div class="empty" style="padding-top:110px">저장한 고속도로 휴게소 충전소가 없어요.<br>충전소를 다시 누르면 수퍼차저로 넘어가요.</div>':'<div class="empty" style="padding-top:110px">저장한 충전소가 없어요.<br>충전소에서 [＋ 현 위치 저장]을 눌러 주세요.</div>'}</div>`;
   const st=chgPos?`<span class="dot on"></span>지금 위치 기준 가까운 ${top.length}곳 · ${MN} ${n}곳 중`:chgPosErr?`<span class="dot bad"></span>${esc(chgPosErr)}`:`<span class="dot"></span>지금 위치를 찾는 중…`;
   h+=`<div class="chd"><div class="here">${st}</div>${chgMode===2?"":`<button class="btn sm" data-act="chgSave">＋ 현 위치 저장</button>`}</div>`;
   const row=(x,i,edit)=>`<div class="ar">${i!=null?`<span class="pin">${i+1}</span>`:""}<div class="st"><div class="t">${esc(x.name)}</div>${x.addr?`<div class="addr">${esc(x.addr)}</div>`:""}${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}</div><div class="sr">${x.km!=null?`<div class="km">${kmTxt(x.km)}<small> km</small></div>`:""}${edit?`<span><button class="btn sm" data-act="chgEdit" data-id="${x.id}">수정</button> <button class="btn sm dng" data-act="chgDel" data-id="${x.id}">삭제</button></span>`:`<button class="gob" data-act="chgShare" data-id="${x.id}" aria-label="GO">${GO_SVG}</button>`}</div></div>`;
   if(top.length)h+=`<div class="card" style="padding:4px 16px">${top.map((x,i)=>row(x,i)).join("")}</div><div class="note" style="text-align:center;margin-top:4px">GO를 누르고 공유 목록에서 Tesla를 고르면 차 내비로 바로 보내져요</div>`;
-  if(chgMode===2){if(scDoc)h+=`<div class="note" style="text-align:center;margin-top:10px">슈퍼차저 ${n}곳 · ${esc(String(scDoc.updated||"").slice(0,10))} 기준 · 매달 1일 갱신</div>`;return h}
+  if(chgMode===2){if(scDoc)h+=`<div class="note" style="text-align:center;margin-top:10px">수퍼차저 ${n}곳 · ${esc(String(scDoc.updated||"").slice(0,10))} 기준 · 매달 1일 갱신</div>`;return h}
   if(n)h+=`<button class="lnk" data-act="chgAll">${chgAll?"전체 목록 닫기":`${MN} 충전소 전체 ${n}곳 · 수정·삭제`}</button>`;
   if(n&&chgAll)h+=`<div class="card" style="padding:4px 16px;margin-top:8px">${all.map(x=>row(x,null,true)).join("")}</div>`;
   return h;
@@ -1227,7 +1227,7 @@ async function chgSaveStart(){
   let c;try{c=await getPos(true)}catch(e){$("#modal").innerHTML="";return alert(posMsg(e))}
   chgPos=[c.latitude,c.longitude];chgPosErr="";
   const addr=await revAddr(c.latitude,c.longitude);
-  form("현 위치를 충전소로 저장",[{k:"name",l:"충전소 이름",p:"예: 상무지구 슈퍼차저"},{k:"addr",l:"주소",v:addr,p:"주소를 못 찾았으면 직접 적어 주세요"},{k:"memo",l:"메모 (급속·완속, 층, 요금 등)",p:"예: 급속 · B2 엘리베이터 옆"}],o=>{
+  form("현 위치를 충전소로 저장",[{k:"name",l:"충전소 이름",p:"예: 상무지구 수퍼차저"},{k:"addr",l:"주소",v:addr,p:"주소를 못 찾았으면 직접 적어 주세요"},{k:"memo",l:"메모 (급속·완속, 층, 요금 등)",p:"예: 급속 · B2 엘리베이터 옆"}],o=>{
     if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}
     db.stations.push({id:uid(),name:o.name,addr:o.addr,memo:o.memo,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy),saved:today()});save()},
     `<div class="sub" style="margin-top:4px">${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)} · 오차 약 ${num(c.accuracy)} m · ${today()}</div>`);
@@ -1357,7 +1357,7 @@ document.addEventListener("click",e=>{
   else if(a==="chgEdit"){const x=db.stations.find(s=>s.id===id);if(x)form("충전소 수정",[{k:"name",l:"충전소 이름",v:x.name},{k:"addr",l:"주소",v:x.addr},{k:"memo",l:"메모",v:x.memo}],o=>{if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}Object.assign(x,o);save()})}
   else if(a==="chgDel"){const x=db.stations.find(s=>s.id===id);if(x&&confirm(`"${x.name}" 충전소를 삭제할까요?`)){db.stations=db.stations.filter(s=>s.id!==id);save();render()}}
   else if(a==="view"){
-    if(id==="chg"){chgMode=view==="chg"?(chgMode+1)%3:0;chgAll=false;if(chgMode===2)scLoad()} // 충전소에서 다시 누르면 일반 → 고속도로 휴게소 → 슈퍼차저 → 일반
+    if(id==="chg"){chgMode=view==="chg"?(chgMode+1)%3:0;chgAll=false;if(chgMode===2)scLoad()} // 충전소에서 다시 누르면 일반 → 고속도로 휴게소 → 수퍼차저 → 일반
     if(id==="chg"&&(view!=="chg"||!chgLocating)){chgPos=null;chgPosErr=""} // 충전소는 열 때마다(다시 눌러도) 지금 위치를 새로 찾음
     if(view===id&&id!=="chg"&&id!=="fav"&&db.cars.length>1){const i=db.cars.findIndex(x=>x.id===db.sel);turnCar(db.cars[(i+1)%db.cars.length].id,1)} // 이미 그 페이지에서 다시 누르면 차 바꾸기(하양이↔빨강이)
     else{if(view!==id)navStack.push({view,sumYm});view=id;render();scrollTo(0,0)}}
