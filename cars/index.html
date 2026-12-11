@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="58">
+<meta name="app-version" content="59">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1069,7 +1069,7 @@ function favFiltered(){
     if(favReg.size)its=its.filter(x=>favReg.has(favRegion(x.addr)));
     if(q)its=its.filter(x=>[x.name,x.addr,x.memo].join(" ").toLowerCase().includes(q));
   }
-  if(FAV_PIN(favTab)&&q)its=its.filter(x=>[x.name,x.addr,x.memo].join(" ").toLowerCase().includes(q)); // 개인·회사 검색
+  if((favTab==="개인"||favTab==="회사")&&q)its=its.filter(x=>[x.name,x.addr,x.memo].join(" ").toLowerCase().includes(q)); // 개인·회사 검색
   if(favTab==="맛집"){ // 해시태그: 고른 태그를 모두 가진 곳 + 검색어는 이름·주소·태그·메모에서
     if(favTagSel.size)its=its.filter(x=>[...favTagSel].every(t=>(x.tags||[]).includes(t)));
     if(q)its=its.filter(x=>[x.name,x.addr,x.memo,x.cat,(x.tags||[]).join(" ")].join(" ").toLowerCase().includes(q));
@@ -1077,7 +1077,7 @@ function favFiltered(){
   return its;
 }
 const GO_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>'; // GO = 위쪽 화살표(보내기) 아이콘 (2026-12-10 사용자 지시)
-const FAV_PIN=t=>t==="개인"||t==="회사"; // 개인·회사: 오른쪽 끝 고정 버튼 + 왼쪽 손잡이로 고정한 곳 자리 바꾸기 (2026-12-10 사용자 지시)
+const FAV_PIN=t=>FAV_TABS.includes(t); // 고정은 모든 탭 (2026-12-10 사용자 지시: "고정 버튼은 모든 칩 같이") // 개인·회사: 오른쪽 끝 고정 버튼 + 왼쪽 손잡이로 고정한 곳 자리 바꾸기 (2026-12-10 사용자 지시)
 const PIN_SVG='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
 const GRIP_SVG='<svg viewBox="0 0 12 18" width="10" height="16" fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
 let favOpen=null; // 펼친 줄 (모든 탭: 한 줄 목록, 누르면 아래로 상세 — 2026-12-10 사용자 지시)
@@ -1086,8 +1086,9 @@ function favRow(x){
   const nm=isC?`${esc(x.name||"")}<span class="rg">(${esc([reg,x.birth].filter(Boolean).join(" "))})</span>`:`${esc(x.name||x.addr||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}`;
   const right=isC&&x.last?`<span class="cn">${esc(String(x.last).slice(5,10))}</span>`:"";
   const isM=favTab==="맛집";
-  let h=isM?`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${esc(x.name||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}</span>${x.phone?`<span class="ph">${esc(x.phone)}</span>`:""}</div><button class="mapb" data-act="favMap" data-id="${esc(x.id)}">지도</button><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
-    :FAV_PIN(favTab)?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${nm}</span></div><span class="cn">${x.count||0}회</span><button class="btn sm pinbtn pini${x.pin?" on":""}" data-act="favPin" data-id="${esc(x.id)}" aria-label="${x.pin?"고정 풀기":"고정"}">${PIN_SVG}</button><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
+  const pinB=`<button class="btn sm pinbtn pini${x.pin?" on":""}" data-act="favPin" data-id="${esc(x.id)}" aria-label="${x.pin?"고정 풀기":"고정"}">${PIN_SVG}</button>`;
+  let h=isM?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}"><span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="st"><span class="t">${esc(x.name||"")}${reg?`<span class="rg">${esc(reg)}</span>`:""}</span>${x.phone?`<span class="ph">${esc(x.phone)}</span>`:""}</div><button class="mapb" data-act="favMap" data-id="${esc(x.id)}">지도</button>${pinB}<button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
+    :FAV_PIN(favTab)?`<div class="ar one${op?" open":""}${x.pin?" pinned":""}" data-act="favOpen" data-id="${esc(x.id)}">${!isC||x.pin?`<span class="dragh" data-act="favNoop" title="끌어서 자리 바꾸기">${GRIP_SVG}</span>`:""}<div class="st"><span class="t">${nm}</span></div>${right}<span class="cn">${x.count||0}회</span>${pinB}<button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`
     :`<div class="ar one${op?" open":""}" data-act="favOpen" data-id="${esc(x.id)}"><div class="st"><span class="t">${nm}</span></div>${right}<span class="cn">${x.count||0}회</span><button class="gob" data-act="favGo" data-id="${esc(x.id)}" aria-label="GO">${GO_SVG}</button></div>`;
   if(op){
     const L=(k,v)=>v?`<div class="dr"><span>${k}</span><b>${v}</b></div>`:"";
@@ -1440,7 +1441,7 @@ function upToast(m){const e=$("#sync");if(e)e.textContent=m}
 try{AutoUpdate.start({isBusy:()=>dirty||saving||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
 /* 자주 개인·회사: 고정한 줄의 왼쪽 손잡이(⋮⋮)를 눌러 위아래로 끌면 자리 바뀜 → 놓으면 저장 */
 document.addEventListener("pointerdown",e=>{
-  const h=e.target.closest&&e.target.closest(".dragh");if(!h||view!=="fav"||favTab==="고객")return;
+  const h=e.target.closest&&e.target.closest(".dragh");if(!h||view!=="fav")return;
   e.preventDefault();if(favOpen){favOpen=null;const l=$("#favList");if(l)l.innerHTML=favListHtml();return}
   const row=h.closest(".ar"),list=row.parentElement;let sy=e.clientY,moved=false;
   row.classList.add("dragging");try{h.setPointerCapture(e.pointerId)}catch(x){}
