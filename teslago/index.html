@@ -3,10 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171B22">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
-<meta name="color-scheme" content="dark light">
-<meta name="app-version" content="3">
+<meta name="theme-color" content="#171B22">
+<meta name="color-scheme" content="dark">
+<meta name="app-version" content="5">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -32,13 +31,6 @@
   --font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
   --r-ctl:8px;--r-card:12px;--ease:cubic-bezier(.2,.8,.2,1)
 }
-@media (prefers-color-scheme: light){:root{
-  color-scheme:light;
-  --bg:#F4F5F7;--surface:#FFFFFF;--raised:#F0F2F5;--line:rgba(20,30,50,.10);
-  --t1:#151A22;--t2:#4B5361;--t3:#6B7382;
-  --accent:#1F4E8C;--accent-ink:#FFFFFF;--accent-weak:rgba(31,78,140,.08);
-  --ok:#1D7A46;--bad:#C0392B;--pin:#1D7A46;--red:#C0392B
-}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{overscroll-behavior-y:none}
 html,body{font-family:var(--font);font-size:15px;line-height:1.5;background:var(--bg);color:var(--t1)}
@@ -50,8 +42,7 @@ button{color:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 12px 8px 16px;min-height:56px;display:flex;align-items:center;gap:8px}
 header b{font-size:17px;font-weight:700;margin-right:auto}
 header small{font-size:11px;color:var(--t3)}header small.fail{color:var(--bad)}
-.hb{flex:none;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;font-weight:700}
-.hb:active{background:var(--raised)}.hb.out{color:var(--red)}
+.hbtn{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;padding:8px;border:0;background:none;color:var(--t2);border-radius:var(--r-ctl)}.hbtn:active{background:var(--raised)}.hbtn.out{color:var(--red)}.hbtn:last-child{margin-right:-6px}
 .wrap{padding:0 16px;max-width:640px;margin:0 auto}
 /* 탭 */
 .tabs{display:flex;gap:2px;background:var(--raised);border-radius:10px;padding:3px;margin-top:12px}
@@ -92,7 +83,7 @@ header small{font-size:11px;color:var(--t3)}header small.fail{color:var(--bad)}
 /* 수퍼차저: 지도 + 가까운 3곳 */
 .cmap{height:300px;margin-top:12px;border-radius:var(--r-card);border:1px solid var(--line);overflow:hidden;background:var(--raised);position:relative;z-index:0}
 .cmap.leaflet-container{background:var(--raised);font-family:var(--font)}
-@media (prefers-color-scheme: dark){.cmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4)}}
+.cmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4)}
 .cmap .leaflet-control-attribution{background:var(--surface);color:var(--t3);font-size:9px;opacity:.85}
 .cmap .leaflet-control-attribution a{color:var(--t2)}
 .mk{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg);cursor:pointer}
@@ -149,7 +140,7 @@ label{display:block;font-size:13px;color:var(--t3);margin:12px 0 4px}
   <button class="gbtn alt" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
   <div class="lfoot"><a href="privacy.html">개인정보처리방침</a></div>
 </section>
-<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hb" id="reloadBtn">새로고침</button><button class="hb out" id="logoutBtn">로그아웃</button></header>
+<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hbtn" id="reloadBtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button class="hbtn" id="installBtn" aria-label="앱으로 설치" title="앱으로 설치"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button><button class="hbtn out" id="logoutBtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
 <div class="wrap" id="main" hidden></div>
 <div id="modal"></div>
 
@@ -466,7 +457,11 @@ function helpStart(){
 /* ---------- 홈 화면에 설치 ---------- */
 let deferredInstall=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});
-window.addEventListener("appinstalled",()=>{deferredInstall=null});
+window.addEventListener("appinstalled",()=>{deferredInstall=null;$("#installBtn").hidden=true});
+const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
+if(isStandalone()||EMBED)$("#installBtn").hidden=true; // 이미 앱으로 열었으면 숨김
+$("#installBtn").onclick=()=>{const d=deferredInstall;if(d){deferredInstall=null;d.prompt();return}
+  alert(/iphone|ipad/i.test(navigator.userAgent)?"사파리 아래쪽 공유 버튼 → '홈 화면에 추가'를 누르세요.":"크롬 오른쪽 위 ⋮ 메뉴 → '앱 설치'(또는 '홈 화면에 추가')를 누르세요.")};
 const installBtn=()=>deferredInstall?`<div class="acts2"><button class="btn pri" data-act="install">앱 설치</button></div>`:"";
 
 /* ---------- 화면 ---------- */
