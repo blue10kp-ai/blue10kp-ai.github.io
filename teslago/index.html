@@ -6,7 +6,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171B22">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
 <meta name="color-scheme" content="dark light">
-<meta name="app-version" content="2">
+<meta name="app-version" content="3">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -429,14 +429,14 @@ function pick(t,x){
   const isM=t==="맛집",same=i=>x.kid?i.kid===x.kid:(!i.kid&&i.addr===x.addr);
   if(((docs[t]&&docs[t].items)||[]).some(same)){alert("이미 "+tabName(t)+"에 있어요.");return}
   const tags=[];
-  sheet(`<h3>${isM?esc(x.name):esc(tabName(t))+" 추가"}</h3><div class="sub">${esc(scAddr(x.addr))}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><input id="fnm" value="${esc(x.name||"")}" placeholder="예: 집, 회사, 부모님 댁">`}<label>메모</label><input id="fmemo" placeholder="예: 지하 2층 주차"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  sheet(`<h3>${isM?esc(x.name):esc(tabName(t))+" 추가"}</h3><div class="sub">${esc(scAddr(x.addr))}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fnm" value="${esc(x.name||"")}" placeholder="예: 집, 회사, 부모님 댁">`}<label>메모</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fmemo" placeholder="예: 지하 2층 주차"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
   const flush=isM?tagBoxWire(tags,x.cat):()=>{};
   $("#mok").onclick=()=>{flush();const nm=isM?x.name:($("#fnm").value.trim()||x.name||scAddr(x.addr)),memo=$("#fmemo").value.trim();$("#modal").innerHTML="";
     favWrite(t,d=>{if(d.items.some(same))return;d.items.push({id:"f"+uid(),kid:x.kid||"",name:nm,addr:x.addr,phone:x.phone||"",cat:x.cat||"",url:x.url||"",lat:x.lat,lng:x.lng,tags:tags.slice(),memo,count:0,last:"",created:nowStr()})}).catch(()=>{})};
 }
 function editStart(x){
   const t=tab,isM=t==="맛집",tags=(x.tags||[]).slice();
-  sheet(`<h3>수정</h3><div class="sub">${esc(scAddr(x.addr||""))}</div><label>이름</label><input id="fnm" value="${esc(x.name||"")}">${isM?tagBoxHtml():""}<label>메모</label><input id="fmemo" value="${esc(x.memo||"")}"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  sheet(`<h3>수정</h3><div class="sub">${esc(scAddr(x.addr||""))}</div><label>이름</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fnm" value="${esc(x.name||"")}">${isM?tagBoxHtml():""}<label>메모</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="fmemo" value="${esc(x.memo||"")}"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
   const flush=isM?tagBoxWire(tags,x.cat):()=>{};
   $("#mok").onclick=()=>{flush();const nm=$("#fnm").value.trim(),memo=$("#fmemo").value.trim();if(!nm){alert("이름을 넣어 주세요.");return}$("#modal").innerHTML="";
     favWrite(t,d=>{const it=d.items.find(i=>i.id===x.id);if(it){it.name=nm;it.memo=memo;if(isM)it.tags=tags.slice()}}).catch(()=>{})};
@@ -444,7 +444,7 @@ function editStart(x){
 function tabEdit(t){ // t 없으면 새 탭
   const c=t&&ctabs().find(x=>"c_"+x.id===t);
   if(!c&&ctabs().length>=CT_MAX){alert("탭은 "+CT_MAX+"개까지 더할 수 있어요.");return}
-  sheet(`<h3>${c?"탭 이름 바꾸기":"탭 더하기"}</h3><div class="sub">${c?"":"개인 탭과 같은 모양이에요. 2개까지 더할 수 있어요."}</div><label>탭 이름</label><input id="tnm" maxlength="6" value="${esc(c?c.name:"")}" placeholder="예: 회사, 여행, 골프"><div class="acts2">${c?'<button class="btn" id="tdel" style="color:var(--red);border-color:var(--red)">탭 지우기</button>':""}<button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  sheet(`<h3>${c?"탭 이름 바꾸기":"탭 더하기"}</h3><div class="sub">${c?"":"개인 탭과 같은 모양이에요. 2개까지 더할 수 있어요."}</div><label>탭 이름</label><input autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" id="tnm" maxlength="6" value="${esc(c?c.name:"")}" placeholder="예: 회사, 여행, 골프"><div class="acts2">${c?'<button class="btn" id="tdel" style="color:var(--red);border-color:var(--red)">탭 지우기</button>':""}<button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
   setTimeout(()=>{try{$("#tnm").focus()}catch(e){}},50);
   $("#mok").onclick=()=>{const nm=$("#tnm").value.trim().slice(0,6);if(!nm){alert("탭 이름을 넣어 주세요.");return}
     if(["개인","맛집","수퍼차저",...ctabs().filter(x=>x!==c).map(x=>x.name)].includes(nm)){alert("같은 이름의 탭이 있어요.");return}
