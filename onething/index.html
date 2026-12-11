@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="3"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="4"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -948,7 +948,7 @@ function talkHtml(){
   const names=apps.length?apps.map(a=>a.name).join(" · "):"열린 앱 없음";
   return `<div class="card">
     <p class="ast" id="ast">${listening?"듣고 있어요… 다시 누르면 멈춰요":""}</p>
-    <textarea id="txt" placeholder="${locked()?"예) 내일 오후 3시 김OO 상담 / 금요일 회식을 월요일로 / 오늘 일정":"예) 김OO 고객 검색 / 내일 3시 김OO AP / 하양이 누적 235000"}" ${pending&&pending.stage==="work"?"disabled":""}></textarea>
+    <textarea id="txt" autocomplete="off" placeholder="${locked()?"예) 내일 오후 3시 김OO 상담 / 금요일 회식을 월요일로 / 오늘 일정":"예) 김OO 고객 검색 / 내일 3시 김OO AP / 하양이 누적 235000"}" ${pending&&pending.stage==="work"?"disabled":""}></textarea>
     <div class="acts"><button class="btn pri" id="send" ${(pending&&pending.stage==="work")||!apps.length?"disabled":""}>보내기</button></div>
     ${apps.length?"":`<div class="warn">열린 앱이 없어요. 설정에서 앱을 켜거나 관리자에게 열어 달라고 하세요.</div>`}
   </div>${pending?pendingHtml():""}`;
@@ -1048,7 +1048,7 @@ function setHtml(){
     <label for="rurl">Claude 중계 서버 주소 (서버 설정 뒤 한 번 붙여넣기. 키는 서버에만 있어요)</label><input id="rurl" value="${esc(cfg.relayUrl||"")}" placeholder="https://….workers.dev" autocomplete="off">
     <label for="gkey">Gemini API 키 (Google AI Studio에서 직접 발급)</label>
     <input id="gkey" type="password" autocomplete="off" placeholder="${cfg.geminiKey?"저장된 키가 있어요 (바꾸려면 새로 붙여넣기)":"키를 붙여넣기"}">
-    <label for="gmodel">모델 이름</label><input id="gmodel" value="${esc(geminiModel(cfg))}">
+    <label for="gmodel">모델 이름</label><input id="gmodel" autocomplete="off" value="${esc(geminiModel(cfg))}">
     <div class="acts"><button class="btn pri" id="gsave">저장</button>${cfg.geminiKey?`<button class="btn dng" id="gdel">키 지우기</button>`:""}</div>
     <p class="k">키는 내 Google Drive의 설정 파일에만 저장되고, 앱 코드나 공개 저장소에는 없어요. 이 키는 신한FC·차차차 AI 도우미도 함께 써요. 모델 이름과 무료 한도는 바뀔 수 있으니 AI Studio에서 확인하세요. 없어진 옛 모델 이름이 저장돼 있으면 앱이 알아서 새 기본 모델(gemini-3.5-flash)로 바꿔 써요.</p>
     <div class="warn">무료 사용분은 구글이 서비스 개선에 쓸 수 있어요. 그래서 보내기 전에 앱에서 먼저 가려요: 주민번호·카드·계좌·비밀번호·인증번호·API 키·전화·이메일·주소는 지우고, 고객 이름은 [고객1] 같은 자리표시자로 바꿔 보낸 뒤 받은 답에서 되돌려요. 일정·고객 내용과 해석용 색인은 보내지 않아요. 키가 없거나 실패·한도 초과·12초 넘으면 규칙 해석으로 대신해요.</div></div>`;
@@ -1596,7 +1596,7 @@ async function fillCalSettings(){
     const cals=await CalApi().calendars(),w=writable(cals),def=defaultCal(cals);
     box.innerHTML=`<label for="calDef">새 일정 기본 캘린더</label><select id="calDef">${w.map(c=>`<option ${def&&c.id===def.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>
       <label>보여줄 캘린더 (일정 보기·수정·삭제 때 찾는 곳)</label>${w.map(c=>`<label class="chk"><input type="checkbox" data-vc="${esc(c.name)}" ${viewCals(cals).some(v=>v.id===c.id)?"checked":""}>${esc(c.name)}</label>`).join("")}
-      <label for="calPfx">1팀 캘린더에 등록할 때 제목 앞 글자 (비워 두면 신한FC 설정에서 가져와요)</label><input id="calPfx" value="${esc(cfg.calPrefix||"")}" maxlength="10" placeholder="예: 최">
+      <label for="calPfx">1팀 캘린더에 등록할 때 제목 앞 글자 (비워 두면 신한FC 설정에서 가져와요)</label><input id="calPfx" autocomplete="off" value="${esc(cfg.calPrefix||"")}" maxlength="10" placeholder="예: 최">
       <div class="acts"><button class="btn pri" id="calsave">저장</button></div>
       <p class="k">쓸 수 있는 캘린더만 보여요. 다른 사람 캘린더는 내가 쓰기 권한이 있을 때만 등록·수정·삭제할 수 있어요.</p>`;
     $("#calsave").onclick=async()=>{cfg.calName=$("#calDef").value;cfg.viewNames=[...box.querySelectorAll("[data-vc]")].filter(x=>x.checked).map(x=>x.dataset.vc);cfg.calPrefix=$("#calPfx").value.trim();await saveCfg();$("#calsave").textContent="저장됨"};
