@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="57">
+<meta name="app-version" content="59">
 <meta name="apple-mobile-web-app-title" content="heerong">
 <script>
 /* 그리기 전에 화면 모드 정하기(깜빡임 방지). 기본 다크, 말만해요 안이면 theme= 값 */
@@ -60,7 +60,6 @@ html.embed .top{display:none}
 
 /* 머리줄 */
 .top{position:sticky;top:0;z-index:20;background:var(--bg);min-height:56px;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:4px;display:flex;align-items:center;gap:8px;margin:0 -16px;padding-left:16px;padding-right:8px}
-.andfs .top{padding-top:4px;padding-bottom:4px;min-height:44px}
 .logo{font-size:17px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logo i{font-style:normal;color:var(--ink)}
 .top .r{display:flex;align-items:center;gap:4px;margin-left:auto}
@@ -214,14 +213,6 @@ html{scrollbar-gutter:stable}
 </style>
 </head>
 <body>
-<script>/* 안드로이드 전체화면(홈 화면 설치)일 때 시계 줄이 숨으므로 머리글을 맨 위로 (2026-12-10 사용자 지시) */
-try{(function(){var de=document.documentElement;if(!/Android/i.test(navigator.userAgent)||/[?&]embed=1/.test(location.search))return;
-  var inst=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
-  var mark=function(){de.classList.toggle('andfs',matchMedia('(display-mode: fullscreen)').matches||!!document.fullscreenElement)};mark();
-  if(!inst||!de.requestFullscreen)return;
-  var go=function(){if(!document.fullscreenElement&&!matchMedia('(display-mode: fullscreen)').matches){de.requestFullscreen({navigationUI:'hide'}).catch(function(){})}};
-  document.addEventListener('click',go,true);document.addEventListener('fullscreenchange',mark);
-})()}catch(e){}</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -307,7 +298,7 @@ const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="5.7 · 안드로이드 전체화면 (2026-12-10)";
+const VER="5.9 · 전체화면 뺌 (2026-12-11)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

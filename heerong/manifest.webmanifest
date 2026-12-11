@@ -4,7 +4,7 @@
  "description": "내용을 주면 프롬프트대로 글을 써 주고 HWPX로 저장",
  "start_url": "./",
  "scope": "./",
- "display": "fullscreen",
+ "display": "standalone",
  "orientation": "portrait",
  "background_color": "#f6f5f2",
  "theme_color": "#f6f5f2",
