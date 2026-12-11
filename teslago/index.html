@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="8">
+<meta name="app-version" content="10">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -16,6 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://www.googleapis.com">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="자동업데이트.js?v=1"></script>
@@ -174,7 +175,17 @@ const AUTH="teslago.auth",ACCT="teslago.account";
 let gTok=null;
 function readAuth(){try{const a=JSON.parse(LS.get(AUTH)||"null");return a&&typeof a.token==="string"&&a.exp>0?a:null}catch(e){return null}}
 function writeAuth(a){LS.set(AUTH,JSON.stringify(a))}
-function tok(){const a=readAuth();return a&&a.exp>Date.now()+60000?a.token:gTok}
+function tok(){const a=readAuth();return a&&a.exp>Date.now()+60000?a.token:null}
+/* 1시간 토큰 만료: 로그인 화면으로 보내지 않고, 다음에 화면을 누를 때 조용히 다시 받음(팝업은 사용자 터치 안에서만 열림). 실패할 때만 로그인 버튼 */
+let refreshP=null;
+const tokSoon=()=>{const a=readAuth();return!a||a.exp<Date.now()+300000}; // 5분 안에 끝나면 미리 갱신
+function markStale(){const el=$("#sync");if(el&&!refreshP){el.className="fail";el.textContent="눌러서 다시 연결"}}
+function refreshTok(){
+  if(refreshP)return refreshP;
+  const el=$("#sync");if(el){el.className="";el.textContent="다시 연결 중…"}
+  return refreshP=requestTok("").then(t=>{setSync("");[CT,...favTabs()].forEach(x=>favLoad(x));return t})
+    .catch(e=>{$("#loginTxt").textContent="다시 연결";showLogin("로그인 시간이 끝났어요. 다시 연결해 주세요.");throw e}).finally(()=>{refreshP=null});
+}
 const authOK=()=>{const a=readAuth();return!!(a&&a.exp>Date.now()+120000&&a.email)};
 function requestTok(prompt,noHint){
   return new Promise((res,rej)=>{
@@ -186,16 +197,17 @@ function requestTok(prompt,noHint){
       callback:r=>{
         if(r.error)return rej(new Error("구글 연결 실패: "+r.error));
         if(!g.hasGrantedAllScopes(r,"https://www.googleapis.com/auth/drive.file"))return rej(new Error("드라이브 권한에 체크해야 저장할 수 있어요. 다시 로그인해 주세요."));
-        gTok=r.access_token;writeAuth({v:1,token:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000,email:""});res(r.access_token);
+        gTok=r.access_token;writeAuth({v:1,token:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000,email:hint||""});res(r.access_token);
       },
       error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"로그인 창이 닫혔어요.":"로그인 창을 열 수 없어요. 팝업 차단을 확인해 주세요."))});
     c.requestAccessToken({prompt:prompt==null?"":prompt});
   });
 }
 async function gfetch(url,opt,asText){
-  const t=tok();if(!t)throw new Error("GOOGLE_AUTH");
+  if(refreshP)await refreshP.catch(()=>{});
+  const t=tok();if(!t){markStale();throw new Error("GOOGLE_AUTH")}
   const o=opt||{};const r=await fetch(url,{...o,headers:{Authorization:"Bearer "+t,...(o.headers||{})},cache:"no-store"});
-  if(r.status===401){LS.del(AUTH);gTok=null;expired();throw new Error("GOOGLE_AUTH")}
+  if(r.status===401){LS.del(AUTH);gTok=null;markStale();throw new Error("GOOGLE_AUTH")}
   if(!r.ok)throw new Error("Drive "+r.status);
   return asText?r.text():r.json();
 }
@@ -214,19 +226,30 @@ function dFolder(){
   return folderP||(folderP=(async()=>{try{
     let f=await dFind("root",FOLDER,true);
     if(!f)f=await gfetch(DAPI+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:FOLDER,mimeType:"application/vnd.google-apps.folder",parents:["root"],description:"테슬라고 앱이 저장하는 자주 가는 곳 목록"})});
-    return folderId=f.id}finally{folderP=null}})());
+    folderId=f.id;saveIds();return folderId}finally{folderP=null}})());
 }
-const docs={},ids={},busy={},errs={};
+const docs={},ids={},busy={},errs={},mods={};
+/* 첫 로드 왕복 줄이기: 폴더·파일 번호를 이 기기에 기억(번호는 비밀 아님) → 다음부터 바로 읽음. 처음엔 폴더 안 목록 한 번으로 모든 탭 파일 번호 */
+const IDK="teslago.ids";let primeP=null;
+(()=>{try{const c=JSON.parse(LS.get(IDK)||"null");if(c){folderId=c.folder||null;Object.assign(ids,c.ids||{})}}catch(e){}})();
+function saveIds(){LS.set(IDK,JSON.stringify({folder:folderId,ids}))}
+function primeIds(retry){
+  return primeP||(primeP=(async()=>{
+    const fo=await dFolder();
+    let d;try{d=await gfetch(DAPI+"/files?pageSize=100&fields="+encodeURIComponent("files(id,name)")+"&q="+encodeURIComponent("'"+qv(fo)+"' in parents and trashed=false"))}
+    catch(e){if(/Drive 404/.test(e.message)&&!retry){folderId=null;Object.keys(ids).forEach(k=>delete ids[k]);saveIds();primeP=null;return primeIds(true)}throw e}
+    const m={};(d.files||[]).forEach(f=>{if(!m[f.name])m[f.name]=f.id});saveIds();return m})().catch(e=>{primeP=null;throw e}));
+}
 const lkey=t=>"teslago.fav."+t;
 const fname=t=>t===CT?"탭.json":/^c_/.test(t)?"탭_"+t.slice(2)+".json":t+".json";
 function keep(t,d){docs[t]=d;LS.set(lkey(t),JSON.stringify(d))}
 const parseDoc=s=>JSON.parse(String(s).replace(/^﻿/,""));
-async function favRead(t){
-  const fo=await dFolder();
-  if(!ids[t]){const f=await dFind(fo,fname(t),false);if(f)ids[t]=f.id}
+async function favRead(t,retry){
+  if(!ids[t]){const m=await primeIds();if(m[fname(t)]){ids[t]=m[fname(t)];saveIds()}}
   if(!ids[t])return{v:1,updated:"",items:[]};
-  try{const d=parseDoc(await gfetch(DAPI+"/files/"+ids[t]+"?alt=media",null,true));d.items=Array.isArray(d.items)?d.items:[];return d}
-  catch(e){if(/Drive 404/.test(e.message)){ids[t]=null;return favRead(t)}throw e}
+  try{const id=ids[t],[txt,meta]=await Promise.all([gfetch(DAPI+"/files/"+id+"?alt=media",null,true),gfetch(DAPI+"/files/"+id+"?fields=modifiedTime")]); // 내용과 수정 시각을 동시에
+    const d=parseDoc(txt);d.items=Array.isArray(d.items)?d.items:[];mods[t]=meta.modifiedTime||null;return d}
+  catch(e){if(/Drive 404/.test(e.message)&&!retry){delete ids[t];delete mods[t];primeP=null;saveIds();return favRead(t,true)}throw e} // 기억한 번호가 틀리면 다시 찾음
 }
 function favLoad(t){
   if(busy[t])return busy[t];
@@ -237,11 +260,14 @@ function setSync(st){const el=$("#sync");if(!el)return;el.className=st==="fail"?
 async function favWrite(t,fn){ // 다시 읽고 → 고치고 → 저장 (다른 기기에서 고친 것과 합침)
   setSync("saving");
   try{
-    const d=await favRead(t);fn(d);d.v=1;d.updated=nowStr();
-    const body=JSON.stringify(d),fo=await dFolder();
-    if(ids[t])await gfetch(DUP+"/files/"+ids[t]+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+    let d=null; // 저장 전: 수정 시각만 보고 마지막으로 읽은 것과 같으면 다시 읽지 않음, 다르면 읽어서 합침
+    if(ids[t]&&mods[t]&&docs[t]){const m=await gfetch(DAPI+"/files/"+ids[t]+"?fields=modifiedTime").catch(e=>{if(/Drive 404/.test(e.message))return null;throw e});if(m&&m.modifiedTime===mods[t])d=JSON.parse(JSON.stringify(docs[t]))}
+    if(!d)d=await favRead(t);
+    fn(d);d.v=1;d.updated=nowStr();
+    const body=JSON.stringify(d),fo=ids[t]?null:await dFolder();
+    if(ids[t])mods[t]=(await gfetch(DUP+"/files/"+ids[t]+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body})).modifiedTime||null;
     else{const bd="tg"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:fname(t),parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
-      ids[t]=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
+      const r=await gfetch(DUP+"/files?uploadType=multipart&fields=id,modifiedTime",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp});ids[t]=r.id;mods[t]=r.modifiedTime||null;saveIds()}
     keep(t,d);setSync("ok");
   }catch(e){setSync("fail");if(e.message!=="GOOGLE_AUTH")alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");throw e}
   finally{if(tab===t)render()}
@@ -302,7 +328,7 @@ function rowHtml(x){
 }
 function listHtml(){
   const its=filtered(),all=items(tab).length;
-  if(!docs[tab]&&!errs[tab])return`<div class="empty">불러오는 중…</div>`;
+  if(!docs[tab]&&!errs[tab])return`<div class="empty">${tok()?"불러오는 중…":"화면을 한 번 누르면 다시 연결해요"}</div>`;
   if(!all)return`<div class="empty">${errs[tab]?esc(errs[tab]):tab==="맛집"?"아직 없어요.<br>[＋ 추가]에서 카카오 지도로 가게를 찾아 넣으세요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣으세요."}</div>`;
   return its.length?`<div class="card">${its.map(rowHtml).join("")}</div>`:`<div class="empty">찾는 곳이 없어요</div>`;
 }
@@ -488,7 +514,7 @@ async function checkAccount(){
   const old=LS.get(ACCT);if(old&&old!==em)clearLocal(); // 다른 계정이면 이 기기에 둔 사본을 비움
   LS.set(ACCT,em);
 }
-function clearLocal(){[CT,...favTabs()].forEach(t=>{LS.del(lkey(t));delete docs[t];delete ids[t]});folderId=null}
+function clearLocal(){[CT,...favTabs()].forEach(t=>{LS.del(lkey(t));delete docs[t]});Object.keys(ids).forEach(k=>delete ids[k]);Object.keys(mods).forEach(k=>delete mods[k]);folderId=null;primeP=null;LS.del(IDK)}
 function startApp(){
   $("#loginTxt").textContent="Google 계정으로 로그인";
   setShell(true);setSync("");render();scrollTo(0,0);
@@ -506,11 +532,18 @@ $("#reloadBtn").onclick=()=>location.reload();
 $("#logoutBtn").onclick=()=>{if(!confirm("로그아웃할까요? 이 기기에 둔 사본도 지워요(드라이브의 기록은 그대로)."))return;LS.del(AUTH);gTok=null;clearLocal();LS.del(ACCT);showLogin("로그아웃했어요.")};
 function boot(){
   if(authOK()){startApp();return}
+  if(LS.get(ACCT)){startApp();markStale();return} // 토큰만 끝났으면 기기 사본으로 먼저 보여 주고, 처음 누를 때 조용히 다시 연결
   showLogin("");
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("#login").hidden&&authOK())boot()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(!$("#login").hidden&&authOK())boot();else if(!$("#main").hidden&&tokSoon())markStale()});
 
 /* ---------- 누르기 ---------- */
+document.addEventListener("click",e=>{ // 토큰이 끝났거나 곧 끝나면 이 터치로 조용히 갱신 (공유·지도·설치·로그아웃 누름은 그 동작이 막히지 않게 건너뜀)
+  if($("#main").hidden||!tokSoon()||!LS.get(ACCT))return;
+  const b=e.target.closest&&e.target.closest("[data-act],#installBtn,#logoutBtn,#reloadBtn");
+  if(b&&(/^(installBtn|logoutBtn|reloadBtn)$/.test(b.id)||/^(go|scGo|map|install)$/.test(b.dataset.act||"")))return;
+  refreshTok().catch(()=>{});
+},true);
 const find=id=>items(tab).find(i=>i.id===id);
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
@@ -526,7 +559,9 @@ document.addEventListener("click",e=>{
   else if(a==="open"){if(e.target.closest(".grip"))return;open=open===id?null:id;const l=$("#list");if(l)l.innerHTML=listHtml()}
   else if(a==="map"){e.stopPropagation();const x=find(id);if(x)window.open(kakaoMapUrl(x),"_blank","noopener")}
   else if(a==="pin"){e.stopPropagation();const t=tab,its=items(t),x=its.find(i=>i.id===id);if(x){const on=!x.pin,mx=Math.max(-1,...its.filter(i=>i.pin).map(i=>i.ord??0));
-    favWrite(t,d=>{const it=d.items.find(i=>i.id===id);if(it){it.pin=on;if(on)it.ord=mx+1;else delete it.ord}}).catch(()=>{})}}
+    const setPin=d=>{const it=d.items.find(i=>i.id===id);if(it){it.pin=on;if(on)it.ord=mx+1;else delete it.ord}};
+    if(docs[t]){setPin(docs[t]);keep(t,docs[t]);render()} // 아이콘을 먼저 바꾸고 → 뒤에서 저장 (2026-12-11 사용자 지시)
+    favWrite(t,setPin).catch(()=>favLoad(t))}}
   else if(a==="go"){e.stopPropagation();const t=tab,x=find(id);if(x)teslaShare(x).then(ok=>{if(ok)favWrite(t,d=>{const it=d.items.find(i=>i.id===id);if(it){it.count=(it.count||0)+1;it.last=nowStr()}}).catch(()=>{})})}
   else if(a==="scGo"){const x=scItems().find(i=>i.id===id);if(x)teslaShare(x)}
   else if(a==="edit"){const x=find(id);if(x)editStart(x)}
