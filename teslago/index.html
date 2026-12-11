@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171B22">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
+<meta name="color-scheme" content="dark light">
+<meta name="app-version" content="1">
+<meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="테슬라고">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://accounts.google.com">
+<link rel="preconnect" href="https://www.googleapis.com">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="자동업데이트.js?v=1"></script>
+<title>테슬라고</title>
+<style>
+/* 테슬라고 — 차차차 '자주'에서 떼어 낸 공개용 앱 (2026-12-11). 디자인 기준은 차차차와 같음 */
+:root{
+  color-scheme:dark;
+  --bg:#0F1217;--surface:#171B22;--raised:#1E232B;--line:rgba(255,255,255,.09);
+  --t1:#E8EBF0;--t2:#A5ADBA;--t3:#747C8A;
+  --accent:#7FAEF0;--accent-ink:#0F1217;--accent-weak:rgba(127,174,240,.12);
+  --ok:#4CC282;--bad:#EF7A6C;--pin:#3fb950;--red:#f0606a;
+  --font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  --r-ctl:8px;--r-card:12px;--ease:cubic-bezier(.2,.8,.2,1)
+}
+@media (prefers-color-scheme: light){:root{
+  color-scheme:light;
+  --bg:#F4F5F7;--surface:#FFFFFF;--raised:#F0F2F5;--line:rgba(20,30,50,.10);
+  --t1:#151A22;--t2:#4B5361;--t3:#6B7382;
+  --accent:#1F4E8C;--accent-ink:#FFFFFF;--accent-weak:rgba(31,78,140,.08);
+  --ok:#1D7A46;--bad:#C0392B;--pin:#1D7A46;--red:#C0392B
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{overscroll-behavior-y:none}
+html,body{font-family:var(--font);font-size:15px;line-height:1.5;background:var(--bg);color:var(--t1)}
+body{margin:0;padding-bottom:calc(40px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+button,input,textarea{font-family:var(--font)}
+button{color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+/* 머리글: 왼쪽 페이지 이름, 오른쪽 버튼 */
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 12px 8px 16px;min-height:56px;display:flex;align-items:center;gap:8px}
+header b{font-size:17px;font-weight:700;margin-right:auto}
+header small{font-size:11px;color:var(--t3)}header small.fail{color:var(--bad)}
+.hb{flex:none;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;font-weight:700}
+.hb:active{background:var(--raised)}.hb.out{color:var(--red)}
+.wrap{padding:0 16px;max-width:640px;margin:0 auto}
+/* 탭 */
+.tabs{display:flex;gap:2px;background:var(--raised);border-radius:10px;padding:3px;margin-top:12px}
+.tab{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;height:30px;border:0;border-radius:8px;background:none;color:var(--t2);font-size:13.5px;font-weight:600}
+.tab.plus{flex:0 0 34px;color:var(--accent);font-size:16px}
+.tab.on{background:var(--surface);color:var(--t1);box-shadow:0 0 0 1px var(--line)}
+.bar{display:flex;gap:6px;margin:10px 0 8px}
+.srch{flex:1;min-width:0;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--t1);padding:0 10px;font-size:13.5px}
+.srch:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.add{flex:none;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:12.5px;font-weight:700}
+.rcs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-bottom:8px}.rcs::-webkit-scrollbar{display:none}
+.rc{flex:none;height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12.5px}
+.rc.on{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+/* 목록 줄 */
+.row{display:flex;align-items:center;min-height:52px;padding:6px 10px 6px 4px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}
+.row.pinned+.row:not(.pinned){border-top:1px dashed var(--accent)}
+.row.dragging{position:relative;z-index:3;background:var(--raised);box-shadow:0 6px 18px rgba(0,0,0,.35);border-radius:8px}
+.grip{flex:none;width:24px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--t3);cursor:grab;touch-action:none;user-select:none}
+.nm{flex:1;min-width:0;padding-left:4px}
+.nm b{display:block;font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm span{display:block;font-size:12px;color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinb{flex:none;width:30px;height:26px;border-radius:13px;border:1px solid var(--pin);background:none;color:var(--pin);display:flex;align-items:center;justify-content:center;margin-right:6px;padding:0}
+.pinb.on{background:rgba(63,185,80,.14)}
+.mapb{flex:none;height:26px;padding:0 9px;border-radius:13px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;margin-right:6px}
+.go{flex:none;width:36px;height:26px;border:0;border-radius:8px;background:var(--accent-weak);color:var(--accent);display:flex;align-items:center;justify-content:center;padding:0}
+.go:active{opacity:.7}
+.det{padding:2px 12px 12px 30px;font-size:13px;border-top:0}
+.det .dr{display:flex;gap:10px;padding:2px 0}.det .dr span{flex:none;width:56px;color:var(--t3)}.det .dr b{font-weight:500;word-break:keep-all}
+.det .acts{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.sbtn{height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--accent);font-size:12px;font-weight:700}
+.sbtn.del{color:var(--red);border-color:var(--red)}
+.empty{color:var(--t3);text-align:center;padding:28px 0;font-size:13px;line-height:1.7}
+.note{font-size:12px;color:var(--t3);text-align:center;margin-top:8px;line-height:1.6}
+.note a,.lnk{color:var(--t2)}
+.lnk{display:inline;border:0;background:none;font-size:12px;text-decoration:underline;text-underline-offset:3px;padding:0}
+/* 수퍼차저: 지도 + 가까운 3곳 */
+.cmap{height:300px;margin-top:12px;border-radius:var(--r-card);border:1px solid var(--line);overflow:hidden;background:var(--raised);position:relative;z-index:0}
+.cmap.leaflet-container{background:var(--raised);font-family:var(--font)}
+@media (prefers-color-scheme: dark){.cmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4)}}
+.cmap .leaflet-control-attribution{background:var(--surface);color:var(--t3);font-size:9px;opacity:.85}
+.cmap .leaflet-control-attribution a{color:var(--t2)}
+.mk{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg);cursor:pointer}
+.me{width:14px;height:14px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(76,194,130,.25),0 0 0 1.5px var(--bg)}
+.here{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);margin:12px 2px 8px}
+.here .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--t3)}.here .dot.on{background:var(--ok)}.here .dot.bad{background:var(--bad)}
+.sr{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border-top:1px solid var(--line)}.sr:first-child{border-top:0}
+.no{flex:0 0 24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.st{flex:1;min-width:0}.st b{display:block;font-size:14px;font-weight:600}.st span{display:block;font-size:12.5px;color:var(--t2)}.st small{display:block;font-size:12px;color:var(--t3)}
+.rt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}.km{font-size:15px;font-weight:600}.km small{font-size:12px;font-weight:500;color:var(--t3)}
+/* 입력 창(시트) */
+.modal{position:fixed;inset:0;background:rgba(10,15,25,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:8px 16px calc(16px + env(safe-area-inset-bottom));animation:up .2s var(--ease)}
+.sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--t3);opacity:.5;margin:2px auto 12px}
+.sheet h3{margin:0 0 6px;font-size:17px;font-weight:600}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sub{color:var(--t2);font-size:13px;line-height:1.5}
+label{display:block;font-size:13px;color:var(--t3);margin:12px 0 4px}
+.sheet input,.sheet textarea{width:100%;height:34px;padding:0 10px;font-size:13.5px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--raised);color:var(--t1)}
+.sheet textarea{height:auto;padding:8px 10px}
+.acts2{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;height:36px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--t2);font-size:13.5px;font-weight:600}
+.btn.pri{border-color:var(--accent);color:var(--accent)}
+.psr{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--t1);padding:8px 2px}
+.psr b{display:block;font-size:13.5px;font-weight:600}.psr span{display:block;font-size:12px;color:var(--t3)}.psr small{font-weight:400;font-size:11.5px;color:var(--t3)}
+#psR{margin-top:6px;max-height:280px;overflow:auto}
+.tgs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.tgs.sug{max-height:96px;overflow:auto;margin-top:8px}
+.tg{height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12.5px}.tg small{margin-left:3px;color:var(--t3);font-size:11px}
+.tg.on{background:var(--accent-weak);border-color:var(--accent);color:var(--accent);font-weight:600}
+.help p{margin:6px 0;font-size:13.5px;line-height:1.6;color:var(--t2)}.help b{color:var(--t1)}
+/* 로그인 */
+.login{max-width:360px;margin:22vh auto 0;padding:0 24px;text-align:center}
+.logo{width:64px;height:64px;border-radius:18px;margin:0 auto 18px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.login h1{font-size:28px;font-weight:700;margin:0 0 4px;letter-spacing:-.5px}
+.login p{margin:0 0 28px;color:var(--t2);font-size:14px}
+.lm{min-height:20px;margin:0 0 10px;font-size:13px;color:var(--t3)}.lm.err{color:var(--bad)}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:46px;border-radius:10px;border:1px solid var(--accent);color:var(--accent);background:none;font-size:15px;font-weight:600}
+.gbtn.alt{border-color:var(--line);color:var(--t2);height:40px;font-size:13.5px;margin-top:8px}
+.lfoot{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;font-size:12px}
+.lfoot a{color:var(--t3)}
+/* 말만해요 안(?embed=1): 머리글 숨김, 오른쪽 아래 88×88 비움 */
+.embed header{display:none!important}
+.embed body{padding-top:56px;padding-bottom:96px}
+</style>
+</head>
+<body>
+<script>try{if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')}catch(e){}</script>
+<section id="login" class="login">
+  <div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></div>
+  <h1>테슬라고</h1>
+  <p>자주 가는 곳을 테슬라로 바로</p>
+  <div class="lm" id="lmsg">확인 중…</div>
+  <button class="gbtn" id="loginBtn" hidden><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span id="loginTxt">Google 계정으로 로그인</span></button>
+  <button class="gbtn alt" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
+  <div class="lfoot"><a href="privacy.html">개인정보처리방침</a></div>
+</section>
+<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hb" id="reloadBtn">새로고침</button><button class="hb out" id="logoutBtn">로그아웃</button></header>
+<div class="wrap" id="main" hidden></div>
+<div id="modal"></div>
+
+<script>
+"use strict";
+/* ===== 설정 (공개되어도 되는 값만) =====
+   GCLIENT: 구글 클라우드 프로젝트 '테슬라고'의 OAuth 웹 클라이언트 ID (비밀값 아님)
+   KAKAO_JS: 카카오 개발자 앱 '테슬라고'의 JavaScript 키 — 카카오에 등록한 도메인(blue10kp-ai.github.io)에서만 작동 */
+const GCLIENT="491525504640-57lk4hlpl1anq8683vvj7g1abref2354.apps.googleusercontent.com";
+const KAKAO_JS="9228e514230be3cb09f7bd1559f26ad4";
+const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만 읽고 씀
+const FOLDER="테슬라고";
+/* ===== 끝 ===== */
+/* 탭: 개인·맛집·수퍼차저는 고정, 사용자 탭은 2개까지 더하기·이름 바꾸기·지우기 (2026-12-11 사용자 지시, 개인 탭과 같은 모양)
+   사용자 탭 목록 = 드라이브 테슬라고/탭.json {items:[{id,name}]}, 탭마다 탭_<id>.json (이름을 바꿔도 파일은 그대로) */
+const CT="_tabs",CT_MAX=2;
+const ctabs=()=>((docs[CT]&&docs[CT].items)||[]);
+const favTabs=()=>["개인","맛집",...ctabs().map(c=>"c_"+c.id)];
+const allTabs=()=>[...favTabs(),"수퍼차저"];
+const tabName=t=>{if(!/^c_/.test(t))return t;const c=ctabs().find(x=>"c_"+x.id===t);return c?c.name:""};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const nowStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const EMBED=(()=>{try{return new URLSearchParams(location.search).get('embed')==='1'}catch(e){return false}})();
+
+/* ---------- 구글 로그인 (이 앱 전용 출입증 — 다른 앱과 클라이언트가 달라 나눠 쓰지 않음) ---------- */
+const AUTH="teslago.auth",ACCT="teslago.account";
+let gTok=null;
+function readAuth(){try{const a=JSON.parse(LS.get(AUTH)||"null");return a&&typeof a.token==="string"&&a.exp>0?a:null}catch(e){return null}}
+function writeAuth(a){LS.set(AUTH,JSON.stringify(a))}
+function tok(){const a=readAuth();return a&&a.exp>Date.now()+60000?a.token:gTok}
+const authOK=()=>{const a=readAuth();return!!(a&&a.exp>Date.now()+120000&&a.email)};
+function requestTok(prompt,noHint){
+  return new Promise((res,rej)=>{
+    if(!GCLIENT)return rej(new Error("아직 준비 중이에요(구글 로그인 설정 전)."));
+    const g=window.google&&google.accounts&&google.accounts.oauth2;
+    if(!g)return rej(new Error("구글 로그인을 불러오지 못했어요. 잠시 뒤 다시 해 주세요."));
+    const hint=noHint?undefined:(LS.get(ACCT)||undefined);
+    const c=g.initTokenClient({client_id:GCLIENT,scope:GSCOPE,hint,
+      callback:r=>{
+        if(r.error)return rej(new Error("구글 연결 실패: "+r.error));
+        if(!g.hasGrantedAllScopes(r,"https://www.googleapis.com/auth/drive.file"))return rej(new Error("드라이브 권한에 체크해야 저장할 수 있어요. 다시 로그인해 주세요."));
+        gTok=r.access_token;writeAuth({v:1,token:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000,email:""});res(r.access_token);
+      },
+      error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"로그인 창이 닫혔어요.":"로그인 창을 열 수 없어요. 팝업 차단을 확인해 주세요."))});
+    c.requestAccessToken({prompt:prompt==null?"":prompt});
+  });
+}
+async function gfetch(url,opt,asText){
+  const t=tok();if(!t)throw new Error("GOOGLE_AUTH");
+  const o=opt||{};const r=await fetch(url,{...o,headers:{Authorization:"Bearer "+t,...(o.headers||{})},cache:"no-store"});
+  if(r.status===401){LS.del(AUTH);gTok=null;expired();throw new Error("GOOGLE_AUTH")}
+  if(!r.ok)throw new Error("Drive "+r.status);
+  return asText?r.text():r.json();
+}
+
+/* ---------- 내 구글 드라이브: 테슬라고/개인.json · 맛집.json ---------- */
+const DAPI="https://www.googleapis.com/drive/v3",DUP="https://www.googleapis.com/upload/drive/v3";
+const qv=x=>String(x).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+let folderId=null,folderP=null;
+async function dFind(parent,name,folder){
+  const q="'"+qv(parent)+"' in parents and name='"+qv(name)+"' and trashed=false"+(folder?" and mimeType='application/vnd.google-apps.folder'":"");
+  const d=await gfetch(DAPI+"/files?pageSize=5&fields="+encodeURIComponent("files(id)")+"&q="+encodeURIComponent(q));
+  return(d.files||[])[0]||null;
+}
+function dFolder(){
+  if(folderId)return Promise.resolve(folderId);
+  return folderP||(folderP=(async()=>{try{
+    let f=await dFind("root",FOLDER,true);
+    if(!f)f=await gfetch(DAPI+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:FOLDER,mimeType:"application/vnd.google-apps.folder",parents:["root"],description:"테슬라고 앱이 저장하는 자주 가는 곳 목록"})});
+    return folderId=f.id}finally{folderP=null}})());
+}
+const docs={},ids={},busy={},errs={};
+const lkey=t=>"teslago.fav."+t;
+const fname=t=>t===CT?"탭.json":/^c_/.test(t)?"탭_"+t.slice(2)+".json":t+".json";
+function keep(t,d){docs[t]=d;LS.set(lkey(t),JSON.stringify(d))}
+const parseDoc=s=>JSON.parse(String(s).replace(/^﻿/,""));
+async function favRead(t){
+  const fo=await dFolder();
+  if(!ids[t]){const f=await dFind(fo,fname(t),false);if(f)ids[t]=f.id}
+  if(!ids[t])return{v:1,updated:"",items:[]};
+  try{const d=parseDoc(await gfetch(DAPI+"/files/"+ids[t]+"?alt=media",null,true));d.items=Array.isArray(d.items)?d.items:[];return d}
+  catch(e){if(/Drive 404/.test(e.message)){ids[t]=null;return favRead(t)}throw e}
+}
+function favLoad(t){
+  if(busy[t])return busy[t];
+  return busy[t]=favRead(t).then(d=>{errs[t]="";const ch=JSON.stringify(d)!==JSON.stringify(docs[t]);keep(t,d);if(ch&&(tab===t||t===CT))render();if(t===CT)ctabs().forEach(c=>{const k="c_"+c.id;if(!docs[k]&&!busy[k])favLoad(k)})})
+    .catch(e=>{if(e.message!=="GOOGLE_AUTH"){errs[t]="불러오지 못했어요. 새로고침을 눌러 주세요.";if(tab===t)render()}}).finally(()=>{busy[t]=null});
+}
+function setSync(st){const el=$("#sync");if(!el)return;el.className=st==="fail"?"fail":"";el.textContent=st==="saving"?"저장 중…":st==="ok"?"저장됨":st==="fail"?"저장 안 됨":""}
+async function favWrite(t,fn){ // 다시 읽고 → 고치고 → 저장 (다른 기기에서 고친 것과 합침)
+  setSync("saving");
+  try{
+    const d=await favRead(t);fn(d);d.v=1;d.updated=nowStr();
+    const body=JSON.stringify(d),fo=await dFolder();
+    if(ids[t])await gfetch(DUP+"/files/"+ids[t]+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+    else{const bd="tg"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:fname(t),parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
+      ids[t]=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
+    keep(t,d);setSync("ok");
+  }catch(e){setSync("fail");if(e.message!=="GOOGLE_AUTH")alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");throw e}
+  finally{if(tab===t)render()}
+}
+
+/* ---------- 지역 표시 (저장은 그대로, 화면엔 예전 짧은 이름) ---------- */
+function shortRegion(s,gu){
+  if(/전남광주/.test(s))return /^(동구|서구|남구|북구|광산구)$/.test(gu||"")?"광주":"전남";
+  const M={"서울특별시":"서울","부산광역시":"부산","대구광역시":"대구","인천광역시":"인천","광주광역시":"광주","대전광역시":"대전","울산광역시":"울산","세종특별자치시":"세종","경기도":"경기","강원특별자치도":"강원","강원도":"강원","충청북도":"충북","충청남도":"충남","전북특별자치도":"전북","전라북도":"전북","전라남도":"전남","경상북도":"경북","경상남도":"경남","제주특별자치도":"제주"};
+  return M[s]||s;
+}
+const scAddr=a=>{const t=String(a||"").split(" ");if(/전남광주/.test(t[0])&&t[1]==="광주")t.shift();else if(t.length>1)t[0]=shortRegion(t[0],t[1]);return t.join(" ")};
+const BIG=/^(서울|부산|대구|인천|광주|대전|울산|세종)$/;
+function region(a){
+  const t=String(a||"").trim().split(/\s+/);if(!t[0])return"";
+  if(/전남광주/.test(t[0])){if(t[1]==="광주"||/^(동구|서구|남구|북구|광산구)$/.test(t[1]||""))return"광주";return(t[1]||"전남").replace(/(시|군)$/,"")}
+  const s=shortRegion(t[0],t[1]);
+  if(BIG.test(s))return s;
+  if(/^(서울|부산|대구|인천|광주|대전|울산|세종)/.test(t[0]))return t[0].slice(0,2);
+  return t[1]&&/(시|군)$/.test(t[1])?t[1].replace(/(시|군)$/,""):s;
+}
+function area(a){ // 줄에 보일 지역: 광역시는 "광주 서구", 도는 "영광군 영광읍"
+  const t=String(a||"").trim().split(/\s+/);if(!t[0])return"";
+  const big=region(a);
+  if(BIG.test(big)){const gu=(/전남광주/.test(t[0])&&t[1]==="광주")?t[2]:t[1];return gu&&/(구|군)$/.test(gu)?big+" "+gu:big}
+  const si=t.find((x,i)=>i>0&&/(시|군)$/.test(x));if(!si)return big;
+  const nx=t[t.indexOf(si)+1]||"";return /(읍|면|동|구)$/.test(nx)?si+" "+nx:si;
+}
+
+/* ---------- 자주 목록 ---------- */
+let tab="개인",q="",open=null,tagSel=new Set();
+const loadLS=t=>{try{const d=JSON.parse(LS.get(lkey(t))||"null");if(d)docs[t]=d}catch(e){}};
+loadLS(CT);favTabs().forEach(loadLS);
+(()=>{const t=LS.get("teslago.tab");if(allTabs().includes(t))tab=t})();
+function items(t){
+  const its=((docs[t]&&docs[t].items)||[]).slice(),ix=new Map(its.map((x,i)=>[x,i]));
+  its.sort((a,b)=>(a.uo??-1e15)-(b.uo??-1e15)||String(b.created||"").localeCompare(String(a.created||""))||ix.get(b)-ix.get(a)); // 끌어서 정한 순서, 새로 넣은 곳은 위
+  const pin=its.filter(x=>x.pin).sort((a,b)=>(a.ord??1e9)-(b.ord??1e9));
+  return pin.concat(its.filter(x=>!x.pin)); // 고정한 곳이 맨 위
+}
+function filtered(){
+  let its=items(tab);const s=q.trim().toLowerCase().replace(/^#/,"");
+  if(tab==="맛집"&&tagSel.size)its=its.filter(x=>[...tagSel].every(t=>(x.tags||[]).includes(t)));
+  if(s)its=its.filter(x=>[x.name,x.addr,x.memo,x.cat,(x.tags||[]).join(" ")].join(" ").toLowerCase().includes(s));
+  return its;
+}
+const GO_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
+const PIN_SVG='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>';
+const GRIP_SVG='<svg viewBox="0 0 10 16" width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/></svg>';
+function rowHtml(x){
+  const id=esc(x.id),isM=tab==="맛집",sub=[area(x.addr),isM&&(x.tags||[]).length?(x.tags||[]).map(t=>"#"+t).join(" "):""].filter(Boolean).join(" · ");
+  let h=`<div class="row${x.pin?" pinned":""}" data-act="open" data-id="${id}"><span class="grip" title="끌어서 자리 바꾸기">${GRIP_SVG}</span><div class="nm"><b>${esc(x.name||x.addr||"")}</b>${sub?`<span>${esc(sub)}</span>`:""}</div>${isM?`<button class="mapb" data-act="map" data-id="${id}">지도</button>`:""}<button class="pinb${x.pin?" on":""}" data-act="pin" data-id="${id}" aria-label="${x.pin?"고정 풀기":"고정"}">${PIN_SVG}</button><button class="go" data-act="go" data-id="${id}" aria-label="테슬라로 보내기">${GO_SVG}</button></div>`;
+  if(open===x.id){
+    const L=(k,v)=>v?`<div class="dr"><span>${k}</span><b>${v}</b></div>`:"";
+    h+=`<div class="det">${L("주소",esc(scAddr(x.addr||"")))}${L("종류",esc(x.cat||""))}${L("연락처",x.phone?`<a href="tel:${esc(x.phone)}" style="color:var(--accent)">${esc(x.phone)}</a>`:"")}${L("메모",esc(x.memo||""))}${L("보낸 횟수",(x.count||0)+"회")}${L("최근",esc(x.last||""))}<div class="acts"><button class="sbtn" data-act="edit" data-id="${id}">수정</button><button class="sbtn del" data-act="del" data-id="${id}">삭제</button></div></div>`;
+  }
+  return h;
+}
+function listHtml(){
+  const its=filtered(),all=items(tab).length;
+  if(!docs[tab]&&!errs[tab])return`<div class="empty">불러오는 중…</div>`;
+  if(!all)return`<div class="empty">${errs[tab]?esc(errs[tab]):tab==="맛집"?"아직 없어요.<br>[＋ 추가]에서 카카오 지도로 가게를 찾아 넣으세요.":"아직 없어요.<br>[＋ 추가]로 자주 가는 곳을 넣으세요."}</div>`;
+  return its.length?`<div class="card">${its.map(rowHtml).join("")}</div>`:`<div class="empty">찾는 곳이 없어요</div>`;
+}
+function tagCounts(){const c={};((docs["맛집"]&&docs["맛집"].items)||[]).forEach(x=>(x.tags||[]).forEach(t=>c[t]=(c[t]||0)+1));return c}
+function vFav(){
+  let h=`<div class="bar"><input id="q" class="srch" placeholder="${tab==="맛집"?"이름·#태그 검색":"이름·주소 검색"}" value="${esc(q)}" autocomplete="off"><button class="add" data-act="add">＋ 추가</button></div>`;
+  if(tab==="맛집"){const c=tagCounts(),tg=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,"ko"));
+    if(tg.length)h+=`<div class="rcs">${tg.map(t=>`<button class="rc ${tagSel.has(t)?"on":""}" data-act="tagF" data-id="${esc(t)}">#${esc(t)} ${c[t]}</button>`).join("")}</div>`}
+  return h+`<div id="list">${listHtml()}</div>${/^c_/.test(tab)?`<div class="note"><button class="lnk" data-act="tabEditBtn">탭 이름 바꾸기·지우기</button></div>`:""}<div class="note">줄을 누르면 자세히 · ↑ 누르면 테슬라로 보내기</div>`;
+}
+
+/* ---------- 수퍼차저: 앱 폴더의 supercharger.json (supercharge.info 공개 목록, 매달 갱신) ---------- */
+let scDoc=null,scErr="",scBusy=null,pos=null,posErr="",locating=false,map=null;
+try{scDoc=JSON.parse(LS.get("teslago.sc")||"null")}catch(e){}
+function scLoad(){
+  if(scBusy)return scBusy;
+  return scBusy=fetch("supercharger.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{scErr="";
+    if(!scDoc||scDoc.updated!==d.updated){scDoc=d;LS.set("teslago.sc",JSON.stringify(d));if(tab==="수퍼차저")render()}})
+    .catch(()=>{scErr="수퍼차저 목록을 불러오지 못했어요.";if(tab==="수퍼차저"&&!scDoc)render()}).finally(()=>{scBusy=null});
+}
+const scItems=()=>((scDoc&&scDoc.sites)||[]).map(x=>{const pl=x.place||String(x.en||"").split(" - ")[1]||"";return{id:"sc"+x.id,name:/슈퍼차저|수퍼차저|supercharger|tesla|테슬라/i.test(pl)?pl.replace(/수퍼차저/g,"수퍼차저"):"테슬라 수퍼차저"+(pl?" · "+pl:""),addr:scAddr(x.addr),lat:x.lat,lng:x.lng,memo:[x.stalls?x.stalls+"기":"",x.kw?x.kw+"kW":"",x.hw?"고속도로":""].filter(Boolean).join(" · ")}});
+function distKm(a,b){const R=6371,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function getPos(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("no geo"));navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{enableHighAccuracy:false,timeout:15000,maximumAge:60000})})}
+function locate(){if(locating)return;locating=true;getPos().then(c=>{pos=[c.latitude,c.longitude];posErr=""}).catch(e=>{posErr=e&&e.code===1?"위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.":"지금 위치를 못 읽었어요. 수퍼차저 탭을 다시 누르면 다시 찾아요."}).finally(()=>{locating=false;if(tab==="수퍼차저")render()})}
+function scList(){const s=scItems().map(x=>({...x,km:pos?distKm(pos,[x.lat,x.lng]):null}));if(pos)s.sort((a,b)=>a.km-b.km);return s}
+const kmTxt=k=>k<10?k.toFixed(1):Math.round(k).toLocaleString("ko-KR");
+function vSc(){
+  const all=scList(),top=pos?all.slice(0,3):[],n=all.length;
+  let h=`<div id="cmap" class="cmap">${n?"":`<div class="empty" style="padding-top:120px">${scErr?esc(scErr):"수퍼차저 목록을 불러오는 중…"}</div>`}</div>`;
+  const st=pos?`<span class="dot on"></span>지금 위치 기준 가까운 ${top.length}곳 · 수퍼차저 ${n}곳 중`:posErr?`<span class="dot bad"></span>${esc(posErr)}`:`<span class="dot"></span>지금 위치를 찾는 중…`;
+  h+=`<div class="here">${st}</div>`;
+  if(top.length)h+=`<div class="card">${top.map((x,i)=>`<div class="sr"><span class="no">${i+1}</span><div class="st"><b>${esc(x.name)}</b>${x.addr?`<span>${esc(x.addr)}</span>`:""}${x.memo?`<small>${esc(x.memo)}</small>`:""}</div><div class="rt"><div class="km">${kmTxt(x.km)}<small> km</small></div><button class="go" data-act="scGo" data-id="${esc(x.id)}" aria-label="테슬라로 보내기">${GO_SVG}</button></div></div>`).join("")}</div><div class="note">GO를 누르고 공유 목록에서 Tesla를 고르면 차 내비로 바로 보내져요</div>`;
+  if(scDoc)h+=`<div class="note">수퍼차저 ${n}곳 · ${esc(String(scDoc.updated||"").slice(0,10))} 기준 · 매달 갱신 · 자료 supercharge.info</div>`;
+  return h;
+}
+function loadLeaflet(){
+  if(window.L&&window.L.map)return Promise.resolve();
+  if(loadLeaflet.p)return loadLeaflet.p;
+  return loadLeaflet.p=new Promise((ok,no)=>{
+    const l=document.createElement("link");l.rel="stylesheet";l.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(l);
+    const s=document.createElement("script");s.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";s.onload=()=>ok();s.onerror=()=>{loadLeaflet.p=null;no(new Error("leaflet"))};document.head.appendChild(s)});
+}
+function scAfter(){
+  if(!pos&&!posErr)locate();
+  if(map){try{map.remove()}catch(e){}map=null}
+  if(!scList().length||!$("#cmap"))return;
+  loadLeaflet().then(()=>{
+    const el=$("#cmap");if(!el||tab!=="수퍼차저"||el._leaflet_id)return;
+    const all=scList(),top=pos?all.slice(0,3):[],m=L.map(el,{zoomControl:false});map=m;
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(m);
+    if(!pos){m.setView([36.3,127.8],6);return} // 위치를 모르면 전국
+    const pts=top.map(x=>[x.lat,x.lng]);
+    L.marker(pos,{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[14,14]}),interactive:false,keyboard:false}).addTo(m);pts.push(pos);
+    top.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:L.divIcon({className:"",html:`<div class="mk">${i+1}</div>`,iconSize:[28,28]}),title:x.name,zIndexOffset:100-i}).on("click",()=>teslaShare(x)).addTo(m));
+    if(pts.length===1)m.setView(pts[0],15);else m.fitBounds(L.latLngBounds(pts).pad(.18),{maxZoom:16});
+  }).catch(()=>{const e=$("#cmap");if(e&&!e._leaflet_id)e.innerHTML='<div class="empty" style="padding-top:120px">지도를 불러오지 못했어요. 아래 목록은 그대로 쓸 수 있어요.</div>'});
+}
+
+/* ---------- 테슬라로 보내기: 폰 공유 창 → Tesla 앱 → 차 내비 ---------- */
+function shareText(x){const a=String(x.addr||"").replace(/\s*\([^)]*\)\s*/g," ").trim();return /\d/.test(a)?a:(x.name+(a?" "+a:"")).trim()||`${x.lat},${x.lng}`}
+async function teslaShare(x){
+  const t=shareText(x);
+  if(navigator.share){try{await navigator.share({text:t});return true}catch(e){if(e&&e.name==="AbortError")return false}}
+  try{await navigator.clipboard.writeText(t);alert("주소를 복사했어요. 테슬라 앱 검색칸에 붙여 넣으세요.\n"+t)}catch(e){prompt("이 주소를 복사해 테슬라 앱에 붙여 넣으세요.",t)}return true;
+}
+
+/* ---------- 카카오 장소 검색: 지도 SDK(JavaScript 키, 도메인 제한) — REST 키 쓰지 않음 ---------- */
+let kakaoP=null;
+function loadKakao(){
+  if(window.kakao&&kakao.maps&&kakao.maps.services)return Promise.resolve();
+  if(!KAKAO_JS)return Promise.reject(new Error("nokey"));
+  return kakaoP||(kakaoP=new Promise((ok,no)=>{const s=document.createElement("script");
+    s.src="https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey="+encodeURIComponent(KAKAO_JS);
+    s.onload=()=>{try{kakao.maps.load(()=>ok())}catch(e){kakaoP=null;no(e)}};s.onerror=()=>{kakaoP=null;no(new Error("kakao"))};document.head.appendChild(s)}));
+}
+async function kakaoSearch(v,placesOnly){
+  await loadKakao();const S=kakao.maps.services,OK=S.Status.OK;
+  const opt=pos?{location:new kakao.maps.LatLng(pos[0],pos[1])}:{};
+  const kw=new Promise(r=>new S.Places().keywordSearch(v,(d,s)=>r(s===OK?d:[]),{size:10,...opt}));
+  const ad=placesOnly?Promise.resolve([]):new Promise(r=>new S.Geocoder().addressSearch(v,(d,s)=>r(s===OK?d:[]),{size:5}));
+  const [k,a]=await Promise.all([kw,ad]);
+  return a.map(d=>({name:"",addr:(d.road_address&&d.road_address.address_name)||d.address_name,lat:+d.y,lng:+d.x}))
+    .concat(k.map(d=>({name:d.place_name,addr:d.road_address_name||d.address_name,lat:+d.y,lng:+d.x,cat:(d.category_name||"").split(" > ").pop(),phone:d.phone||"",kid:d.id||"",url:d.place_url||""})));
+}
+const kakaoMapUrl=x=>x.url||(x.kid?"https://place.map.kakao.com/"+x.kid:"https://map.kakao.com/link/search/"+encodeURIComponent((x.name||"")+" "+(x.addr||"")));
+
+/* ---------- 맛집 해시태그 ---------- */
+const TAG_REC=["점심","저녁","회식","가성비","혼밥","가족","아이랑","데이트","주차가능","충전가능","노포","해장","뷰맛집","재방문","포장","24시"];
+const normTag=t=>String(t||"").replace(/^#+/,"").replace(/\s+/g,"").slice(0,20);
+function tagSuggest(cat){const c=tagCounts(),rec=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,"ko"));const fc=String(cat||"").split(/[ ,>·]+/).map(normTag).filter(Boolean);return[...new Set([...rec,...fc,...TAG_REC])].slice(0,24).map(t=>({t,n:c[t]||0}))}
+const tagBoxHtml=()=>`<label>해시태그</label><div id="tgSel" class="tgs"></div><input id="tgIn" class="srch" style="width:100%" placeholder="#태그 입력 후 엔터 (예: 국밥)" autocomplete="off"><div id="tgSug" class="tgs sug"></div>`;
+function tagBoxWire(tags,cat){
+  const sel=$("#tgSel"),sug=$("#tgSug"),inp=$("#tgIn");if(!sel)return()=>{};
+  const draw=()=>{sel.innerHTML=tags.length?tags.map(t=>`<button type="button" class="tg on" data-t="${esc(t)}">#${esc(t)} ✕</button>`).join(""):'<span class="sub">아래에서 고르거나 직접 넣어 주세요</span>';
+    sug.innerHTML=tagSuggest(cat).filter(x=>!tags.includes(x.t)).map(x=>`<button type="button" class="tg" data-t="${esc(x.t)}">#${esc(x.t)}${x.n?`<small>${x.n}</small>`:""}</button>`).join("");
+    sel.querySelectorAll(".tg").forEach(b=>b.onclick=()=>{tags.splice(tags.indexOf(b.dataset.t),1);draw()});
+    sug.querySelectorAll(".tg").forEach(b=>b.onclick=()=>{if(!tags.includes(b.dataset.t))tags.push(b.dataset.t);draw()})};
+  const add=()=>{inp.value.split(/[\s,#]+/).map(normTag).filter(Boolean).forEach(t=>{if(!tags.includes(t))tags.push(t)});inp.value="";draw()};
+  inp.onkeydown=e=>{if(e.key==="Enter"||e.key===","){e.preventDefault();add()}};inp.onblur=()=>{if(inp.value.trim())add()};
+  draw();return add;
+}
+
+/* ---------- 추가(카카오 검색에서 고르기) · 수정 ---------- */
+const sheet=(inner)=>{$("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet">${inner}</div></div>`};
+function addStart(){
+  const t=tab,isM=t==="맛집";
+  sheet(`<h3>${esc(tabName(t))} 추가 · 카카오 검색</h3><div style="display:flex;gap:6px"><input id="psQ" class="srch" placeholder="${isM?"가게 이름 (예: 상무지구 국밥)":"장소나 주소 (예: 첨단중앙로 182)"}" autocomplete="off"><button class="add" id="psGo" type="button">찾기</button></div><div id="psR"></div><div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
+  const qi=$("#psQ"),out=$("#psR");setTimeout(()=>{try{qi.focus()}catch(e){}},50);
+  const run=async()=>{const v=qi.value.trim();if(!v)return;out.innerHTML='<div class="sub">찾는 중…</div>';
+    let rs=[];try{rs=(await kakaoSearch(v,isM)).filter(x=>isM?x.kid:x.addr)}catch(e){out.innerHTML=`<div class="sub">${e.message==="nokey"?"장소 검색을 준비 중이에요.":"카카오 검색이 안 돼요. 잠시 뒤 다시 해 주세요."}</div>`;return}
+    out.innerHTML=rs.length?rs.map((x,i)=>`<button type="button" class="psr" data-i="${i}"><b>${esc(x.name||scAddr(x.addr))}${x.cat?` <small>${esc(x.cat)}</small>`:""}</b><span>${esc(scAddr(x.addr))}${x.phone?" · "+esc(x.phone):""}</span></button>`).join(""):'<div class="sub">찾지 못했어요. 다른 말로 찾아 주세요.</div>';
+    out.querySelectorAll(".psr").forEach(el=>el.onclick=()=>pick(t,rs[+el.dataset.i]))};
+  $("#psGo").onclick=run;qi.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
+}
+function pick(t,x){
+  const isM=t==="맛집",same=i=>x.kid?i.kid===x.kid:(!i.kid&&i.addr===x.addr);
+  if(((docs[t]&&docs[t].items)||[]).some(same)){alert("이미 "+tabName(t)+"에 있어요.");return}
+  const tags=[];
+  sheet(`<h3>${isM?esc(x.name):esc(tabName(t))+" 추가"}</h3><div class="sub">${esc(scAddr(x.addr))}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><input id="fnm" value="${esc(x.name||"")}" placeholder="예: 집, 회사, 부모님 댁">`}<label>메모</label><input id="fmemo" placeholder="예: 지하 2층 주차"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  const flush=isM?tagBoxWire(tags,x.cat):()=>{};
+  $("#mok").onclick=()=>{flush();const nm=isM?x.name:($("#fnm").value.trim()||x.name||scAddr(x.addr)),memo=$("#fmemo").value.trim();$("#modal").innerHTML="";
+    favWrite(t,d=>{if(d.items.some(same))return;d.items.push({id:"f"+uid(),kid:x.kid||"",name:nm,addr:x.addr,phone:x.phone||"",cat:x.cat||"",url:x.url||"",lat:x.lat,lng:x.lng,tags:tags.slice(),memo,count:0,last:"",created:nowStr()})}).catch(()=>{})};
+}
+function editStart(x){
+  const t=tab,isM=t==="맛집",tags=(x.tags||[]).slice();
+  sheet(`<h3>수정</h3><div class="sub">${esc(scAddr(x.addr||""))}</div><label>이름</label><input id="fnm" value="${esc(x.name||"")}">${isM?tagBoxHtml():""}<label>메모</label><input id="fmemo" value="${esc(x.memo||"")}"><div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  const flush=isM?tagBoxWire(tags,x.cat):()=>{};
+  $("#mok").onclick=()=>{flush();const nm=$("#fnm").value.trim(),memo=$("#fmemo").value.trim();if(!nm){alert("이름을 넣어 주세요.");return}$("#modal").innerHTML="";
+    favWrite(t,d=>{const it=d.items.find(i=>i.id===x.id);if(it){it.name=nm;it.memo=memo;if(isM)it.tags=tags.slice()}}).catch(()=>{})};
+}
+function tabEdit(t){ // t 없으면 새 탭
+  const c=t&&ctabs().find(x=>"c_"+x.id===t);
+  if(!c&&ctabs().length>=CT_MAX){alert("탭은 "+CT_MAX+"개까지 더할 수 있어요.");return}
+  sheet(`<h3>${c?"탭 이름 바꾸기":"탭 더하기"}</h3><div class="sub">${c?"":"개인 탭과 같은 모양이에요. 2개까지 더할 수 있어요."}</div><label>탭 이름</label><input id="tnm" maxlength="6" value="${esc(c?c.name:"")}" placeholder="예: 회사, 여행, 골프"><div class="acts2">${c?'<button class="btn" id="tdel" style="color:var(--red);border-color:var(--red)">탭 지우기</button>':""}<button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div>`);
+  setTimeout(()=>{try{$("#tnm").focus()}catch(e){}},50);
+  $("#mok").onclick=()=>{const nm=$("#tnm").value.trim().slice(0,6);if(!nm){alert("탭 이름을 넣어 주세요.");return}
+    if(["개인","맛집","수퍼차저",...ctabs().filter(x=>x!==c).map(x=>x.name)].includes(nm)){alert("같은 이름의 탭이 있어요.");return}
+    $("#modal").innerHTML="";const nid=uid();
+    favWrite(CT,d=>{if(c){const it=d.items.find(x=>x.id===c.id);if(it)it.name=nm}else if(d.items.length<CT_MAX)d.items.push({id:nid,name:nm,created:nowStr()})})
+      .then(()=>{if(!c){tab="c_"+nid;LS.set("teslago.tab",tab);docs[tab]={v:1,items:[]};q="";open=null}render()}).catch(()=>{})};
+  if(c)$("#tdel").onclick=async()=>{const n=((docs[t]&&docs[t].items)||[]).length;
+    if(!confirm(`'${c.name}' 탭을 지울까요?`+(n?`\n안에 있는 ${n}곳도 함께 지워져요(드라이브 휴지통으로 옮겨서 30일 안에는 되살릴 수 있어요).`:"")))return;
+    $("#modal").innerHTML="";
+    try{await favWrite(CT,d=>{d.items=d.items.filter(x=>x.id!==c.id)});
+      if(!ids[t])await favRead(t).catch(()=>{});
+      if(ids[t])await gfetch(DAPI+"/files/"+ids[t]+"?fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed:true})}).catch(()=>{});
+      LS.del(lkey(t));delete docs[t];delete ids[t];if(tab===t){tab="개인";LS.set("teslago.tab",tab)}render()}catch(e){}};
+}
+function helpStart(){
+  sheet(`<h3>사용법</h3><div class="help"><p><b>＋ 추가</b> — 카카오 지도에서 장소를 찾아 넣어요.</p><p><b>↑ (GO)</b> — 폰 공유 창이 열리면 <b>Tesla</b>를 고르세요. 차 내비로 목적지가 바로 가요.</p><p><b>핀</b> — 고정한 곳은 맨 위에 있어요. 왼쪽 ⋮⋮를 끌어서 순서를 바꿔요.</p><p><b>탭 더하기</b> — 탭 줄 끝의 ＋로 탭을 2개까지 더해요. 그 탭을 한 번 더 누르면 이름 바꾸기·지우기.</p><p><b>수퍼차저</b> — 지금 위치에서 가까운 세 곳을 보여 줘요(매달 갱신).</p><p><b>저장 위치</b> — 내 구글 드라이브의 <b>테슬라고</b> 폴더. 운영자는 볼 수 없어요.</p><p><b>홈 화면에 추가</b> — 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p><p><b>그만 쓰기</b> — 드라이브의 테슬라고 폴더를 지우고, 구글 계정 → 보안 → 연결된 앱에서 테슬라고를 빼면 돼요.</p></div>${installBtn()}<div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
+}
+
+/* ---------- 홈 화면에 설치 ---------- */
+let deferredInstall=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});
+window.addEventListener("appinstalled",()=>{deferredInstall=null});
+const installBtn=()=>deferredInstall?`<div class="acts2"><button class="btn pri" data-act="install">앱 설치</button></div>`:"";
+
+/* ---------- 화면 ---------- */
+function render(){
+  const m=$("#main");if(m.hidden)return;
+  if(map){try{map.remove()}catch(e){}map=null}
+  if(!allTabs().includes(tab))tab="개인";
+  m.innerHTML=`<div class="tabs">${allTabs().map(t=>`<button class="tab ${t===tab?"on":""}" data-act="tab" data-id="${esc(t)}">${esc(tabName(t))}</button>`).join("")}${ctabs().length<CT_MAX?`<button class="tab plus" data-act="tabAdd" aria-label="탭 더하기">＋</button>`:""}</div>`+(tab==="수퍼차저"?vSc():vFav())
+    +`<div class="note" style="margin-top:14px"><button class="lnk" data-act="help">사용법</button> · <a href="privacy.html">개인정보처리방침</a></div>`;
+  if(tab==="수퍼차저")scAfter();
+}
+function setShell(on){$("#title").hidden=!on;$("#main").hidden=!on;$("#login").hidden=on}
+function showLogin(msg){
+  $("#modal").innerHTML="";$("#main").innerHTML="";setShell(false);
+  const m=$("#lmsg");m.textContent=msg||"";m.className="lm"+(msg&&/실패|만료|못|않|닫혔|체크|준비/.test(msg)?" err":"");
+  $("#loginBtn").hidden=false;$("#loginOtherBtn").hidden=!LS.get(ACCT);
+}
+function expired(){if(!$("#main").hidden){$("#loginTxt").textContent="다시 연결";showLogin("로그인 시간이 끝났어요. 다시 연결해 주세요.")}}
+async function checkAccount(){
+  const u=await gfetch("https://www.googleapis.com/oauth2/v3/userinfo");const em=String(u.email||"").toLowerCase();
+  if(!em)throw new Error("구글 계정을 확인하지 못했어요.");
+  const a=readAuth();if(a){a.email=em;writeAuth(a)}
+  const old=LS.get(ACCT);if(old&&old!==em)clearLocal(); // 다른 계정이면 이 기기에 둔 사본을 비움
+  LS.set(ACCT,em);
+}
+function clearLocal(){[CT,...favTabs()].forEach(t=>{LS.del(lkey(t));delete docs[t];delete ids[t]});folderId=null}
+function startApp(){
+  $("#loginTxt").textContent="Google 계정으로 로그인";
+  setShell(true);setSync("");render();scrollTo(0,0);
+  [CT,...favTabs()].forEach(t=>favLoad(t)); // 목록을 한꺼번에 받음 (탭 목록이 바뀌면 새 탭도 받음)
+  scLoad();
+}
+async function doLogin(other){
+  $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
+  try{await requestTok(other?"select_account":undefined,other);await checkAccount();startApp()}
+  catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료됐어요. 다시 로그인해 주세요.":e.message)}
+}
+$("#loginBtn").onclick=()=>doLogin(false);
+$("#loginOtherBtn").onclick=()=>{LS.del(AUTH);gTok=null;doLogin(true)};
+$("#reloadBtn").onclick=()=>location.reload();
+$("#logoutBtn").onclick=()=>{if(!confirm("로그아웃할까요? 이 기기에 둔 사본도 지워요(드라이브의 기록은 그대로)."))return;LS.del(AUTH);gTok=null;clearLocal();LS.del(ACCT);showLogin("로그아웃했어요.")};
+function boot(){
+  if(authOK()){startApp();return}
+  showLogin("");
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("#login").hidden&&authOK())boot()});
+
+/* ---------- 누르기 ---------- */
+const find=id=>items(tab).find(i=>i.id===id);
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const a=b.dataset.act,id=b.dataset.id;
+  if(a==="tab"){if(id==="수퍼차저"&&tab==="수퍼차저"&&!locating){pos=null;posErr=""} // 다시 누르면 위치를 새로 찾음
+    if(/^c_/.test(id)&&tab===id){tabEdit(id);return} // 사용자 탭을 한 번 더 누르면 이름 바꾸기·지우기
+    tab=id;LS.set("teslago.tab",id);q="";open=null;tagSel.clear();render();scrollTo(0,0)}
+  else if(a==="add")addStart();
+  else if(a==="tabAdd")tabEdit(null);
+  else if(a==="help")helpStart();
+  else if(a==="tabEditBtn")tabEdit(tab);
+  else if(a==="tagF"){tagSel.has(id)?tagSel.delete(id):tagSel.add(id);render()}
+  else if(a==="open"){if(e.target.closest(".grip"))return;open=open===id?null:id;const l=$("#list");if(l)l.innerHTML=listHtml()}
+  else if(a==="map"){e.stopPropagation();const x=find(id);if(x)window.open(kakaoMapUrl(x),"_blank","noopener")}
+  else if(a==="pin"){e.stopPropagation();const t=tab,its=items(t),x=its.find(i=>i.id===id);if(x){const on=!x.pin,mx=Math.max(-1,...its.filter(i=>i.pin).map(i=>i.ord??0));
+    favWrite(t,d=>{const it=d.items.find(i=>i.id===id);if(it){it.pin=on;if(on)it.ord=mx+1;else delete it.ord}}).catch(()=>{})}}
+  else if(a==="go"){e.stopPropagation();const t=tab,x=find(id);if(x)teslaShare(x).then(ok=>{if(ok)favWrite(t,d=>{const it=d.items.find(i=>i.id===id);if(it){it.count=(it.count||0)+1;it.last=nowStr()}}).catch(()=>{})})}
+  else if(a==="scGo"){const x=scItems().find(i=>i.id===id);if(x)teslaShare(x)}
+  else if(a==="edit"){const x=find(id);if(x)editStart(x)}
+  else if(a==="del"){const x=find(id);if(x&&confirm(`'${x.name||x.addr}'을(를) 목록에서 지울까요?`)){open=null;favWrite(tab,d=>{d.items=d.items.filter(i=>i.id!==id)}).catch(()=>{})}}
+  else if(a==="install"){const d=deferredInstall;if(d){deferredInstall=null;d.prompt();$("#modal").innerHTML=""}}
+  else if(a==="mclose"){if(e.target===b||b.classList.contains("btn"))$("#modal").innerHTML=""}
+});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="q"){q=e.target.value;const l=$("#list");if(l)l.innerHTML=listHtml()}}); // 목록만 다시 그려 입력칸 포커스 유지
+/* 왼쪽 ⋮⋮를 눌러 위아래로 끌면 자리 바뀜(고정한 곳끼리 / 나머지끼리) → 놓으면 저장 */
+document.addEventListener("pointerdown",e=>{
+  const h=e.target.closest&&e.target.closest(".grip");if(!h)return;
+  e.preventDefault();if(open){open=null;const l=$("#list");if(l)l.innerHTML=listHtml();return}
+  const row=h.closest(".row"),list=row.parentElement,grp=row.classList.contains("pinned");let sy=e.clientY,moved=false;
+  row.classList.add("dragging");try{h.setPointerCapture(e.pointerId)}catch(x){}
+  const sib=(el,dir)=>{const s=dir<0?el.previousElementSibling:el.nextElementSibling;return s&&s.classList.contains("row")&&s.classList.contains("pinned")===grp?s:null};
+  const mv=ev=>{moved=true;const p=sib(row,-1),n=sib(row,1);
+    if(p){const r=p.getBoundingClientRect();if(ev.clientY<r.top+r.height/2){list.insertBefore(row,p);sy-=r.height}}
+    if(n){const r=n.getBoundingClientRect();if(ev.clientY>r.top+r.height/2){list.insertBefore(n,row);sy+=r.height}}
+    row.style.transform=`translateY(${ev.clientY-sy}px)`};
+  const up=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);
+    row.style.transform="";row.classList.remove("dragging");if(!moved)return;
+    const order=[...list.querySelectorAll(grp?".row.pinned":".row:not(.pinned)")].map(x=>x.dataset.id),t=tab;
+    favWrite(t,d=>{order.forEach((id,i)=>{const it=d.items.find(x=>x.id===id);if(it){if(grp)it.ord=i;else it.uo=i}})}).catch(()=>{})};
+  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up);
+});
+
+/* ---------- 자동 업데이트 (공통 자동업데이트.js) — 바꾸기 전 탭·스크롤을 적어 두고 새로 열리면 그 자리로 ---------- */
+const SPOT="teslago.spot";
+try{const s=JSON.parse(sessionStorage.getItem(SPOT)||"null");sessionStorage.removeItem(SPOT);if(s&&Date.now()-s.at<600000){if(allTabs().includes(s.tab))tab=s.tab;addEventListener("load",()=>setTimeout(()=>scrollTo(0,s.y||0),300))}}catch(e){}
+try{AutoUpdate.start({isBusy:()=>!!$("#modal").innerHTML.trim()||$("#sync").textContent==="저장 중…",save:()=>{try{sessionStorage.setItem(SPOT,JSON.stringify({tab,y:scrollY,at:Date.now()}))}catch(e){}},toast:m=>{const e=$("#sync");if(e)e.textContent=m}})}catch(e){}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+boot();
+</script>
+</body>
+</html>
