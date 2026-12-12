@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="13">
+<meta name="app-version" content="15">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -117,6 +117,15 @@ label{display:block;font-size:13px;color:var(--t3);margin:12px 0 4px}
 .sheet input,.sheet textarea{width:100%;height:34px;padding:0 10px;font-size:13.5px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--raised);color:var(--t1)}
 .sheet textarea{height:auto;padding:8px 10px}
 .acts2{display:flex;gap:8px;margin-top:14px}
+/* 엑셀 가져오기 */
+.ibox{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--t2);line-height:1.65;margin:12px 0 0}.ibox b{color:var(--t1)}.ibox b.acc{color:var(--accent)}
+.itb{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:6px}.itb td,.itb th{border:1px solid var(--line);padding:3px 5px;text-align:left}.itb th{color:var(--t1);background:var(--surface)}
+.icard{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}.it{font-size:14px;font-weight:600}.it small{color:var(--t3);font-weight:400;font-size:12px;margin-left:4px}
+.icard .tgs{margin:8px 0 0}.tg.on{border-color:var(--accent);color:var(--accent);background:var(--accent-weak);font-weight:600}
+.sheet input.inm{margin-top:8px;background:var(--bg);border-color:var(--accent)}
+.ick{display:flex;gap:6px;align-items:center;color:var(--t2)}.sheet .ick input{width:16px;height:16px}
+.iprog{height:6px;border-radius:3px;background:var(--raised);overflow:hidden;margin:14px 0 8px}.iprog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.ires{font-size:14px;line-height:1.9;margin-top:4px}.ires b{color:var(--ok)}
 .btn{flex:1;height:36px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--t2);font-size:13.5px;font-weight:600}
 .btn.pri{border-color:var(--accent);color:var(--accent)}
 .psr{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--t1);padding:8px 2px}
@@ -152,7 +161,7 @@ label{display:block;font-size:13px;color:var(--t3);margin:12px 0 4px}
   <button class="gbtn alt" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
   <div class="lfoot"><a href="privacy.html">개인정보처리방침</a></div>
 </section>
-<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hbtn" id="reloadBtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button class="hbtn" id="installBtn" aria-label="앱으로 설치" title="앱으로 설치"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button><button class="hbtn out" id="logoutBtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
+<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hbtn" id="reloadBtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button class="hbtn" id="xlsBtn" aria-label="엑셀 내보내기·가져오기" title="엑셀 내보내기·가져오기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8l6 8M15 8l-6 8"/></svg></button><button class="hbtn" id="installBtn" aria-label="앱으로 설치" title="앱으로 설치"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button><button class="hbtn out" id="logoutBtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
 <div class="wrap" id="main" hidden></div>
 <div id="modal"></div>
 
@@ -491,7 +500,7 @@ function tabEdit(t){ // t 없으면 새 탭
       LS.del(lkey(t));delete docs[t];delete ids[t];if(tab===t){tab="개인";LS.set("teslago.tab",tab)}render()}catch(e){}};
 }
 function helpStart(){
-  sheet(`<h3>사용법</h3><div class="help"><p><b>＋ 추가</b> — 카카오 지도에서 장소를 찾아 넣어요.</p><p><b>↑ (GO)</b> — 폰 공유 창이 열리면 <b>Tesla</b>를 고르세요. 차 내비로 목적지가 바로 가요.</p><p><b>핀</b> — 고정한 곳은 맨 위에 있어요. 왼쪽 ⋮⋮를 끌어서 순서를 바꿔요.</p><p><b>탭 더하기</b> — 탭 줄 끝의 ＋로 탭을 2개까지 더해요. 그 탭을 한 번 더 누르면 이름 바꾸기·지우기.</p><p><b>수퍼차저</b> — 지금 위치에서 가까운 세 곳을 보여 줘요(매달 갱신).</p><p><b>저장 위치</b> — 내 구글 드라이브의 <b>테슬라고</b> 폴더. 운영자는 볼 수 없어요.</p><p><b>홈 화면에 추가</b> — 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p><p><b>그만 쓰기</b> — 드라이브의 테슬라고 폴더를 지우고, 구글 계정 → 보안 → 연결된 앱에서 테슬라고를 빼면 돼요.</p></div>${installBtn()}<div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
+  sheet(`<h3>사용법</h3><div class="help"><p><b>＋ 추가</b> — 카카오 지도에서 장소를 찾아 넣어요.</p><p><b>엑셀 아이콘</b>(위쪽) — <b>내보내기</b>: 개인·맛집·내 탭을 시트별 엑셀 파일로 받아요. <b>가져오기</b>: 엑셀 시트를 골라 탭에 한꺼번에 넣어요(샘플 파일을 받아 칸을 맞추세요).</p><p><b>↑ (GO)</b> — 폰 공유 창이 열리면 <b>Tesla</b>를 고르세요. 차 내비로 목적지가 바로 가요.</p><p><b>핀</b> — 고정한 곳은 맨 위에 있어요. 왼쪽 ⋮⋮를 끌어서 순서를 바꿔요.</p><p><b>탭 더하기</b> — 탭 줄 끝의 ＋로 탭을 2개까지 더해요. 그 탭을 한 번 더 누르면 이름 바꾸기·지우기.</p><p><b>수퍼차저</b> — 지금 위치에서 가까운 세 곳을 보여 줘요(매달 갱신).</p><p><b>저장 위치</b> — 내 구글 드라이브의 <b>테슬라고</b> 폴더. 운영자는 볼 수 없어요.</p><p><b>홈 화면에 추가</b> — 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p><p><b>그만 쓰기</b> — 드라이브의 테슬라고 폴더를 지우고, 구글 계정 → 보안 → 연결된 앱에서 테슬라고를 빼면 돼요.</p></div>${installBtn()}<div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
 }
 
 /* ---------- 홈 화면에 설치 ---------- */
@@ -500,6 +509,123 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredIns
 window.addEventListener("appinstalled",()=>{deferredInstall=null;$("#installBtn").hidden=true});
 const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
 if(isStandalone()||EMBED)$("#installBtn").hidden=true; // 이미 앱으로 열었으면 숨김
+/* 엑셀로 내보내기 (2026-12-12 사용자 지시): 개인·맛집·내 탭을 시트로, 수퍼차저 제외. 주소는 예전 짧은 이름으로 */
+const XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";let xlsxP=null;
+function loadXlsx(){return window.XLSX?Promise.resolve(window.XLSX):xlsxP||(xlsxP=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=XLSX_URL;sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{xlsxP=null;no(new Error("xlsx"))};document.head.appendChild(sc)}))}
+async function exportXlsx(){
+  const b=$("#xlsBtn");if(b.disabled)return;b.disabled=true;
+  try{
+    const X=await loadXlsx();
+    await Promise.all(favTabs().map(t=>docs[t]?null:(busy[t]||favLoad(t))));
+    const wb=X.utils.book_new(),used=new Set();
+    favTabs().forEach(t=>{
+      const isM=t==="맛집",rows=items(t).map((x,i)=>{const r={"순서":i+1,"이름":x.name||"","주소":scAddr(x.addr)};if(isM)r["태그"]=(x.tags||[]).map(g=>"#"+g).join(" ");
+        Object.assign(r,{"분류":x.cat||"","전화":x.phone||"","메모":x.memo||"","고정":x.pin?"고정":"","보낸 횟수":x.count||0,"마지막 보낸 날":x.last||"","저장한 날":x.created||"","지도 링크":x.url||""});return r});
+      const head=["순서","이름","주소",...(isM?["태그"]:[]),"분류","전화","메모","고정","보낸 횟수","마지막 보낸 날","저장한 날","지도 링크"];
+      const ws=X.utils.json_to_sheet(rows,{header:head});
+      ws["!cols"]=head.map(h=>({wch:{"순서":5,"이름":18,"주소":36,"태그":22,"분류":10,"전화":14,"메모":24,"고정":6,"보낸 횟수":8,"마지막 보낸 날":16,"저장한 날":16,"지도 링크":34}[h]||12}));
+      let nm=String(tabName(t)).replace(/[\\/?*\[\]:]/g,"").slice(0,31)||"탭";while(used.has(nm))nm+="_";used.add(nm);
+      X.utils.book_append_sheet(wb,ws,nm);
+    });
+    const d=new Date(),p=n=>String(n).padStart(2,"0");
+    X.writeFile(wb,`테슬라고_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.xlsx`);
+  }catch(e){alert("엑셀을 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")}
+  finally{b.disabled=false}
+}
+/* 엑셀 가져오기 (2026-12-12 사용자 지시, 시안 확인): 시트 1개 = 탭 1개, 시트마다 넣을 곳 고르기 → 주소로 위치 찾기 → 넣기 */
+const IMP_COLS=["이름","주소","태그","분류","전화","메모","고정","지도 링크"];
+const IMP_ALIAS={"이름":"name","부를 이름":"name","장소":"name","가게":"name","주소":"addr","도로명주소":"addr","태그":"tags","해시태그":"tags","분류":"cat","전화":"phone","전화번호":"phone","연락처":"phone","메모":"memo","고정":"pin","지도 링크":"url","지도링크":"url","링크":"url"};
+function xlsMenu(){
+  sheet(`<h3>엑셀</h3><div class="acts2" style="margin-top:4px"><button class="btn" id="xOut">⬇ 내보내기</button><button class="btn pri" id="xIn">⬆ 가져오기</button></div>
+  <div class="ibox"><b>가져오기 파일 만드는 법</b><br>· 시트 1개 = 탭 1개 (시트 이름은 자유)<br>· 첫 줄은 칸 이름, 둘째 줄부터 장소 한 곳씩<br>· <b class="acc">이름·주소</b>는 꼭, 나머지는 비워도 돼요
+  <table class="itb"><tr><th>이름</th><th>주소</th><th>태그</th><th>메모</th></tr><tr><td>집</td><td>광주 서구 금화로 293</td><td></td><td></td></tr><tr><td>송정떡갈비</td><td>광주 광산구 광산로29번길 1</td><td>#떡갈비</td><td>주차 O</td></tr></table>
+  <div style="margin-top:6px">넣을 수 있는 칸: ${IMP_COLS.join(" · ")}<br>(내보내기 파일을 그대로 올려도 돼요)</div></div>
+  <div class="acts2"><button class="btn" id="xSample">샘플 파일 받기</button><button class="btn pri" id="xPick">파일 고르기</button></div>
+  <input type="file" id="xFile" accept=".xlsx,.xls,.csv" hidden>`);
+  $("#xOut").onclick=()=>{$("#modal").innerHTML="";exportXlsx()};
+  $("#xIn").onclick=$("#xPick").onclick=()=>$("#xFile").click();
+  $("#xSample").onclick=sampleXlsx;
+  $("#xFile").onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)readImport(f)};
+}
+async function sampleXlsx(){
+  try{const X=await loadXlsx(),wb=X.utils.book_new();
+    const mk=(rows)=>{const ws=X.utils.json_to_sheet(rows,{header:IMP_COLS});ws["!cols"]=IMP_COLS.map(h=>({wch:{"이름":16,"주소":32,"태그":18,"메모":18,"지도 링크":30}[h]||10}));return ws};
+    X.utils.book_append_sheet(wb,mk([{"이름":"집","주소":"광주 서구 금화로 293","고정":"고정"},{"이름":"회사","주소":"서울 중구 세종대로 110","메모":"주차는 지하 2층"}]),"개인");
+    X.utils.book_append_sheet(wb,mk([{"이름":"송정떡갈비","주소":"광주 광산구 광산로29번길 1","태그":"#떡갈비 #주차가능","분류":"한식"},{"이름":"나주곰탕 하얀집","주소":"전남 나주시 금성관길 6-1","태그":"#국밥 #가성비","메모":"아침 일찍"}]),"맛집");
+    X.writeFile(wb,"테슬라고_가져오기_샘플.xlsx");
+  }catch(e){alert("샘플 파일을 만들지 못했어요. 인터넷 연결을 확인해 주세요.")}
+}
+let imp=null;
+async function readImport(f){
+  try{
+    const X=await loadXlsx(),wb=X.read(await f.arrayBuffer(),{type:"array"});
+    const sheets=[];
+    wb.SheetNames.forEach(sn=>{
+      const raw=X.utils.sheet_to_json(wb.Sheets[sn],{defval:"",raw:false});
+      if(!raw.length)return;
+      const keys=Object.keys(raw[0]),map={};keys.forEach(k=>{const v=IMP_ALIAS[String(k).trim()];if(v&&!map[v])map[v]=k});
+      if(!map.addr)return;
+      let noAddr=0;const rows=[];
+      raw.forEach(r=>{const g=k=>map[k]?String(r[map[k]]??"").trim():"";const addr=g("addr");if(!addr){if(Object.values(r).some(v=>String(v).trim()))noAddr++;return}
+        rows.push({name:g("name")||addr,addr,tags:g("tags").split(/[#,\s]+/).map(s=>s.trim()).filter(Boolean),cat:g("cat"),phone:g("phone"),memo:g("memo"),pin:/^(고정|o|y|yes|1|true|예|✓|v)$/i.test(g("pin")),url:/^https?:\/\//.test(g("url"))?g("url"):""})});
+      if(!rows.length&&!noAddr)return;
+      const nm=String(sn).trim(),ct=ctabs().find(c=>c.name===nm);
+      const tgt=nm==="개인"?"개인":/맛집|식당|음식|카페/.test(nm)?"맛집":ct?"c_"+ct.id:"개인";
+      sheets.push({sn:nm,rows,noAddr,tgt,newName:nm.slice(0,6)});
+    });
+    if(!sheets.length){alert("가져올 장소가 없어요.\n첫 줄에 '이름', '주소' 칸이 있는지 확인해 주세요. 샘플 파일을 받아 보면 쉬워요.");return}
+    imp={sheets,skipDup:true};impPick();
+  }catch(e){alert("파일을 읽지 못했어요. 엑셀(.xlsx) 파일인지 확인해 주세요.")}
+}
+function impPick(){
+  const room=CT_MAX-ctabs().length,opts=[...favTabs().map(t=>[t,tabName(t)]),["new","＋ 새 탭"],["skip","건너뛰기"]];
+  const total=imp.sheets.filter(s=>s.tgt!=="skip").reduce((n,s)=>n+s.rows.length,0);
+  sheet(`<h3>어디에 넣을까요?</h3>${imp.sheets.map((s,i)=>`<div class="icard"><div class="it">시트 '${esc(s.sn)}' <small>${s.rows.length}곳${s.noAddr?` · 주소 없음 ${s.noAddr}`:""}</small></div>
+    <div class="tgs">${opts.map(([v,l])=>{const dis=v==="new"&&s.tgt!=="new"&&imp.sheets.filter(x=>x.tgt==="new").length>=room;return`<button class="tg${s.tgt===v?" on":""}" data-imp="${i}" data-v="${esc(v)}"${dis?" disabled style=\"opacity:.4\"":""}>${esc(l)}</button>`}).join("")}</div>
+    ${s.tgt==="new"?`<input class="inm" data-impn="${i}" maxlength="6" value="${esc(s.newName)}" placeholder="새 탭 이름" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other"><div class="sub" style="font-size:12px">새 탭 이름 (6자까지)</div>`:""}
+    ${s.noAddr?`<div class="sub" style="color:var(--bad);font-size:12px">주소가 빈 ${s.noAddr}줄은 빼고 넣어요</div>`:""}</div>`).join("")}
+    ${room<=0?`<div class="sub" style="font-size:12px">내 탭이 이미 ${CT_MAX}개라 새 탭은 만들 수 없어요.</div>`:""}
+    <label class="ick"><input type="checkbox" id="impDup"${imp.skipDup?" checked":""}> 이미 있는 곳(같은 이름·주소)은 건너뛰기</label>
+    <div class="acts2"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="impGo"${total?"":" disabled"}>${total}곳 가져오기</button></div>`);
+  $("#modal").querySelectorAll("[data-imp]").forEach(b=>b.onclick=()=>{imp.sheets[+b.dataset.imp].tgt=b.dataset.v;impPick()});
+  $("#modal").querySelectorAll("[data-impn]").forEach(n=>n.oninput=()=>{imp.sheets[+n.dataset.impn].newName=n.value});
+  $("#impDup").onchange=e=>{imp.skipDup=e.target.checked};
+  $("#impGo").onclick=impRun;
+}
+async function geoFind(x){
+  try{await loadKakao()}catch(e){return null}
+  const S=kakao.maps.services,OK=S.Status.OK;
+  const a=await new Promise(r=>new S.Geocoder().addressSearch(x.addr,(d,s)=>r(s===OK&&d[0]?d[0]:null)));
+  if(a)return[+a.y,+a.x];
+  const k=await new Promise(r=>new S.Places().keywordSearch((x.name&&x.name!==x.addr?x.name+" ":"")+x.addr,(d,s)=>r(s===OK&&d[0]?d[0]:null),{size:1}));
+  return k?[+k.y,+k.x]:null;
+}
+async function impRun(){
+  const S=imp.sheets.filter(s=>s.tgt!=="skip"&&s.rows.length),news=S.filter(s=>s.tgt==="new");
+  const taken=["개인","맛집","수퍼차저",...ctabs().map(c=>c.name)];
+  for(const s of news){const n=String(s.newName||"").trim().slice(0,6);if(!n){alert("새 탭 이름을 넣어 주세요.");return}if(taken.includes(n)){alert(`'${n}' 탭이 이미 있어요. 다른 이름을 넣어 주세요.`);return}taken.push(n);s.newName=n}
+  if(news.length>CT_MAX-ctabs().length){alert("탭은 "+CT_MAX+"개까지 더할 수 있어요.");return}
+  const all=S.flatMap(s=>s.rows),N=all.length;let done=0;
+  sheet(`<h3>가져오는 중…</h3><div class="iprog"><i id="ipb"></i></div><div class="sub" id="ipt">주소로 지도 위치를 찾고 있어요 0 / ${N}<br>('근처'·거리 계산에 써요)</div>`);
+  try{
+    if(news.length){news.forEach(s=>s.nid=uid());await favWrite(CT,d=>{news.forEach(s=>{if(d.items.length<CT_MAX)d.items.push({id:s.nid,name:s.newName,created:nowStr()})})});news.forEach(s=>{s.tgt="c_"+s.nid;if(!docs[s.tgt])docs[s.tgt]={v:1,items:[]}})}
+    let k=0;const work=async()=>{while(k<all.length){const x=all[k++];const p=await geoFind(x);if(p){x.lat=p[0];x.lng=p[1]}done++;const b=$("#ipb"),t=$("#ipt");if(b)b.style.width=(done/N*100)+"%";if(t)t.firstChild.textContent=`주소로 지도 위치를 찾고 있어요 ${done} / ${N}`}};
+    await Promise.all([work(),work(),work(),work()]);
+    const res=[];let noPos=0;
+    for(const s of S){let add=0,dup=0;
+      await favWrite(s.tgt,d=>{const key=x=>(String(x.name||"")+"|"+String(x.addr||"")).replace(/\s+/g,"");const have=new Set(d.items.map(key));let mx=Math.max(-1,...d.items.filter(i=>i.pin).map(i=>i.ord||0));add=0;dup=0;
+        s.rows.forEach(x=>{const kk=key(x);if(imp.skipDup&&have.has(kk)){dup++;return}have.add(kk);add++;if(x.lat==null)noPos++;
+          const it={id:"f"+uid(),kid:"",name:x.name,addr:x.addr,phone:x.phone,cat:x.cat,url:x.url,lat:x.lat??null,lng:x.lng??null,tags:x.tags,memo:x.memo,count:0,last:"",created:nowStr()};if(x.pin){it.pin=true;it.ord=++mx}d.items.push(it)})});
+      res.push([tabName(s.tgt),add,dup,s.tgt.startsWith("c_")&&news.includes(s)])}
+    if(S[0]){tab=S[0].tgt;LS.set("teslago.tab",tab);q="";open=null;near=false}
+    render();
+    sheet(`<h3>다 넣었어요</h3><div class="ires">${res.map(([n,a,d,nw])=>`${nw?"새 탭 ":""}'${esc(n)}' <b>${a}곳</b>${d?` · 이미 있어 건너뜀 ${d}`:""}`).join("<br>")}</div>
+      ${noPos?`<div class="ibox">위치를 못 찾은 주소 ${noPos}곳도 목록에 넣었어요.<br>GO는 되지만 '근처'에는 안 나와요. 줄을 눌러 주소를 고칠 수 있어요.</div>`:""}
+      <div class="acts2"><button class="btn pri" data-act="mclose">확인</button></div>`);
+  }catch(e){$("#modal").innerHTML="";if(e.message!=="GOOGLE_AUTH")alert("가져오는 중에 멈췄어요. 이미 넣은 곳은 그대로 있어요. 다시 해 주세요.")}
+  finally{imp=null}
+}
+$("#xlsBtn").onclick=xlsMenu;
 $("#installBtn").onclick=()=>{const d=deferredInstall;if(d){deferredInstall=null;d.prompt();return}
   alert(/iphone|ipad/i.test(navigator.userAgent)?"사파리 아래쪽 공유 버튼 → '홈 화면에 추가'를 누르세요.":"크롬 오른쪽 위 ⋮ 메뉴 → '앱 설치'(또는 '홈 화면에 추가')를 누르세요.")};
 const installBtn=()=>deferredInstall?`<div class="acts2"><button class="btn pri" data-act="install">앱 설치</button></div>`:"";
