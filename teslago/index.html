@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="15">
+<meta name="app-version" content="16">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -43,7 +43,7 @@ button{color:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 12px 8px 16px;min-height:56px;display:flex;align-items:center;gap:8px}
 header b{font-size:17px;font-weight:700;margin-right:auto}
 header small{font-size:11px;color:var(--t3)}header small.fail{color:var(--bad)}
-.hbtn{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;padding:8px;border:0;background:none;color:var(--t2);border-radius:var(--r-ctl)}.hbtn:active{background:var(--raised)}.hbtn.out{color:var(--red)}.hbtn:last-child{margin-right:-6px}
+.hbtn{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;padding:8px;border:0;background:none;color:var(--t2);border-radius:var(--r-ctl)}.hbtn:active{background:var(--raised)}.hbtn.out{color:var(--red)}.hbtn.xls{color:#33c481} /* 엑셀 초록 (2026-12-12 사용자 지시) */.hbtn:last-child{margin-right:-6px}
 .wrap{padding:0 16px;max-width:640px;margin:0 auto}
 /* 탭 */
 .tabs{display:flex;gap:2px;background:var(--raised);border-radius:10px;padding:3px}
@@ -161,7 +161,7 @@ label{display:block;font-size:13px;color:var(--t3);margin:12px 0 4px}
   <button class="gbtn alt" id="loginOtherBtn" hidden>다른 계정으로 로그인</button>
   <div class="lfoot"><a href="privacy.html">개인정보처리방침</a></div>
 </section>
-<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hbtn" id="reloadBtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button class="hbtn" id="xlsBtn" aria-label="엑셀 내보내기·가져오기" title="엑셀 내보내기·가져오기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8l6 8M15 8l-6 8"/></svg></button><button class="hbtn" id="installBtn" aria-label="앱으로 설치" title="앱으로 설치"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button><button class="hbtn out" id="logoutBtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
+<header id="title" hidden><b>테슬라고</b><small id="sync"></small><button class="hbtn" id="reloadBtn" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button class="hbtn xls" id="xlsBtn" aria-label="엑셀 내보내기·가져오기" title="엑셀 내보내기·가져오기"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><rect x="8" y="3" width="13.5" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.5 3v18M8 9h13.5M8 15h13.5" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/><path d="M5.3 9.6l4.4 4.8M9.7 9.6l-4.4 4.8" stroke="var(--surface)" stroke-width="2" stroke-linecap="round"/></svg></button><button class="hbtn" id="installBtn" aria-label="앱으로 설치" title="앱으로 설치"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button><button class="hbtn out" id="logoutBtn" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></header>
 <div class="wrap" id="main" hidden></div>
 <div id="modal"></div>
 
