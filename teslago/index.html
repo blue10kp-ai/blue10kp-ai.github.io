@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="16">
+<meta name="app-version" content="17">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -22,6 +22,9 @@
 <script src="자동업데이트.js?v=1"></script>
 <title>테슬라고</title>
 <style>
+:where(button:not(:disabled), a[href], [role="button"], [onclick], [data-act], summary, select:not(:disabled), label:has(> input[type="checkbox"], > input[type="radio"]), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), input[type="file"], input[type="date"]:not(:disabled)){cursor:pointer}
+:where(button:disabled, select:disabled){cursor:default}
+
 /* 테슬라고 — 차차차 '자주'에서 떼어 낸 공개용 앱 (2026-12-11). 디자인 기준은 차차차와 같음 */
 :root{
   color-scheme:dark;
@@ -37,7 +40,7 @@ html{overscroll-behavior-y:none}
 html,body{font-family:var(--font);font-size:15px;line-height:1.5;background:var(--bg);color:var(--t1)}
 body{margin:0;padding-bottom:calc(40px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
 button,input,textarea{font-family:var(--font)}
-button{color:inherit;cursor:pointer}
+button{color:inherit}
 [hidden]{display:none!important}
 /* 머리글: 왼쪽 페이지 이름, 오른쪽 버튼 */
 header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 12px 8px 16px;min-height:56px;display:flex;align-items:center;gap:8px}
