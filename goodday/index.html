@@ -11,7 +11,7 @@ var q=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]theme=(dark|light)(&|$)/.ex
 document.documentElement.setAttribute("data-theme",d?"dark":"light");
 var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"#171B22":"#ffffff")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="5">
+<meta name="app-version" content="6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -304,6 +304,8 @@ html.embed .vtop{padding-top:56px}
 .login .btn.pri{border-color:var(--accent);color:var(--accent)}
 .login .lm{min-height:22px;margin:0 0 12px;font-size:13px;color:var(--t3)}
 .login .lm.err{color:var(--bad)}
+:where(button:not(:disabled), a[href], [role="button"], [onclick], summary, select:not(:disabled), label:has(> input[type="checkbox"], > input[type="radio"]), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), input[type="file"], input[type="date"]:not(:disabled)) { cursor: pointer; }
+:where(button:disabled, select:disabled) { cursor: default; }
 </style>
 </head>
 <body>
