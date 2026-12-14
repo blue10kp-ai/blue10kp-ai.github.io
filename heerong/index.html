@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="60">
+<meta name="app-version" content="61">
 <meta name="apple-mobile-web-app-title" content="heerong">
 <script>
 /* 그리기 전에 화면 모드 정하기(깜빡임 방지). 기본 다크, 말만해요 안이면 theme= 값 */
@@ -41,7 +41,9 @@ html[data-theme="light"]{
 html,body{background:var(--bg)}
 body{color:var(--t1);font-family:Pretendard,system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:0}
+:where(button:not(:disabled),a[href],[role="button"],[onclick],[data-act],[data-tab],[data-len],[data-rm],[data-hid],summary,select:not(:disabled),label:has(> input[type="checkbox"],> input[type="radio"]),input[type="checkbox"]:not(:disabled),input[type="radio"]:not(:disabled),input[type="file"],input[type="date"]:not(:disabled)){cursor:pointer}
+:where(button:disabled,select:disabled){cursor:default}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
 .app{max-width:390px;margin:0 auto;min-height:100vh;padding:0 16px calc(120px + env(safe-area-inset-bottom))}
@@ -298,7 +300,7 @@ const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="6.0 · 입력칸 자동완성 줄 끔 (2026-12-11)";
+const VER="6.1 · PC 손가락 커서 (2026-12-14)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
