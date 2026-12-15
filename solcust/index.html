@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-version" content="1">
+<title>내고객받기</title>
+<style>
+:root{--bg:#121417;--surface:#1A1D21;--raised:#22262B;--line:rgba(232,236,242,.08);--t1:#E8ECF2;--t2:#A9B1BC;--t3:#7A828E;--accent:#8DB4EC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.6 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+header{position:sticky;top:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+header b{font-size:16px;font-weight:600}
+a{color:var(--accent)}
+:where(a,button,[role=button]){cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border-radius:10px;background:var(--accent);color:#0E1520;font-weight:500;font-size:14px;text-decoration:none}
+main{max-width:720px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:32px}
+h1{font-size:24px;font-weight:600;margin:0 0 8px;letter-spacing:-.3px}
+h2{font-size:16px;font-weight:600;margin:0 0 12px}
+p{margin:0;color:var(--t2)}
+ol{margin:0;padding-left:20px;color:var(--t2);display:flex;flex-direction:column;gap:8px}
+ol b{color:var(--t1);font-weight:500}
+code{font-family:"D2Coding",Consolas,monospace;font-size:13px;background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--t1)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+ul{margin:0;padding-left:20px;color:var(--t2)}
+.meta{font-size:12px;color:var(--t3)}
+</style>
+<script src="자동업데이트.js?v=1"></script>
+</head>
+<body>
+<header><b>내고객받기</b><a class="btn" href="solcust-ext.zip" download>프로그램 받기</a></header>
+<main>
+  <section>
+    <h1>SOL 고객리스트를 엑셀·PDF로</h1>
+    <p>신한라이프 SOL에 직접 로그인한 상태에서, 고객리스트조회의 계약고객·가입설계동의고객과 고객마다의 세부정보(휴대전화·이메일·주소·직업·계약)를 한 번에 엑셀과 PDF로 만듭니다. 크롬·엣지 확장 프로그램입니다.</p>
+  </section>
+
+  <section class="card">
+    <h2>설치 (한 번만)</h2>
+    <ol>
+      <li>위의 <b>프로그램 받기</b>를 눌러 <code>solcust-ext.zip</code>을 받고, 압축을 풉니다. 풀린 폴더는 지우지 말고 그대로 둡니다</li>
+      <li>크롬 주소창에 <code>chrome://extensions</code> (엣지는 <code>edge://extensions</code>)</li>
+      <li>오른쪽 위 <b>개발자 모드</b>를 켭니다</li>
+      <li><b>압축해제된 확장 프로그램을 로드합니다</b> → 풀린 폴더를 고릅니다</li>
+      <li>주소창 오른쪽 퍼즐 아이콘 → "내고객받기" 옆 핀을 눌러 고정합니다</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>쓰는 법</h2>
+    <ol>
+      <li>SOL에 평소처럼 <b>직접 로그인</b>합니다</li>
+      <li>SOL 화면에서 확장 아이콘 → 받을 고객과 <b>목록만 / 세부정보까지</b>를 고르고 <b>받기 시작</b></li>
+      <li>끝나면 <b>엑셀 받기</b>(다운로드 폴더) 또는 <b>PDF 보기</b> → "PDF로 저장"</li>
+    </ol>
+    <p class="meta" style="margin-top:12px">세부정보는 고객 한 명에 약 7초입니다(300명이면 35분 안팎). 받는 동안 SOL 화면은 그대로 두세요. 중간에 멈추면 "이어 받기"로 읽은 고객은 건너뜁니다.</p>
+  </section>
+
+  <section>
+    <h2>지키는 것</h2>
+    <ul>
+      <li>비밀번호는 프로그램이 만지지 않습니다. SOL 로그인은 직접 합니다</li>
+      <li>고객정보는 이 PC 안에서만 엑셀·PDF로 만들고 어떤 서버로도 보내지 않습니다(인터넷으로 보내는 권한 자체가 없습니다)</li>
+      <li>조회·더보기·고객 줄 열기만 누릅니다. 정보 변경·문자 발송 같은 버튼은 누르지 않습니다</li>
+      <li>받은 파일은 개인정보입니다. 회사 규정에 따라 보관하고 업무 외로 쓰거나 전달하지 마세요</li>
+    </ul>
+  </section>
+  <p class="meta">확장 v0.2.0 · SOL 화면이 바뀌면 동작이 멈출 수 있습니다</p>
+</main>
+<script>try{AutoUpdate.start({})}catch(e){}</script>
+</body></html>
