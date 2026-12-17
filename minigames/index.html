@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="3">
+<meta name="app-version" content="4">
 <title>미니게임스</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png">
@@ -92,6 +92,8 @@ body.embed .screen{padding-top:56px}
 #pick .cell svg{width:40px;height:40px}
 #pick .cell b{font-size:13px;font-weight:500}
 #pick .cell small{font-size:11px;color:var(--t3);height:13px;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (orientation: landscape) and (max-height: 500px){#pick .sh{max-width:720px}#pick .grid{grid-template-columns:repeat(6,1fr)}#pick .cell{height:72px}}
+.ani{cursor:pointer}
 #pick .cell.me{border-color:var(--acc);background:var(--acc-soft)}
 .hint{font-size:12px;color:var(--t3);margin-top:8px;line-height:1.5}
 .foot{flex:none;display:flex;justify-content:center;padding:12px 16px 16px;padding-bottom:max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
@@ -321,11 +323,12 @@ function fixAni() {
 }
 function aniOf(i) { return G && G.ani ? G.ani[i] : cfg.ani[i]; }
 let pickFor = -1;
+function curAni() { return G && G.ani ? G.ani : cfg.ani.slice(0, cfg.n); }
 function openPick(i) {
   pickFor = i;
   let h = "";
   ANIMALS.forEach((a, k) => {
-    const who = cfg.ani.slice(0, cfg.n).indexOf(k);
+    const who = curAni().indexOf(k);
     h += `<button class="cell${who === i ? " me" : ""}" data-act="pick-a" data-a="${k}"><svg viewBox="-24 -30 48 54">${animalSvg(k)}</svg><b>${a.n}</b><small>${who >= 0 && who !== i ? esc(nameOf(who)) : ""}</small></button>`;
   });
   $("#pgrid").innerHTML = h;
@@ -454,14 +457,14 @@ function drawBoard() {
   h += `<path class="trail" id="trail" d=""/>`;
   // 안개: 사다리 가운데를 가리고, 화살이 지나간 길만 걷힘
   {
-    const fx = g.left + 10, fw = g.right - g.left - 20, sw = Math.max(14, g.sp * .55);
+    const fx = g.left - 10, fw = g.right - g.left + 20, sw = Math.max(14, g.sp * .55);
     let clr = "";
     for (const lane of G.used) { if (G.flight && G.flight.lane === lane) continue; const d = P(pathPts(lane).pts); clr += `<path d="${d}" stroke="#666" stroke-width="${sw * 1.7}"/><path d="${d}" stroke="#000" stroke-width="${sw}"/>`; }
     clr += `<path id="clrA" d="" stroke="#666" stroke-width="${sw * 1.7}"/><path id="clrB" d="" stroke="#000" stroke-width="${sw}"/>`;
     let clouds = "";
     for (const c of G.clouds) clouds += `<ellipse cx="${fx + c.x * fw}" cy="${c.y * g.H}" rx="${c.r * fw * .35}" ry="${c.r * g.H * .32}" fill="url(#cloudG)"/>`;
     h += `<defs>
-      <linearGradient id="fogE" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".06" stop-color="#fff"/><stop offset=".94" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+      <linearGradient id="fogE" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".025" stop-color="#fff"/><stop offset=".975" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
       <radialGradient id="cloudG"><stop offset="0" style="stop-color:var(--s2);stop-opacity:.9"/><stop offset="1" style="stop-color:var(--s2);stop-opacity:0"/></radialGradient>
       <mask id="fogM" maskUnits="userSpaceOnUse" x="0" y="0" width="${g.W}" height="${g.H}"><rect x="${fx}" y="0" width="${fw}" height="${g.H}" fill="url(#fogE)"/><g fill="none" stroke-linecap="round" stroke-linejoin="round">${clr}</g></mask>
     </defs><g mask="url(#fogM)"><rect class="fog" x="${fx}" y="0" width="${fw}" height="${g.H}"/>${clouds}</g>`;
@@ -556,6 +559,8 @@ function hit(lane) {
 
 /* ---------- 버튼 ---------- */
 document.addEventListener("click", (e) => {
+  const an = e.target.closest(".ani");
+  if (an && G && !G.flight && !G.shuffling) { openPick(+an.id.slice(3)); return; }
   const slot = e.target.closest("[data-slot]");
   if (slot && G && !G.flight && !G.shuffling) { const i = +slot.dataset.slot; if (!G.used.includes(i)) { G.sel = G.sel === i ? -1 : i; drawBoard(); } return; }
   const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
@@ -565,10 +570,13 @@ document.addEventListener("click", (e) => {
   else if (a === "pick") openPick(+b.dataset.i);
   else if (a === "pick-close") { if (e.target === b) $("#pick").classList.remove("on"); }
   else if (a === "pick-a") {
-    const k = +b.dataset.a, j = cfg.ani.indexOf(k);
-    if (j >= 0) cfg.ani[j] = cfg.ani[pickFor];
-    cfg.ani[pickFor] = k; save();
-    $("#pick").classList.remove("on"); renderSetup(true);
+    const k = +b.dataset.a, arr = G && G.ani ? G.ani : cfg.ani, j = arr.indexOf(k);
+    if (j >= 0) arr[j] = arr[pickFor];
+    arr[pickFor] = k;
+    if (G) for (let i = 0; i < G.n; i++) cfg.ani[i] = G.ani[i];
+    fixAni(); save();
+    $("#pick").classList.remove("on");
+    if (G) { drawBoard(); updateBar(); } else renderSetup(true);
   }
   else if (a === "reset") { cfg = Object.assign({}, DEF, { names: [], ani: [] }); save(); $("#plist").innerHTML = ""; renderSetup(); }
   else if (/^[nws][+-]$/.test(a)) {
