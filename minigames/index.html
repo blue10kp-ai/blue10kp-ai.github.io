@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="1">
+<meta name="app-version" content="2">
 <title>미니게임스</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png">
@@ -45,6 +45,7 @@ header h1{font-size:17px;font-weight:600}
 .ib svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 body.embed header{display:none}
+body.embed .foot{padding-right:112px}
 body.embed .screen{padding-top:56px}
 
 /* home */
@@ -78,8 +79,8 @@ body.embed .screen{padding-top:56px}
 .pr input::placeholder{color:var(--t3)}
 .pr .an{font-size:12px;color:var(--t3);flex:none}
 .hint{font-size:12px;color:var(--t3);margin-top:8px;line-height:1.5}
-.foot{flex:none;padding:12px 112px 16px 16px;padding-bottom:max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
-.btn{height:52px;width:100%;border-radius:12px;font-size:16px;font-weight:600;background:var(--acc);color:var(--acc-ink);transition:transform .12s,opacity .15s}
+.foot{flex:none;display:flex;justify-content:center;padding:12px 16px 16px;padding-bottom:max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.btn{height:52px;width:100%;max-width:320px;border-radius:12px;font-size:16px;font-weight:600;background:var(--acc);color:var(--acc-ink);transition:transform .12s,opacity .15s}
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.4}
 .btn.b2{background:var(--s2);color:var(--t1);font-weight:500}
@@ -111,6 +112,7 @@ body.embed .screen{padding-top:56px}
 .rail{stroke:var(--rail);stroke-width:2;stroke-linecap:round;fill:none}
 .rungs{transition:opacity .18s}
 .rungs.fade{opacity:0}
+.fog{fill:var(--bg);opacity:.97}
 .trail{stroke:var(--acc);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .old{stroke:var(--acc);stroke-opacity:.22;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .slot circle{fill:var(--s2);transition:fill .15s}
@@ -314,14 +316,14 @@ function nameOf(i) { return (cfg.names[i] || "").trim() || ANIMALS[i].n; }
 /* ---------- 사다리 ---------- */
 let G = null; // 게임 상태
 function newLadder(n) {
-  const C = Math.max(7, Math.min(14, n + 5));
+  const C = Math.max(12, Math.min(22, n + 12));
   const cols = [];
   for (let c = 0; c < C; c++) {
     const set = new Set();
     const prev = cols[c - 1];
     for (let i = 0; i < n - 1; i++) {
       if (set.has(i - 1) || (prev && prev.has(i))) continue;
-      if (Math.random() < 0.42) set.add(i);
+      if (Math.random() < 0.5) set.add(i);
     }
     cols.push(set);
   }
@@ -347,7 +349,7 @@ function trace(cols, lane) {
 
 function startGame(push = true) {
   const n = cfg.n;
-  G = { n, w: Math.min(cfg.w, n - 1), sh: cfg.sh, cols: newLadder(n), shufDone: 0, shuffling: false, sel: -1, used: [], wins: [], flight: null, trails: [] };
+  G = { n, w: Math.min(cfg.w, n - 1), sh: cfg.sh, cols: newLadder(n), shufDone: 0, shuffling: false, sel: -1, used: [], wins: [], flight: null, trails: [], clouds: Array.from({ length: 12 }, () => ({ x: Math.random(), y: Math.random(), r: .35 + Math.random() * .4 })) };
   if (push) show("game", true); else { drawBoard(); updateBar(); }
   shuffle(G.sh);
 }
@@ -406,6 +408,20 @@ function drawBoard() {
   // 지난 판 길(옅게)
   for (const lane of G.used) { if (G.flight && G.flight.lane === lane) continue; h += `<path class="old" d="${P(pathPts(lane).pts)}"/>`; }
   h += `<path class="trail" id="trail" d=""/>`;
+  // 안개: 사다리 가운데를 가리고, 화살이 지나간 길만 걷힘
+  {
+    const fx = g.left + 10, fw = g.right - g.left - 20, sw = Math.max(14, g.sp * .55);
+    let clr = "";
+    for (const lane of G.used) { if (G.flight && G.flight.lane === lane) continue; const d = P(pathPts(lane).pts); clr += `<path d="${d}" stroke="#666" stroke-width="${sw * 1.7}"/><path d="${d}" stroke="#000" stroke-width="${sw}"/>`; }
+    clr += `<path id="clrA" d="" stroke="#666" stroke-width="${sw * 1.7}"/><path id="clrB" d="" stroke="#000" stroke-width="${sw}"/>`;
+    let clouds = "";
+    for (const c of G.clouds) clouds += `<ellipse cx="${fx + c.x * fw}" cy="${c.y * g.H}" rx="${c.r * fw * .35}" ry="${c.r * g.H * .32}" fill="url(#cloudG)"/>`;
+    h += `<defs>
+      <linearGradient id="fogE" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".06" stop-color="#fff"/><stop offset=".94" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+      <radialGradient id="cloudG"><stop offset="0" style="stop-color:var(--s2);stop-opacity:.9"/><stop offset="1" style="stop-color:var(--s2);stop-opacity:0"/></radialGradient>
+      <mask id="fogM" maskUnits="userSpaceOnUse" x="0" y="0" width="${g.W}" height="${g.H}"><rect x="${fx}" y="0" width="${fw}" height="${g.H}" fill="url(#fogE)"/><g fill="none" stroke-linecap="round" stroke-linejoin="round">${clr}</g></mask>
+    </defs><g mask="url(#fogM)"><rect class="fog" x="${fx}" y="0" width="${fw}" height="${g.H}"/>${clouds}</g>`;
+  }
   // 동물·이름
   for (let i = 0; i < G.n; i++) {
     const wi = G.wins.indexOf(i), down = wi >= 0;
@@ -473,7 +489,8 @@ function placeFlight(p) {
     if (d <= seg) { const f = seg ? d / seg : 0; pos = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; out.push(pos); break; }
     d -= seg; out.push(b); pos = b;
   }
-  const tr = $("#trail"); if (tr) tr.setAttribute("d", P(out));
+  const dd = P(out);
+  for (const id of ["#trail", "#clrA", "#clrB"]) { const el = $(id); if (el) el.setAttribute("d", dd); }
   const ar = $("#arrow");
   if (ar) { ar.style.display = ""; ar.setAttribute("transform", `translate(${pos[0].toFixed(1)} ${pos[1].toFixed(1)}) rotate(${ang.toFixed(0)}) scale(${Math.max(1, geo.sc * 1.35).toFixed(2)})`); }
 }
