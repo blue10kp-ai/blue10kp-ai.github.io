@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="18">
+<meta name="app-version" content="19">
 <meta name="description" content="자주 가는 곳과 수퍼차저를 테슬라로 바로 보내는 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -460,7 +460,7 @@ function tagBoxWire(tags,cat){
 const sheet=(inner)=>{$("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet">${inner}</div></div>`};
 function addStart(){
   const t=tab,isM=t==="맛집";
-  sheet(`<h3>${esc(tabName(t))} 추가 · 카카오 검색</h3><div style="display:flex;gap:6px"><input id="psQ" class="srch" placeholder="${isM?"가게 이름 (예: 상무지구 국밥)":"장소나 주소 (예: 첨단중앙로 182)"}" autocomplete="off"><button class="add" id="psGo" type="button">찾기</button><button class="add" id="psHere" type="button">현 위치</button></div><div id="psR"></div><div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
+  sheet(`<h3>${esc(tabName(t))} 추가 · 카카오 검색</h3><div style="display:flex;gap:6px"><input id="psQ" class="srch" placeholder="${isM?"가게 이름 (예: 상무지구 국밥)":"장소나 주소 (예: 첨단중앙로 182)"}" autocomplete="off"><button class="add" id="psGo" type="button">찾기</button>${isM?"":`<button class="add" id="psHere" type="button">현 위치</button>`}</div><div id="psR"></div><div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
   const qi=$("#psQ"),out=$("#psR");setTimeout(()=>{try{qi.focus()}catch(e){}},50);
   const run=async()=>{const v=qi.value.trim();if(!v)return;out.innerHTML='<div class="sub">찾는 중…</div>';
     let rs=[];try{rs=(await kakaoSearch(v,isM)).filter(x=>isM?x.kid:x.addr)}catch(e){out.innerHTML=`<div class="sub">${e.message==="nokey"?"장소 검색을 준비 중이에요.":"카카오 검색이 안 돼요. 잠시 뒤 다시 해 주세요."}</div>`;return}
@@ -469,7 +469,7 @@ function addStart(){
     out.querySelectorAll(".psr").forEach(el=>el.onclick=()=>pick(t,rs[+el.dataset.i]))};
   $("#psGo").onclick=run;qi.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
   /* 현 위치 (2026-12-18 사용자 지시, 차차차 v66과 같게): 지금 주소 + 맛집은 반경 80m 음식점·카페 */
-  $("#psHere").onclick=async()=>{out.innerHTML='<div class="sub">현 위치를 찾는 중… (위치 권한을 물으면 허용)</div>';
+  if($("#psHere"))$("#psHere").onclick=async()=>{out.innerHTML='<div class="sub">현 위치를 찾는 중… (위치 권한을 물으면 허용)</div>';
     let c;try{c=await getPos(true)}catch(e){out.innerHTML=`<div class="sub">${e&&e.code===1?"위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.":"지금 위치를 못 읽었어요. 잠시 뒤 다시 눌러 주세요."}</div>`;return}
     const lat=+c.latitude.toFixed(6),lng=+c.longitude.toFixed(6);pos=[lat,lng];
     try{await loadKakao()}catch(e){out.innerHTML=`<div class="sub">${e.message==="nokey"?"장소 검색을 준비 중이에요.":"카카오 연결이 안 돼요. 잠시 뒤 다시 해 주세요."}</div>`;return}
@@ -516,7 +516,7 @@ function tabEdit(t){ // t 없으면 새 탭
       LS.del(lkey(t));delete docs[t];delete ids[t];if(tab===t){tab="개인";LS.set("teslago.tab",tab)}render()}catch(e){}};
 }
 function helpStart(){
-  sheet(`<h3>사용법</h3><div class="help"><p><b>＋ 추가</b> — 카카오 지도에서 장소를 찾아 넣어요. <b>현 위치</b>를 누르면 지금 있는 곳 주소가 나오고, 맛집 탭에서는 바로 옆(80m) 음식점·카페도 가까운 순으로 나와요.</p><p><b>엑셀 아이콘</b>(위쪽) — <b>내보내기</b>: 개인·맛집·내 탭을 시트별 엑셀 파일로 받아요. <b>가져오기</b>: 엑셀 시트를 골라 탭에 한꺼번에 넣어요(샘플 파일을 받아 칸을 맞추세요).</p><p><b>↑ (GO)</b> — 폰 공유 창이 열리면 <b>Tesla</b>를 고르세요. 차 내비로 목적지가 바로 가요.</p><p><b>핀</b> — 고정한 곳은 맨 위에 있어요. 왼쪽 ⋮⋮를 끌어서 순서를 바꿔요.</p><p><b>탭 더하기</b> — 탭 줄 끝의 ＋로 탭을 2개까지 더해요. 그 탭을 한 번 더 누르면 이름 바꾸기·지우기.</p><p><b>수퍼차저</b> — 지금 위치에서 가까운 세 곳을 보여 줘요(매달 갱신).</p><p><b>저장 위치</b> — 내 구글 드라이브의 <b>테슬라고</b> 폴더. 운영자는 볼 수 없어요.</p><p><b>홈 화면에 추가</b> — 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p><p><b>그만 쓰기</b> — 드라이브의 테슬라고 폴더를 지우고, 구글 계정 → 보안 → 연결된 앱에서 테슬라고를 빼면 돼요.</p></div>${installBtn()}<div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
+  sheet(`<h3>사용법</h3><div class="help"><p><b>＋ 추가</b> — 카카오 지도에서 장소를 찾아 넣어요. 맛집이 아닌 탭에서는 <b>현 위치</b>를 누르면 지금 있는 곳 주소를 바로 넣을 수 있어요.</p><p><b>엑셀 아이콘</b>(위쪽) — <b>내보내기</b>: 개인·맛집·내 탭을 시트별 엑셀 파일로 받아요. <b>가져오기</b>: 엑셀 시트를 골라 탭에 한꺼번에 넣어요(샘플 파일을 받아 칸을 맞추세요).</p><p><b>↑ (GO)</b> — 폰 공유 창이 열리면 <b>Tesla</b>를 고르세요. 차 내비로 목적지가 바로 가요.</p><p><b>핀</b> — 고정한 곳은 맨 위에 있어요. 왼쪽 ⋮⋮를 끌어서 순서를 바꿔요.</p><p><b>탭 더하기</b> — 탭 줄 끝의 ＋로 탭을 2개까지 더해요. 그 탭을 한 번 더 누르면 이름 바꾸기·지우기.</p><p><b>수퍼차저</b> — 지금 위치에서 가까운 세 곳을 보여 줘요(매달 갱신).</p><p><b>저장 위치</b> — 내 구글 드라이브의 <b>테슬라고</b> 폴더. 운영자는 볼 수 없어요.</p><p><b>홈 화면에 추가</b> — 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p><p><b>그만 쓰기</b> — 드라이브의 테슬라고 폴더를 지우고, 구글 계정 → 보안 → 연결된 앱에서 테슬라고를 빼면 돼요.</p></div>${installBtn()}<div class="acts2"><button class="btn" data-act="mclose">닫기</button></div>`);
 }
 
 /* ---------- 홈 화면에 설치 ---------- */
