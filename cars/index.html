@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="65">
+<meta name="app-version" content="66">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1183,23 +1183,36 @@ function tagBoxWire(tags,cat){ // tags 배열을 그 자리에서 고침
 }
 function favMatAdd(t){ // 개인·맛집·회사 추가 = 카카오 지도 검색에서 골라야만 (2026-12-10 사용자 지시). 맛집은 가게만, 개인·회사는 주소 결과도
   t=t||"맛집";const isM=t==="맛집";
-  $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${t} 추가 · 카카오 검색</h3><div class="psb"><div style="display:flex;gap:6px"><input id="psQ" class="srch" placeholder="${isM?"가게 이름 (예: 상무지구 국밥)":"장소나 주소 (예: 첨단중앙로 182)"}" autocomplete="off"><button class="btn sm" id="psGo" type="button">찾기</button></div><div id="psR"></div></div><div class="acts"><button class="btn" data-act="mclose">닫기</button></div></div></div>`;
+  $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${t} 추가 · 카카오 검색</h3><div class="psb"><div style="display:flex;gap:6px"><input id="psQ" class="srch" placeholder="${isM?"가게 이름 (예: 상무지구 국밥)":"장소나 주소 (예: 첨단중앙로 182)"}" autocomplete="off"><button class="btn sm" id="psGo" type="button">찾기</button><button class="btn sm" id="psHere" type="button">현 위치</button></div><div id="psR"></div></div><div class="acts"><button class="btn" data-act="mclose">닫기</button></div></div></div>`;
   const q=$("#psQ"),out=$("#psR");setTimeout(()=>{try{q.focus()}catch(e){}},50);
   const run=async()=>{const v=q.value.trim();if(!v)return;out.innerHTML='<div class="sub">찾는 중…</div>';
     const key=await getKakaoKey();
     if(!key){out.innerHTML='<div class="sub">카카오 키를 읽지 못했어요(신한FC 관리자 설정). 잠시 뒤 다시 해 주세요.</div>';return}
     let rs=[];try{rs=(await kakaoSearch(v,key)).filter(x=>isM?x.kid:x.addr)}catch(e){out.innerHTML='<div class="sub">카카오 검색이 안 돼요. 잠시 뒤 다시 해 주세요.</div>';return}
-    out.innerHTML=rs.length?rs.map((x,i)=>`<button type="button" class="psr" data-i="${i}"><b>${esc(x.name||x.addr)}${x.cat?` <small>${esc(x.cat)}</small>`:""}</b><span>${esc(favRegion(x.addr))} · ${esc(x.addr)}${x.phone?" · "+esc(x.phone):""}</span></button>`).join(""):'<div class="sub">찾지 못했어요. 이름을 바꿔 찾아 주세요.</div>';
+    show(rs)};
+  const show=rs=>{
+    out.innerHTML=rs.length?rs.map((x,i)=>`<button type="button" class="psr" data-i="${i}"><b>${esc(x.name||x.addr)}${x.cat?` <small>${esc(x.cat)}</small>`:""}</b><span>${x.here?"지금 있는 곳 · ":""}${esc(favRegion(x.addr))} · ${esc(x.addr)}${x.phone?" · "+esc(x.phone):""}</span></button>`).join(""):'<div class="sub">찾지 못했어요. 이름을 바꿔 찾아 주세요.</div>';
     out.querySelectorAll(".psr").forEach(el=>el.onclick=()=>{const x=rs[+el.dataset.i];
       const same=i=>x.kid?i.kid===x.kid:(!i.kid&&i.addr===x.addr);
       if(((favDocs[t]&&favDocs[t].items)||[]).some(same)){alert("이미 "+t+"에 있어요.");return}
       const tags=[];
-      $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${isM?esc(x.name):t+" 추가"}</h3><div class="sub" style="margin:-4px 0 10px">${esc(favRegion(x.addr))} · ${esc(x.addr)}${x.phone?" · "+esc(x.phone):""}</div>${isM?tagBoxHtml():`<label>부를 이름</label><div class="clrw" style="margin-bottom:10px"><input id="fnm" class="srch" style="width:100%;padding-right:36px" value="${esc(x.name||"")}" placeholder="예: 집, 본사"><button type="button" class="clrx" id="fnmx" aria-label="모두 지우기"${x.name?"":" hidden"}>×</button></div>`}<div class="acts"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div></div></div>`;
+      $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${isM&&x.name?esc(x.name):t+" 추가"}</h3><div class="sub" style="margin:-4px 0 10px">${esc(favRegion(x.addr))} · ${esc(x.addr)}${x.phone?" · "+esc(x.phone):""}</div>${isM&&x.name?tagBoxHtml():`<label>${isM?"가게 이름":"부를 이름"}</label><div class="clrw" style="margin-bottom:10px"><input id="fnm" class="srch" style="width:100%;padding-right:36px" value="${esc(x.name||"")}" placeholder="${isM?"예: 할매국밥":"예: 집, 본사"}"><button type="button" class="clrx" id="fnmx" aria-label="모두 지우기"${x.name?"":" hidden"}>×</button></div>${isM?tagBoxHtml():""}`}<div class="acts"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div></div></div>`;
       const flush=isM?tagBoxWire(tags,x.cat):()=>{};
-      if(!isM){const ni=$("#fnm"),nx=$("#fnmx");ni.oninput=()=>{nx.hidden=!ni.value};nx.onclick=()=>{ni.value="";nx.hidden=true;ni.focus()}}
-      $("#mok").onclick=()=>{flush();const nm=isM?x.name:($("#fnm").value.trim()||x.name||"");$("#modal").innerHTML="";
-        favWrite(t,d=>{if(d.items.some(same))return;d.items.push({id:"f"+uid(),kid:x.kid||"",name:nm,addr:x.addr,phone:x.phone||"",cat:x.cat||"",url:x.url||"",lat:x.lat,lng:x.lng,tags:tags.slice(),memo:"",count:0,first:"",last:"",created:nowStr(),src:"카카오"})}).catch(()=>{})}})};
+      if($("#fnm")){const ni=$("#fnm"),nx=$("#fnmx");ni.oninput=()=>{nx.hidden=!ni.value};nx.onclick=()=>{ni.value="";nx.hidden=true;ni.focus()}}
+      $("#mok").onclick=()=>{flush();const nm=$("#fnm")?($("#fnm").value.trim()||x.name||""):x.name;if(!nm&&isM){alert("가게 이름을 넣어 주세요.");return}$("#modal").innerHTML="";
+        favWrite(t,d=>{if(d.items.some(same))return;d.items.push({id:"f"+uid(),kid:x.kid||"",name:nm,addr:x.addr,phone:x.phone||"",cat:x.cat||"",url:x.url||"",lat:x.lat,lng:x.lng,tags:tags.slice(),memo:"",count:0,first:"",last:"",created:nowStr(),src:x.here?"현 위치":"카카오"})}).catch(()=>{})}})};
   $("#psGo").onclick=run;q.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
+  /* 현 위치 저장 (2026-12-18 사용자 지시): 지금 있는 곳 주소 + 맛집은 바로 옆 음식점·카페를 보여 주고 골라 저장 */
+  $("#psHere").onclick=async()=>{out.innerHTML='<div class="sub">현 위치를 찾는 중… (위치 권한을 물으면 허용)</div>';
+    let c;try{c=await getPos(true)}catch(e){out.innerHTML='<div class="sub">'+esc(posMsg(e))+'</div>';return}
+    const lat=+c.latitude.toFixed(6),lng=+c.longitude.toFixed(6);chgPos=[lat,lng];
+    const key=await getKakaoKey(),H=key?{headers:{Authorization:"KakaoAK "+key}}:null;let addr="",near=[];
+    if(H){try{const j=await (await fetch(`https://dapi.kakao.com/v2/local/geo/coord2address.json?x=${lng}&y=${lat}`,H)).json(),d=(j.documents||[])[0];
+        if(d)addr=scAddr((d.road_address&&d.road_address.address_name)||(d.address&&d.address.address_name)||"")}catch(e){}
+      if(isM)try{const rr=await Promise.all(["FD6","CE7"].map(cg=>fetch(`https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${cg}&x=${lng}&y=${lat}&radius=80&sort=distance&size=10`,H).then(r=>r.ok?r.json():{documents:[]})));
+        near=rr.flatMap(j=>j.documents||[]).sort((a,b)=>(+a.distance)-(+b.distance)).slice(0,10).map(d=>({name:d.place_name,addr:scAddr(d.road_address_name||d.address_name),lat:+d.y,lng:+d.x,cat:(d.category_name||"").split(" > ").pop(),phone:d.phone||"",kid:d.id||"",url:d.place_url||""}))}catch(e){}}
+    if(!addr)addr=await revAddr(lat,lng);
+    show(near.concat([{name:"",addr:addr||`${lat}, ${lng}`,lat,lng,here:1}]))};
 }
 function kakaoMapUrl(x){return x.url||(x.kid?"https://place.map.kakao.com/"+x.kid:"https://map.kakao.com/link/search/"+encodeURIComponent((x.name||"")+" "+(x.addr||"")))}
 function favForm(x){
