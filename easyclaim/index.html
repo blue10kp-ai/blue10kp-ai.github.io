@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src https://accounts.google.com; connect-src 'self' https://onething-claude-relay.blue10kp.workers.dev https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net blob: data:; img-src 'self' blob: data:; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="6">
+<meta name="app-version" content="7">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0F1217">
 <meta name="description" content="보험사 청구서와 병원 서류를 고객마다 PDF 하나로 묶는 PC용 앱">
@@ -13,10 +13,10 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=6">
-<script src="자동업데이트.js?v=6" defer></script>
+<link rel="stylesheet" href="style.css?v=7">
+<script src="자동업데이트.js?v=7" defer></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="auth.js?v=6" defer></script>
+<script src="auth.js?v=7" defer></script>
 </head>
 <body>
 <section id="gate" class="gate"><h2>쉽다보험금청구</h2><p>청구서와 병원 서류를 PDF 하나로</p><div class="lm" id="gMsg" role="status">확인 중</div><button type="button" class="b p" id="gBtn" hidden>Google 계정으로 로그인</button><button type="button" class="b" id="gOther" hidden>다른 계정으로 로그인</button></section>
@@ -39,7 +39,7 @@
     </section>
     <section id="s2"><h2>2. 보험사 청구서<span id="coCnt"></span></h2><div id="cos"></div></section>
     <section id="s3">
-      <h2>3. 청구 서류<span class="h3r"><span class="px">병원 위임장·동의서<button type="button" class="b" id="pxNo">빈 양식만</button><button type="button" class="b" id="pxBtn">정보 채워서</button><button type="button" class="b" id="pxMl" hidden>이메일로</button></span><span id="docCnt"></span><button type="button" class="tx" id="clearBtn" hidden>모두 비우기</button></span></h2>
+      <h2><div class="h3l">3. 청구 서류<button type="button" class="b" id="cuBtn" hidden>고객 고르기</button><button type="button" class="tx" id="cuNo" hidden>고르기 취소</button></div><span class="h3r"><span class="px">병원 위임장·동의서<button type="button" class="b" id="pxNo">빈 양식만</button><button type="button" class="b" id="pxBtn">정보 채워서</button><button type="button" class="b" id="pxMl" hidden>이메일로</button></span><span id="docCnt"></span><button type="button" class="tx" id="clearBtn" hidden>모두 비우기</button></span></h2>
       <div class="drop" id="drop"><b>서류를 여기에 끌어다 놓으세요</b><span>PDF, 사진, 팩스 파일(TIF)</span><button type="button" class="b" id="pick">파일 선택</button><input type="file" id="file" multiple hidden accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.webp,.bmp,image/*"></div>
       <div id="prog" class="prog" role="status" hidden></div>
       <div id="errs"></div>
@@ -53,5 +53,6 @@
 <dialog id="ed"></dialog>
 <dialog id="cmp"></dialog>
 <dialog id="mail"></dialog>
+<dialog id="cst"></dialog>
 </body>
 </html>

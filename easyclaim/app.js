@@ -18,6 +18,7 @@
   const boxLines = () => ["서류 보완 및 기타문의 시", `${info.name}FC(${info.phone})에게`, "반드시 먼저 연락주세요 ^^"];
   const birthOk = () => /^\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(info.birth); // 숫자 6자리(사용자 지시 2026-12-25)
   const telOk = () => info.phone.replace(/\D/g, "").length >= 9, hasBox = () => !set.nobox && !!info.name && telOk(); // 둘 다 있어야 박스를 넣음
+  let canCust = false, cust = null; // [고객 고르기]로 고른 고객
   const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : set.nobox ? "박스 없이 만듭니다" : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
   const BK = "easyclaim.team:" + window.__email; let base = {}; try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; } catch (e) { /* 새로 받음 */ }
   const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
@@ -38,9 +39,9 @@
   $("boxOn").addEventListener("change", (e) => { set.nobox = !e.target.checked; save(); drawBoxPv(); drawSum(); });
   // 팀원 정보: 로그인한 본인 것을 엷은 글씨(placeholder)로 보여 주고, 칸을 비워 두면 그 값을 씀. 이 PC에 사본을 두어 다음에는 바로 보임
   drawMe();
-  const teamed = (async () => { try { const m = (await Usage.ask({ a: "team" })).me; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
+  const teamed = (async () => { try { const r = await Usage.ask({ a: "team" }), m = r.me; canCust = !!r.cust; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
     const sq = (t) => (t || "").replace(/[\s,]/g, ""); if (base.addr && !set.adr) { set.adr = true; if (set.addr && sq(base.addr).startsWith(sq(set.addr))) set.addr = ""; save(); } // 처음 한 번: 예전에 저장된 주소가 팀원 정보 주소의 앞부분뿐이면(동·호수 빠짐) 전체 주소를 씀
-    drawMe(); drawSum(); } catch (e) { console.warn("팀원 정보", e); } })();
+    drawMe(); drawSum(); drawCust(); if (canCust) setTimeout(() => loadCust().catch((e) => console.warn("고객 목록", e)), 1500); } catch (e) { console.warn("팀원 정보", e); } })();
 
   // ===== 2. 보험사 =====
   let F = { ratio: 2.9127, forms: [] }; const picked = new Set(), formOf = (c) => F.forms.find((f) => f.name === c);
@@ -130,7 +131,7 @@
       } catch (e) { console.warn("글자 읽기", e); if (!errs.some((x) => /^글자 읽기/.test(x))) errs.push("글자 읽기 도구를 쓰지 못해 이름과 날짜를 직접 넣어야 합니다"); }
       if (my !== gen) return;
       if (u) { p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; p.nums = u.nums; p.words = !!v.words; p.good = v.words ? 1e6 : u.good || 0; }
-      await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); twins(p); drawAll(); await tick();
+      await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); useCust(p); twins(p); drawAll(); await tick();
     }
   }
   function match() { // 다른 서류에서 확실히 읽은 이름이 이 서류 글자 안에 있으면 그 고객으로
@@ -237,7 +238,7 @@
     const cs = customers(), l = ordered(), fp = l.reduce((s, c) => s + formOf(c).pages, 0), un = pages.filter((p) => !p.name).length; let b = "", s = "", ok = !reading && !building && !aiing;
     if (!l.length && !pages.length) { b = "보험사를 고르거나 서류를 넣어 주세요"; ok = false; }
     else if (un) { b = `확인할 서류 ${un}쪽이 남았습니다`; s = "이름을 정해야 시작할 수 있습니다"; ok = false; }
-    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; if (outs.length) s += `. 같은 서류 ${outs.length}쪽은 뺌`; if (likes().length) s += `. 비슷한 서류 ${likes().length}쌍은 확인해 주세요`; }
+    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `${cust ? cust.name + " " : ""}청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; if (outs.length) s += `. 같은 서류 ${outs.length}쪽은 뺌`; if (likes().length) s += `. 비슷한 서류 ${likes().length}쌍은 확인해 주세요`; }
     if (reading) { b = "서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; } else if (aiing) { b = aiTap ? "화면을 한 번 눌러 주세요" : "AI가 서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; }
     $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; }
   }
@@ -253,7 +254,7 @@
     const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const o = e.target.closest("[data-out],[data-like]"); if (o) return openCmp(+(o.dataset.out || o.dataset.like)); const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
   $("errs").addEventListener("click", (e) => { const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
   $("clearBtn").addEventListener("click", () => { if (building) return; if (pages.length && !confirm("넣은 서류를 화면에서 모두 비울까요? 원래 파일은 그대로 있습니다")) return; clearDocs(); });
-  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = 0; srcs.clear(); errs = []; reading = 0; prog(""); clearDone(); drawAll(); }
+  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = 0; srcs.clear(); errs = []; reading = 0; cust = null; drawCust(); prog(""); clearDone(); drawAll(); }
   // 끌어서 옮기기(고객·날짜·순서) + 파일 끌어다 놓기
   let dragP = null; const hasF = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
   S3.addEventListener("dragstart", (e) => { const c = e.target.closest("[data-p]"); if (!c) return; dragP = pages.find((p) => p.id === +c.dataset.p); c.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
@@ -356,12 +357,42 @@
     list.say += n ? `. ${to}로 이메일${list.length > 1 ? ` ${n}개` : ""}를 보냈습니다`.replace("일를", "일을") : ""; if (n < list.length) list.say += `. 이메일 ${list.length - n}개는 보내지 못했습니다(${why}). [이메일로]를 눌러 다시 보내세요`;
   }
   let made = []; function clearDone() { made.forEach((m) => URL.revokeObjectURL(m.url)); made = []; $("done").hidden = true; }
+  // ===== 고객 고르기: 팀원에게만. 신한FC에서 볼 수 있는 고객 가운데 하나를 고르면 이름을 못 읽은 서류가 그 고객으로 들어가고, 서류 없이 청구서만 만들 때 그 이름을 씀. 목록은 이 창 메모리에만 둠 =====
+  let CL = null, clP = null; const nk = (t) => String(t || "").replace(/\s+/g, "").toLowerCase();
+  const loadCust = () => clP || (clP = Usage.ask({ a: "cust" }).then((r) => (CL = r)).catch((e) => { clP = null; throw e; }));
+  function drawCust() { $("cuBtn").hidden = !canCust; $("cuBtn").textContent = cust ? `${cust.name}${cust.birth ? " " + cust.birth : ""}` : "고객 고르기"; $("cuBtn").classList.toggle("on", !!cust); $("cuNo").hidden = !cust; }
+  const useCust = (p) => { if (cust && !p.name && !p.hand) { p.name = cust.name; p.byCust = 1; } };
+  function setCust(c) {
+    if (building) return; pages.forEach((p) => { if (p.byCust && !p.hand) p.name = ""; delete p.byCust; }); cust = c; match(); pages.forEach(useCust); clearDone(); drawCust(); drawAll();
+    const no = c ? pages.filter((p) => nk(p.name) !== nk(c.name)).length : 0; if (no) toast(`이름이 다른 서류 ${no}쪽은 따로 두었습니다. 같은 고객이면 끌어 옮겨 주세요`);
+  }
+  // done: 고른 뒤 할 일. f0: 처음에 찾아 둘 이름. off: 지금 맞춘 고객이 있을 때 푸는 일
+  function openCust(done, f0, off) {
+    const D = $("cst"); D.innerHTML = `<div class="dh"><h2>고객 고르기</h2><div class="at">${off ? '<button type="button" class="b" data-off>매칭 풀기</button>' : ""}<button type="button" class="b" data-x>닫기</button></div></div><input class="inp" id="cuF" placeholder="이름이나 생년월일 6자리" value="${esc(f0 || "")}" autocomplete="off" aria-label="고객 찾기"><div id="cuL" class="cul" role="status">고객을 불러오는 중입니다</div>`;
+    let l = []; const list = () => {
+      if (!CL) return; const f = nk($("cuF").value).replace(/-/g, ""); l = CL.list.filter((r) => !f || nk(r[1]).includes(f) || (/^\d+$/.test(f) && r[2].startsWith(f.length === 8 ? f.slice(2) : f))).sort((a, b) => a[1].localeCompare(b[1], "ko") || a[2].localeCompare(b[2]));
+      $("cuL").innerHTML = (CL.miss.length ? `<p>${esc(CL.miss.join(", "))} FC 고객은 불러오지 못했습니다</p>` : "") + (l.length ? l.slice(0, 50).map((r, i) => `<button type="button" data-i="${i}"><b>${esc(r[1])}</b><span>${esc(r[2] || "생년월일 없음")}</span><span>${esc(r[3])} FC</span></button>`).join("") + (l.length > 50 ? `<p>${l.length.toLocaleString("ko-KR")}명 중 50명입니다. 이름을 적어 찾아 주세요</p>` : "") : `<p>${f ? "맞는 고객이 없습니다" : "볼 수 있는 고객이 없습니다"}</p>`);
+    };
+    const pick = (i) => { const r = l[i]; if (!r) return; D.close(); done({ id: r[0], name: r[1], birth: r[2], fc: r[3] }); };
+    D.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) D.close(); else if (b.dataset.off != null) { D.close(); off(); } else if (b.dataset.i) pick(+b.dataset.i); };
+    $("cuF").addEventListener("input", list); $("cuF").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && l.length === 1) pick(0); });
+    D.showModal(); $("cuF").focus(); loadCust().then(list, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
+  }
+  $("cuBtn").addEventListener("click", () => openCust(setCust));
+  // 내 기록·관리자 기록의 [고객 매칭]: o = { job, i, at, who, name(서류에서 읽은 이름), link }
+  window.CustMatch = {
+    can: () => canCust, cell: (name, k) => (k ? `${esc(k[1])}<small style="display:block">${esc([k[2], k[3] + " FC"].filter(Boolean).join(", "))}</small>` : esc(name)),
+    open(o, after) {
+      const go = async (c) => { try { const r = await Usage.ask({ a: "match", job: o.job, i: o.i, at: o.at, who: o.who, id: c ? c.id : "", fc: c ? c.fc : "" }); after(r.link); toast(c ? `${c.name} 고객과 매칭했습니다` : "매칭을 풀었습니다"); } catch (e) { toast(e.message); } };
+      const n = nk(o.name), has = !CL || CL.list.some((r) => nk(r[1]).includes(n)); openCust(go, has ? o.name : "", o.link ? () => go(null) : null);
+    }
+  }; $("cuNo").addEventListener("click", () => setCust(null)); drawCust();
   const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
   $("start").addEventListener("click", async () => {
     if (building || reading || aiing) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
-    const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [["", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
+    const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [[cust ? cust.name : "", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
     building = true; bt.disabled = true; clearDone(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
-    const row = ([n, l], note) => ({ cust: n, cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, treat: treatOf(l), note });
+    const row = ([n, l], note) => ({ cust: n, cid: cust && nk(n) === nk(cust.name) ? cust.id : "", cfc: cust ? cust.fc : "", cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, treat: treatOf(l), note });
     try {
       bt.textContent = "준비 중"; await teamed; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [];
       await Usage.start({ job, name: info.name, rows: jobs.map((j) => row(j, "")) }); began = true; await S.lib("pdflib"); const good = []; await newForms(); for (const c of cos) { bt.textContent = `${c} 준비 중`; try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
@@ -421,7 +452,7 @@
 
   // ===== 시작 준비 =====
   addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping)) { e.preventDefault(); e.returnValue = ""; } });
-  window.__busy = () => aiing || pages.length > 0 || reading > 0 || building || keeping > 0 || picked.size > 0 || !!document.querySelector("dialog[open]"); window.__toast = toast; window.__redraw = drawAll;
+  window.__busy = () => aiing || pages.length > 0 || reading > 0 || building || keeping > 0 || picked.size > 0 || !!cust || !!document.querySelector("dialog[open]"); window.__toast = toast; window.__redraw = drawAll;
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   fetch("forms.json?v=" + (document.querySelector('meta[name="app-version"]').content)).then((r) => r.json()).then((j) => { F = j; drawCos(); drawSum(); newForms(); setInterval(newForms, 1800000); }).catch(() => { $("cos").textContent = "보험사 목록을 받지 못했습니다. 새로고침해 주세요"; });
   drawAll();
