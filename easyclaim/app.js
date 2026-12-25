@@ -82,7 +82,7 @@
 
   // ===== 3. 서류 =====
   // page = { id, file, src:Blob(처음 그림), rot, quad, out:Blob(정리한 그림), url, w, h, name, date, kind, isId, read }
-  const pages = []; let seq = 0, reading = 0, building = false, queue = Promise.resolve(), errs = [], gen = 0;
+  const pages = [], outs = []; let seq = 0, reading = 0, building = false, queue = Promise.resolve(), errs = [], gen = 0;
   const other = (n) => pages.map((p) => p.name).filter((v, i, a) => v && a.indexOf(v) === i && v !== n);
   const tick = () => new Promise((r) => { const m = new MessageChannel(); m.port1.onmessage = () => r(); m.port2.postMessage(0); });
   const prog = (t) => { $("prog").hidden = !t; $("prog").textContent = t || ""; };
@@ -93,7 +93,7 @@
   }
   function addFiles(list, hs) {
     const fs = [...list]; fs.forEach((f, i) => srcs.set(f, { h: hs && hs[i], n: 0 })); if (!fs.length) return; reading += fs.length; const my = gen; drawAll();
-    fs.forEach((f) => { queue = queue.then(() => (my === gen ? readFile(f, my) : null)).catch((e) => { console.warn(e); if (srcs.has(f)) srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }).then(() => { if (my === gen) { reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: set.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "" }] }); } drawAll(); } }); });
+    fs.forEach((f) => { queue = queue.then(() => (my === gen ? readFile(f, my) : null)).catch((e) => { console.warn(e); if (srcs.has(f)) srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }).then(() => { if (my === gen) { reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: set.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: [now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "", outs.length ? `같은 서류 ${outs.length}쪽 뺌` : ""].filter(Boolean).join(", ") }] }); } drawAll(); } }); });
   }
   async function readFile(f, my) {
     prog(`${f.name} 여는 중`);
@@ -115,26 +115,37 @@
         }
       } catch (e) { console.warn("글자 읽기", e); if (!errs.some((x) => /^글자 읽기/.test(x))) errs.push("글자 읽기 도구를 쓰지 못해 이름과 날짜를 직접 넣어야 합니다"); }
       if (my !== gen) return;
-      if (u) { p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; }
-      await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); drawAll(); await tick();
+      if (u) { p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; p.nums = u.nums; p.words = !!v.words; p.good = v.words ? 1e6 : u.good || 0; }
+      await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); twins(p); drawAll(); await tick();
     }
   }
   function match() { // 다른 서류에서 확실히 읽은 이름이 이 서류 글자 안에 있으면 그 고객으로
     const n = other(""); pages.forEach((p) => { if (p.name || !p.text || p.hand) return; const h = n.filter((x) => x.length > 2 && p.text.includes(x)); if (h.length === 1) p.name = h[0]; });
   }
+  // 같은 서류: 확실하면 잘 읽힌 쪽만 남기고 outs로 옮김(되돌릴 수 있음). 비슷하기만 하면 p.like에 상대 id를 적고 사람이 고름
+  function twins(p) {
+    let like = 0; for (const q of [...pages]) {
+      if (q === p) continue; const t = S.twin(p, q); if (t === "like" && !like) like = q.id; if (t !== "same") continue;
+      const [no, ok] = (p.good || 0) > (q.good || 0) * 1.1 + 5 && !q.hand ? [q, p] : [p, q]; if (!ok.name) ok.name = no.name; if (!ok.date) ok.date = no.date; drop(no, ok); return;
+    }
+    if (like) p.like = like;
+  }
+  function drop(p, q) { pages.splice(pages.indexOf(p), 1); outs.push(p); p.twin = q.id; delete p.like; [...pages, ...outs].forEach((x) => { if (x.like === p.id) { if (x === q || outs.includes(x)) delete x.like; else x.like = q.id; } if (x !== p && x.twin === p.id) x.twin = q.id; }); }
+  function back(p) { const i = outs.indexOf(p); if (i < 0) return; outs.splice(i, 1); const q = pages.find((x) => x.id === p.twin); if (q && !p.name) p.name = q.name; delete p.twin; pages.push(p); pages.sort((a, b) => a.id - b.id); }
+  const likes = () => pages.filter((p) => p.like && pages.some((q) => q.id === p.like));
   const defQuad = (w, h) => { const k = 0.1; return w >= h ? [[w * k, h * k], [w * (1 - k), h * k], [w * (1 - k), h * (1 - k)], [w * k, h * (1 - k)]] : [[w * k, h * 0.35], [w * (1 - k), h * 0.35], [w * (1 - k), h * 0.65], [w * k, h * 0.65]]; };
   async function finish(p, src) { // 처음 그림 → 정리한 그림. quad는 처음 그림(돌리기 전) 좌표
     const own = !src; src = src || (await S.blobCanvas(p.src)); let c;
     if (p.isId) { if (!p.quad) p.quad = defQuad(src.width, src.height); c = S.rotate(S.cardImage(src, p.quad) || src, p.rot % 360 === 180 ? 180 : 0); }
     else { c = p.quad ? S.warpDoc(src, p.quad) || src : src; c = S.tidy(S.rotate(c, p.rot)); }
     if (own && c !== src) src.width = 0;
-    if (p.url) URL.revokeObjectURL(p.url); p.w = c.width; p.h = c.height; p.out = await S.toBlob(c, "image/jpeg", p.isId ? 0.88 : 0.75);
+    if (p.url) URL.revokeObjectURL(p.url); p.w = c.width; p.h = c.height; p.sig = S.sig(c); p.out = await S.toBlob(c, "image/jpeg", p.isId ? 0.88 : 0.75);
     const t = S.scaled(c, Math.min(1, 280 / Math.max(c.width, c.height))); p.url = URL.createObjectURL(await S.toBlob(t, "image/jpeg", 0.8));
   }
   const rank = (k) => { const i = S.KINDS.indexOf(k); return i < 0 ? 99 : i; };
   const sortDocs = (l) => l.sort((a, b) => (b.isId - a.isId) || (a.date || "9").localeCompare(b.date || "9") || (a.ord ?? 1e3 + rank(a.kind)) - (b.ord ?? 1e3 + rank(b.kind)) || a.id - b.id);
   const customers = () => other("").map((n) => [n, sortDocs(pages.filter((p) => p.name === n))]);
-  const card = (p) => `<button type="button" class="card" draggable="true" data-p="${p.id}" title="${esc(p.file)}"><span class="th${p.isId ? " idp" : ""}"><img src="${p.url}" alt="" draggable="false"></span><p>${esc(p.isId ? "신분증" : p.kind === "기타" ? p.file : p.kind)}</p></button>`;
+  const card = (p) => `<button type="button" class="card" draggable="true" data-p="${p.id}" title="${esc(p.file)}"><span class="th${p.isId ? " idp" : ""}"><img src="${p.url}" alt="" draggable="false"></span>${likes().some((x) => x === p || x.like === p.id) ? "<mark>같은 서류?</mark>" : ""}<p>${esc(p.isId ? "신분증" : p.kind === "기타" ? p.file : p.kind)}</p></button>`;
   function drawDocs() {
     const cs = customers(), un = pages.filter((p) => !p.name); $("s3").classList.toggle("has", pages.length > 0); let h = "";
     if (un.length) h += `<div class="cu"><div class="cn"><mark>확인할 서류</mark><small style="padding:4px 0">${un.length}쪽</small></div><div><div class="sg">이름을 못 읽었습니다. ${cs.length ? "모두 보내기" : "눌러서 이름을 적어 주세요"}${cs.map(([n]) => `<button type="button" class="b" data-all="${esc(n)}">${esc(n)}</button>`).join("")}</div><div class="dy" data-n="" data-d=""><div class="dt"></div><div class="ts">${un.map(card).join("")}</div></div></div></div>`;
@@ -144,6 +155,8 @@
       if (ids.length) h += `<div class="dy" data-n="${esc(n)}" data-d="id"><div class="dt" style="padding-left:6px">신분증</div><div class="ts">${ids.map(card).join("")}</div></div>`;
       h += days.map((d) => `<div class="dy" data-n="${esc(n)}" data-d="${d}"><div class="dt"><input data-dp="date" data-dn="${esc(n)}" data-dd="${d}" value="${d}" placeholder="날짜 고르기" aria-label="진료 날짜" autocomplete="off">${d ? "" : '<mark>날짜 확인</mark>'}</div><div class="ts">${ds.filter((p) => p.date === d).map(card).join("")}</div></div>`).join("") + "</div></div>";
     }
+    const lk = likes(); if (lk.length) h = `<div class="cu"><div class="cn"><mark>비슷한 서류</mark><small style="padding:4px 0">${lk.length}쌍</small></div><div class="sg">내용이 거의 같습니다. 눌러서 견주어 보고 필요 없는 쪽을 빼세요${lk.map((p) => `<button type="button" class="b" data-like="${p.id}">${esc([p.name, p.isId ? "신분증" : p.kind, p.date].filter(Boolean).join(" "))}</button>`).join("")}</div></div>` + h;
+    if (outs.length) h += `<div class="cu"><div class="cn"><span class="ol">뺀 서류</span><small>${outs.length}쪽</small></div><div><div class="sg">같은 서류가 또 있어서 PDF에 넣지 않습니다. 누르면 견주어 보고 되돌릴 수 있습니다</div><div class="ts out">${outs.map((p) => card(p).replace('draggable="true" data-p', "data-out")).join("")}</div></div></div>`;
     if (pages.length) h += '<p class="note">틀리게 묶였으면 서류를 끌어 옮기거나, 이름과 날짜를 눌러 고칩니다. 서류를 누르면 크게 보고 돌리거나 뺄 수 있습니다</p>';
     $("groups").innerHTML = h; $("docCnt").textContent = pages.length ? `${cs.length ? `고객 ${cs.length}명, ` : ""}${pages.length}쪽` : ""; $("clearBtn").hidden = !pages.length && !reading;
     $("errs").innerHTML = errs.map((e, i) => `<div class="er"><span>${esc(e)}</span><button type="button" class="tx" data-er="${i}">닫기</button></div>`).join("");
@@ -152,7 +165,7 @@
     const cs = customers(), l = ordered(), fp = l.reduce((s, c) => s + formOf(c).pages, 0), un = pages.filter((p) => !p.name).length; let b = "", s = "", ok = !reading && !building;
     if (!l.length && !pages.length) { b = "보험사를 고르거나 서류를 넣어 주세요"; ok = false; }
     else if (un) { b = `확인할 서류 ${un}쪽이 남았습니다`; s = "이름을 정해야 시작할 수 있습니다"; ok = false; }
-    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; }
+    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; if (outs.length) s += `. 같은 서류 ${outs.length}쪽은 뺌`; if (likes().length) s += `. 비슷한 서류 ${likes().length}쌍은 확인해 주세요`; }
     if (reading) { b = "서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; }
     $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; }
   }
@@ -163,10 +176,10 @@
     if (t.classList.contains("nm")) { const v = t.value.replace(/\s+/g, "").trim(); if (v) pages.forEach((p) => { if (p.name === t.dataset.n) { p.name = v; p.hand = 1; } }); match(); drawAll(); }
   });
   S3.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("nm")) e.target.blur(); });
-  S3.addEventListener("click", (e) => { const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
+  S3.addEventListener("click", (e) => { const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const o = e.target.closest("[data-out],[data-like]"); if (o) return openCmp(+(o.dataset.out || o.dataset.like)); const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
   $("errs").addEventListener("click", (e) => { const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
   $("clearBtn").addEventListener("click", () => { if (building) return; if (pages.length && !confirm("넣은 서류를 화면에서 모두 비울까요? 원래 파일은 그대로 있습니다")) return; clearDocs(); });
-  function clearDocs() { gen++; pages.forEach((p) => URL.revokeObjectURL(p.url)); pages.length = 0; srcs.clear(); errs = []; reading = 0; prog(""); clearDone(); drawAll(); }
+  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = 0; srcs.clear(); errs = []; reading = 0; prog(""); clearDone(); drawAll(); }
   // 끌어서 옮기기(고객·날짜·순서) + 파일 끌어다 놓기
   let dragP = null; const hasF = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
   S3.addEventListener("dragstart", (e) => { const c = e.target.closest("[data-p]"); if (!c) return; dragP = pages.find((p) => p.id === +c.dataset.p); c.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
@@ -220,7 +233,7 @@
     if (b.dataset.x != null) return ed.close();
     if (b.dataset.r) { if (E.isId) E.quad = +b.dataset.r > 0 ? [E.quad[3], E.quad[0], E.quad[1], E.quad[2]] : [E.quad[1], E.quad[2], E.quad[3], E.quad[0]]; else E.rot = (E.rot + +b.dataset.r + 360) % 360; if (E.isId) toast("신분증 방향을 돌렸습니다. 적용하면 보입니다"); else if (E.corner) toast("적용하면 돌아간 모습이 보입니다"); return edDraw(); }
     if (b.dataset.cn != null) { E.corner = !E.corner; if (!E.corner) E.quad = null; return edDraw(); }
-    if (b.dataset.del != null) { URL.revokeObjectURL(p.url); pages.splice(pages.indexOf(p), 1); ed.close(); return drawAll(); }
+    if (b.dataset.del != null) { URL.revokeObjectURL(p.url); pages.splice(pages.indexOf(p), 1); const t = outs.find((x) => x.twin === p.id); if (t) { back(t); outs.forEach((x) => { if (x.twin === p.id) x.twin = t.id; }); toast("빼 두었던 같은 서류를 대신 넣었습니다. 필요 없으면 그것도 빼세요"); } ed.close(); return drawAll(); }
     if (b.dataset.ok != null) {
       const ch = E.isId !== p.isId || E.rot !== p.rot || JSON.stringify(E.quad) !== JSON.stringify(p.quad), k = $("eK").value; b.disabled = true; b.textContent = "정리 중";
       if (p.kind !== k || p.date !== $("eD").value) delete p.ord; p.name = $("eN").value.replace(/\s+/g, ""); p.kind = k; p.date = E.isId ? "" : $("eD").value; p.hand = 1; p.isId = E.isId; p.rot = E.rot; p.quad = E.quad;
@@ -228,6 +241,15 @@
     }
   });
   ed.addEventListener("close", () => { if (E && E.src) E.src.width = 0; E = null; ed.innerHTML = ""; });
+  // ===== 같은 서류 나란히 보기 =====
+  const cmp = $("cmp"); let C = null;
+  function openCmp(id) {
+    if (building || cmp.open) return; const b = [...pages, ...outs].find((p) => p.id === id), a = b && pages.find((p) => p.id === (b.twin || b.like)); if (!a) return; const out = outs.includes(b); C = { a, b, out, u: [a, b].map((p) => URL.createObjectURL(p.out)) };
+    const col = (p, i, t) => `<div><div class="ct"><b>${t}</b><span title="${esc(p.file)}">${esc(p.file)}</span></div><div class="ci"><img src="${C.u[i]}" alt="${esc(p.file)}"></div>${out ? "" : `<button type="button" class="b" data-rm="${i}">이 서류 빼기</button>`}</div>`;
+    cmp.innerHTML = `<div class="dh"><h2>${out ? "같은 서류" : "같은 서류인지 확인"}</h2><button type="button" class="b" data-x>닫기</button></div><div class="cg">${col(a, 0, out ? "넣는 서류" : "서류 1")}${col(b, 1, out ? "뺀 서류" : "서류 2")}</div><div class="cf">${out ? '<button type="button" class="b" data-bk>뺀 서류도 넣기</button>' : '<button type="button" class="b" data-both>다른 서류라 둘 다 넣기</button>'}</div>`; cmp.showModal();
+  }
+  cmp.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !C) return; const d = b.dataset; if (d.rm != null) drop(...(+d.rm ? [C.b, C.a] : [C.a, C.b])); else if (d.bk != null) back(C.b); else if (d.both != null) delete C.b.like; cmp.close(); drawAll(); });
+  cmp.addEventListener("close", () => { if (C) C.u.forEach((u) => URL.revokeObjectURL(u)); C = null; cmp.innerHTML = ""; });
   $("helpBtn").addEventListener("click", () => $("help").showModal()); $("help").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) $("help").close(); });
 
   // ===== 4. 시작: 고객마다 PDF 하나 =====

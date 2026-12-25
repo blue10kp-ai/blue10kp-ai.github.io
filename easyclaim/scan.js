@@ -294,8 +294,33 @@
     const ls = lines(words || []), all = ls.map((l) => l.t).join("\n"); let kind = "기타", at = 1e9;
     for (const [k, re] of KIND) { const m = re.exec(all); if (m) { const ln = all.slice(0, m.index).split("\n").length; const v = ln + (k === "처방전" || k === "검사결과" || k === "신분증" ? 4 : 0); if (v < at) { at = v; kind = k; } } }
     if (kind === "신분증" && all.length > 400) kind = "기타";
-    return { kind, name: kind === "신분증" ? idName(ls) : (names(ls)[0] || [""])[0], date: kind === "신분증" ? "" : dates(ls, now), text: ls.map((l) => l.t).join("\n") };
+    return { kind, name: kind === "신분증" ? idName(ls) : (names(ls)[0] || [""])[0], date: kind === "신분증" ? "" : dates(ls, now), text: ls.map((l) => l.t).join("\n"), nums: numsOf(words || []), good: good(words || []) };
   }
 
-  g.Scan = { tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
+  // ---- 같은 서류 찾기 ----
+  const numsOf = (words) => words.flatMap((w) => (w.text.match(/\d[\d,.\-]*\d/g) || []).map((v) => v.replace(/\D/g, ""))).filter((v) => v.length > 2).sort();
+  const SW = 1080, SH = 1527;
+  function sig(c) { const o = canvas(SW, SH, "#fff"), x = ctx(o); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, SW, SH); return { r: c.width / c.height, a: grayOf(x.getImageData(0, 0, SW, SH).data, SW * SH) }; }
+  // 같은 그림인지: 12픽셀 칸을 반씩 겹쳐 견주어 한 칸이라도 다르면 다른 그림. 잰 값: 다시 저장한 사진 3.6, 숫자 한 자(8→3) 다름 25
+  function sameImg(p, q) {
+    if (!p || !q || Math.abs(p.r / q.r - 1) > 0.01) return false; const N = 12; let ink = 0;
+    for (let y = 0; y + N <= SH; y += N / 2) for (let x = 0; x + N <= SW; x += N / 2) { let d = 0, k = 0; for (let v = y; v < y + N; v++) for (let u = x; u < x + N; u++) { const i = v * SW + u; d += Math.abs(p.a[i] - q.a[i]); if (p.a[i] < 170) k++; } if (d > N * N * 7) return false; if (k) ink++; }
+    return ink > 20;
+  }
+  const grams = (t) => { const m = new Map(), s = t.replace(/\s/g, ""); for (let i = 0; i + 1 < s.length; i++) { const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return [m, Math.max(0, s.length - 1)]; };
+  function dice(a, b) { const [m, x] = grams(a), [n, y] = grams(b); let c = 0; m.forEach((v, k) => { c += Math.min(v, n.get(k) || 0); }); return x + y ? (2 * c) / (x + y) : 0; }
+  function common(a, b) { let i = 0, j = 0, c = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { c++; i++; j++; } else if (a[i] < b[j]) i++; else j++; } return c; }
+  // 두 쪽 견주기 → "same"(확실) / "like"(사람이 볼 것) / "". 이름·날짜·종류가 서로 다르게 읽혔으면 그림이 같을 때만 같은 서류
+  function twin(p, q) {
+    if (p.isId !== q.isId) return ""; if (sameImg(p.sig, q.sig)) return "same"; const a = p.text || "", b = q.text || "";
+    if ((p.name && q.name && p.name !== q.name) || p.kind !== q.kind) return "";
+    if (p.isId) return p.name && p.name === q.name && ["주민등록증", "운전면허", "외국인등록"].some((k) => a.includes(k) && b.includes(k)) ? "like" : "";
+    if (p.date && q.date && p.date !== q.date) return ""; const n = p.nums || [], m = q.nums || [];
+    if (p.words && q.words) return a.replace(/\s/g, "") === b.replace(/\s/g, "") ? "same" : ""; // 글자가 들어 있는 PDF끼리는 글자가 정확하다
+    const c = common(n, m), all = Math.max(n.length, m.length), d = dice(a, b);
+    if (p.name && p.name === q.name && p.date && p.date === q.date && all >= 6 && c === n.length && c === m.length && d > 0.9) return "same";
+    return all >= 4 ? (c / all >= 0.7 && d > 0.7 ? "like" : "") : a.length > 60 && b.length > 60 && d > 0.85 ? "like" : "";
+  }
+
+  g.Scan = { sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
 })(window);
