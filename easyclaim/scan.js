@@ -322,5 +322,16 @@
     return all >= 4 ? (c / all >= 0.7 && d > 0.7 ? "like" : "") : a.length > 60 && b.length > 60 && d > 0.85 ? "like" : "";
   }
 
-  g.Scan = { sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
+  // 무슨 일로 치료받았는지 한 줄. 서류에 적힌 것만: 진단명 칸 → 질병분류기호 → 병·치료 낱말 → 진료과. sure = 병 이름이나 기호까지 읽힘
+  const ICD = [["A00", "감염병"], ["C00", "암"], ["D00", "양성종양·혈액 질환"], ["E00", "당뇨·내분비 질환"], ["F00", "정신건강 질환"], ["G00", "신경계 질환"], ["H00", "눈 질환"], ["H60", "귀 질환"], ["I00", "심장·혈관 질환"], ["J00", "호흡기 질환"], ["K00", "치과 질환"], ["K20", "소화기 질환"], ["L00", "피부 질환"], ["M00", "관절·근육 질환"], ["M40", "척추 질환"], ["M60", "관절·근육 질환"], ["N00", "비뇨·여성 질환"], ["O00", "임신·출산"], ["P00", "신생아 질환"], ["Q00", "선천 질환"], ["R00", "증상 진료"], ["S00", "머리·얼굴 부상"], ["S10", "목 부상"], ["S20", "가슴 부상"], ["S30", "허리·배 부상"], ["S40", "어깨·팔 부상"], ["S60", "손목·손 부상"], ["S70", "다리 부상"], ["S80", "무릎·다리 부상"], ["S90", "발목·발 부상"], ["T00", "부상"], ["T20", "화상"], ["T36", "중독·부작용"], ["V00", "교통사고"], ["W00", "사고 부상"], ["Z00", "검진·상담"]];
+  const WORD = /교통사고|낙상|골절|염좌|타박상|열상|화상|추간판탈출증?|디스크|백내장|녹내장|용종|폐렴|기관지염|독감|인플루엔자|장염|위염|대상포진|담석증?|요로결석|충수염|맹장염|탈장|치핵|당뇨병?|고혈압|뇌경색|뇌출혈|협심증|심근경색증?|도수치료|체외충격파|임플란트|제왕절개/g;
+  const DEPT = /정형외과|신경외과|재활의학과|마취통증의학과|흉부외과|성형외과|이비인후과|소아청소년과|산부인과|비뇨의학과|비뇨기과|피부과|가정의학과|신경과|정신건강의학과|응급의학과|안과|치과|한의원|한방병원|내과|외과/;
+  function treat(p) {
+    const ls = (p.text || "").split("\n"), end = /[A-Z]\d{2}|주민|생년|진단일|발병|진료|연월일|환자|성명|주소|병록|등록|분류|기호|코드|상기|위와|\d{4}/;
+    for (let i = 0; i < ls.length; i++) { const m = /(?:진단명|상병명|주상병|병명)(.*)/.exec(ls[i]); if (!m) continue; for (const t of [m[1], ls[i + 1] || ""]) { const n = t.replace(/^[^가-힣A-Z]+/, "").split(end)[0].replace(/[^가-힣A-Za-z,·()]+$/, "").slice(0, 25); if ((n.match(/[가-힣]/g) || []).length > 1) return { t: n, sure: true }; } }
+    if (!/영수증|세부내역/.test(p.kind)) for (let i = 0; i < ls.length; i++) if (/상병|질병|분류기호|진단명|병명/.test(ls[i])) { const m = /(?:^|[^A-Za-z0-9])([A-TV-Z]\d{2})(?:\.?\d{1,2})?(?!\d)/.exec(" " + ls[i].replace(/^.*?(상병|질병|분류기호|진단명|병명)/, "") + " " + (ls[i + 1] || "")); if (m) { const r = ICD.filter((x) => x[0] <= m[1]).pop(); if (r) return { t: r[1], sure: true }; } }
+    const w = [...new Set((p.text || "").match(WORD) || [])]; if (w.length) return { t: w.slice(0, 2).join("·"), sure: false };
+    const d = DEPT.exec(p.text || ""); return d ? { t: d[0] + " 진료", sure: false } : null;
+  }
+  g.Scan = { treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
 })(window);

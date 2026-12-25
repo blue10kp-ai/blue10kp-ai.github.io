@@ -11,16 +11,16 @@
   const msg = (t, bad) => { $("gMsg").textContent = t; $("gMsg").classList.toggle("err", !!bad); }, btns = (on, other) => { $("gBtn").hidden = !on; $("gOther").hidden = !(on && other); };
   let opened = false, session = null;
   async function call(o) { const r = await fetch(API, { method: "POST", body: JSON.stringify(o), headers: { "Content-Type": "text/plain;charset=utf-8" } }); if (!r.ok) throw new Error("NET"); return r.json(); }
-  const WHY = { wait: "허용을 기다리는 계정입니다. 관리자가 허용하면 열립니다", block: "사용이 막힌 계정입니다", token: "로그인이 끝났습니다. 다시 로그인해 주세요", login: "로그인이 끝났습니다. 다시 로그인해 주세요", gone: "보관된 파일이 없습니다", addr: "이메일 주소를 확인해 주세요", quota: "오늘 보낼 수 있는 이메일을 다 썼습니다. 내일 다시 보내 주세요", big: "파일이 커서(18MB 넘음) 이메일로 보낼 수 없습니다", error: "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요" };
+  const WHY = { wait: "허용을 기다리는 계정입니다. 관리자가 허용하면 열립니다", block: "사용이 막힌 계정입니다", token: "로그인이 끝났습니다. 다시 로그인해 주세요", login: "로그인이 끝났습니다. 다시 로그인해 주세요", gone: "보관된 파일이 없습니다", addr: "이메일 주소를 확인해 주세요", quota: "오늘 보낼 수 있는 이메일을 다 썼습니다. 내일 다시 보내 주세요", big: "파일이 커서(18MB 넘음) 이메일로 보낼 수 없습니다", aioff: "관리자가 AI 읽기를 꺼 두었습니다", error: "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요" };
   const load = (s) => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.body.append(e); });
   async function open(o) {
-    window.__set = o.set; window.__email = o.email; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); $("gate").hidden = true; $("app").hidden = false; $("who").textContent = "로그아웃"; $("who").title = email; $("adBtn").hidden = !o.admin;
-    if (!opened) { opened = true; const v = document.querySelector('meta[name="app-version"]').content; try { for (const f of ["datepick.js", "scan.js", "mine.js", "app.js"].concat(o.admin ? "admin.js" : [])) await load(f + "?v=" + v); } catch (e) { $("app").hidden = true; $("gate").hidden = false; msg("화면을 불러오지 못했습니다. 새로고침해 주세요", true); } }
+    window.__set = o.set; window.__ai = !!o.ai; window.__email = o.email; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); $("gate").hidden = true; $("app").hidden = false; $("who").textContent = "로그아웃"; $("who").title = email; $("adBtn").hidden = !o.admin;
+    if (!opened) { opened = true; const v = document.querySelector('meta[name="app-version"]').content; try { for (const f of ["datepick.js", "클로드AI.js", "scan.js", "mine.js", "app.js"].concat(o.admin ? "admin.js" : [])) await load(f + "?v=" + v); } catch (e) { $("app").hidden = true; $("gate").hidden = false; msg("화면을 불러오지 못했습니다. 새로고침해 주세요", true); } }
   }
   function shut(t, bad) { session = null; put(ME, null); if (opened) { location.reload(); return; } $("app").hidden = true; $("gate").hidden = false; msg(t || "", bad); btns(true, bad); }
   async function enter(token) { // 구글 출입증 → 시트에서 허용 확인 → 열쇠
     msg("확인 중"); btns(false); let r; try { r = await call({ a: "login", token }); } catch (e) { msg("인터넷 연결을 확인하고 다시 눌러 주세요", true); return btns(true); }
-    if (r.ok) return open({ email: r.email, key: r.key, exp: r.exp, admin: r.admin, set: r.set }); put(ME, null); msg((r.email ? r.email + "\n" : "") + (WHY[r.why] || WHY.error), true); btns(true, true); return r;
+    if (r.ok) return open({ email: r.email, key: r.key, exp: r.exp, admin: r.admin, ai: r.ai, set: r.set }); put(ME, null); msg((r.email ? r.email + "\n" : "") + (WHY[r.why] || WHY.error), true); btns(true, true); return r;
   }
   function am6() { const g = get(G); if (g && (g.login || g.exp - 3600000) < six()) { put(G, null); put(AM, day()); } }
   function login(pick) {
@@ -36,6 +36,15 @@
       }
     }).requestAccessToken();
   }
+  // AI 서버에 보낼 구글 토큰(한 시간짜리). 남아 있으면 그대로, 끝났으면 로그인한 계정으로 다시 받음(누른 자리에서 불러야 창이 안 막힘)
+  let tk = null;
+  window.googleToken = (quiet) => new Promise((ok, no) => {
+    const g = get(G), me = session && session.email, live = [tk, g].find((x) => x && x.token && x.email === me && x.exp > Date.now() + 120000); if (live) return ok(live.token); if (quiet) return no(new Error("TAP"));
+    if (!(window.google && google.accounts && google.accounts.oauth2)) return no(new Error("구글 로그인을 불러오지 못했습니다. 새로고침해 주세요"));
+    google.accounts.oauth2.initTokenClient({ client_id: CLIENT, scope: SCOPE, include_granted_scopes: true, hint: me, prompt: "",
+      error_callback: (e) => no(new Error(e && e.type === "popup_failed_to_open" ? "구글 확인 창이 막혔습니다. 팝업을 허용해 주세요" : "구글 확인을 마치지 못했습니다")),
+      callback: (r) => { if (!r || r.error || !r.access_token) return no(new Error("구글 확인을 마치지 못했습니다")); tk = { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, email: me }; ok(tk.token); } }).requestAccessToken();
+  });
   $("gBtn").addEventListener("click", () => login(false)); $("gOther").addEventListener("click", () => login(true));
   $("who").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 보험사가 사라집니다. 모든 앱에서 로그아웃할까요?")) return; } else if (!confirm("모든 앱에서 로그아웃됩니다")) return; window.__leave = true; put(G, null); shut(); });
   // 사용 기록: 시작은 바로 적혀야 진행하고, 결과는 못 보내면 이 PC에 잠깐 두었다가 다시 보냄
@@ -58,13 +67,13 @@
   };
   async function check() { // 6시가 지났거나 허용이 풀렸으면 닫음(작업 중에는 끝날 때까지 기다림)
     if (!session || (window.__busy && window.__busy())) return; if (session.exp <= Date.now()) { am6(); return shut(); }
-    try { const r = await call({ a: "check", key: session.key }); if (!r.ok && r.why !== "error") return shut(WHY[r.why], true); flush(); } catch (e) { /* 연결이 끊긴 것은 그대로 둠 */ }
+    try { const r = await call({ a: "check", key: session.key }); if (!r.ok && r.why !== "error") return shut(WHY[r.why], true); if (r.ok) window.__ai = !!r.ai; flush(); } catch (e) { /* 연결이 끊긴 것은 그대로 둠 */ }
   }
   let ck = Date.now(); setInterval(() => { if (session && (session.exp <= Date.now() || Date.now() - ck > 600000)) { ck = Date.now(); check(); } }, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ck > 60000) { ck = Date.now(); check(); } });
   (async () => {
     if (!/^(https:|\/)/.test(API)) { btns(false); return msg("준비 중입니다. 곧 로그인할 수 있습니다"); } // 서버 주소를 넣기 전
     am6(); btns(false); const s = get(ME), g = get(G);
-    if (s && s.key && s.exp > Date.now()) { try { const r = await call({ a: "check", key: s.key }); if (r.ok) { await open({ ...s, admin: r.admin, set: r.set }); return flush(); } put(ME, null); if (r.why === "wait" || r.why === "block") { msg(s.email + "\n" + WHY[r.why], true); return btns(true, true); } } catch (e) { msg("인터넷 연결을 확인하고 새로고침해 주세요", true); return btns(true); } }
+    if (s && s.key && s.exp > Date.now()) { try { const r = await call({ a: "check", key: s.key }); if (r.ok) { await open({ ...s, admin: r.admin, ai: r.ai, set: r.set }); return flush(); } put(ME, null); if (r.why === "wait" || r.why === "block") { msg(s.email + "\n" + WHY[r.why], true); return btns(true, true); } } catch (e) { msg("인터넷 연결을 확인하고 새로고침해 주세요", true); return btns(true); } }
     if (g && g.token && g.exp > Date.now() + 120000) { await enter(g.token); return flush(); }
     msg(""); btns(true);
   })();
