@@ -1,0 +1,314 @@
+{
+ "ratio": 2.9127182044887783,
+ "forms": [
+  {
+   "name": "ABL생명",
+   "file": "forms/01.pdf",
+   "pages": 5,
+   "box": {
+    "x": 288.7,
+    "y": 7.3,
+    "w": 190.5
+   },
+   "md5": "4b295138193e9032009a5443035caeb1"
+  },
+  {
+   "name": "AIA생명",
+   "file": "forms/02.pdf",
+   "pages": 4,
+   "box": {
+    "x": 425.6,
+    "y": 4.5,
+    "w": 195.8
+   },
+   "md5": "1da6d8b41d4d3d580697abb349ae5a49"
+  },
+  {
+   "name": "DB생명",
+   "file": "forms/03.pdf",
+   "pages": 4,
+   "box": {
+    "x": 366.9,
+    "y": 108.3,
+    "w": 125.2
+   },
+   "md5": "dd85150f356a8d65cee2f9e567764782"
+  },
+  {
+   "name": "DB손해보험",
+   "file": "forms/04.pdf",
+   "pages": 6,
+   "box": {
+    "x": 374.7,
+    "y": 7.3,
+    "w": 142.9
+   },
+   "md5": "254520b8c907d52dd02e1331be27cb84"
+  },
+  {
+   "name": "KB손해보험",
+   "file": "forms/05.pdf",
+   "pages": 4,
+   "box": {
+    "x": 398,
+    "y": 30,
+    "w": 136.9
+   },
+   "md5": "ee1ff114b0356f6d32e5b59dee6acd47"
+  },
+  {
+   "name": "NH농협생명",
+   "file": "forms/06.pdf",
+   "pages": 4,
+   "box": {
+    "x": 398.4,
+    "y": 22.2,
+    "w": 125.6
+   },
+   "md5": "f69afcb43fdf3f033fb48d856e30481a"
+  },
+  {
+   "name": "NH농협손해보험",
+   "file": "forms/07.pdf",
+   "pages": 4,
+   "box": {
+    "x": 356.7,
+    "y": 55.3,
+    "w": 202.4
+   },
+   "md5": "c4edcfa2cb88b8495873cd8a66e33ae2"
+  },
+  {
+   "name": "교보생명",
+   "file": "forms/08.pdf",
+   "pages": 5,
+   "box": {
+    "x": 270,
+    "y": 18.1,
+    "w": 150.6
+   },
+   "md5": "0c55ae279159d88f777d6e29f4c56ab8"
+  },
+  {
+   "name": "동양생명",
+   "file": "forms/09.pdf",
+   "pages": 3,
+   "box": {
+    "x": 371,
+    "y": 25,
+    "w": 163.2
+   },
+   "md5": "19613afacdf03b615b8a4fdfbbfa18de"
+  },
+  {
+   "name": "라이나생명",
+   "file": "forms/10.pdf",
+   "pages": 4,
+   "box": {
+    "x": 368.7,
+    "y": 7.3,
+    "w": 119
+   },
+   "md5": "92c54dc1ee7c4e1189963802d4e7a7f2"
+  },
+  {
+   "name": "롯데손해보험",
+   "file": "forms/11.pdf",
+   "pages": 5,
+   "box": {
+    "x": 294.7,
+    "y": 7.3,
+    "w": 208.2
+   },
+   "md5": "af55278f0a0dd8e60312cd914e6baf7e"
+  },
+  {
+   "name": "메리츠화재",
+   "file": "forms/12.pdf",
+   "pages": 4,
+   "box": {
+    "x": 214,
+    "y": 7.3,
+    "w": 238
+   },
+   "md5": "934deb9b58b68d1f2dc9e63b851b103a"
+  },
+  {
+   "name": "메트라이프생명",
+   "file": "forms/13.pdf",
+   "pages": 3,
+   "box": {
+    "x": 376,
+    "y": 11.4,
+    "w": 181.5
+   },
+   "md5": "e1dd0327abcb18f270ada67b56dffdc7"
+  },
+  {
+   "name": "미래에셋생명",
+   "file": "forms/14.pdf",
+   "pages": 4,
+   "box": {
+    "x": 259.3,
+    "y": 7.3,
+    "w": 238.1
+   },
+   "md5": "5aee747299f0668e005811f76cd22e33"
+  },
+  {
+   "name": "삼성생명",
+   "file": "forms/15.pdf",
+   "pages": 8,
+   "box": {
+    "x": 321.5,
+    "y": 31.8,
+    "w": 146.5
+   },
+   "md5": "b94c36b36381045ad1ea6c83510819bc"
+  },
+  {
+   "name": "삼성화재",
+   "file": "forms/16.pdf",
+   "pages": 9,
+   "box": {
+    "x": 226.2,
+    "y": 37.8,
+    "w": 246.4
+   },
+   "md5": "5df0d97c0fe2a46a5b7c8e3abb478e81"
+  },
+  {
+   "name": "신한EZ손해보험",
+   "file": "forms/17.pdf",
+   "pages": 5,
+   "box": {
+    "x": 307.3,
+    "y": 7.3,
+    "w": 216
+   },
+   "md5": "be3238875676495f9dbcefb65f0aac38"
+  },
+  {
+   "name": "신한라이프",
+   "file": "forms/18.pdf",
+   "pages": 3,
+   "box": {
+    "x": 407.2,
+    "y": 7.1,
+    "w": 136.6
+   },
+   "md5": "ce7016b83163b779398c4a027e728a55"
+  },
+  {
+   "name": "예별손해보험(MG)",
+   "file": "forms/19.pdf",
+   "pages": 5,
+   "box": {
+    "x": 391.1,
+    "y": 15.8,
+    "w": 138.4
+   },
+   "md5": "55adf5793ca93327bf3749110b5a2fb5"
+  },
+  {
+   "name": "처브라이프생명",
+   "file": "forms/20.pdf",
+   "pages": 5,
+   "box": {
+    "x": 397.1,
+    "y": 32,
+    "w": 129
+   },
+   "md5": "d975776ce0591d2d40784ea9a644e117"
+  },
+  {
+   "name": "푸본현대생명",
+   "file": "forms/21.pdf",
+   "pages": 5,
+   "box": {
+    "x": 364.7,
+    "y": 7.3,
+    "w": 214.3
+   },
+   "md5": "fcdc15b84c83202b5710843b0bc240ce"
+  },
+  {
+   "name": "하나생명",
+   "file": "forms/22.pdf",
+   "pages": 7,
+   "box": {
+    "x": 208.7,
+    "y": 7.3,
+    "w": 238.1
+   },
+   "md5": "b06c3512c7eb1be5cdde428634e819fb"
+  },
+  {
+   "name": "하나손해보험",
+   "file": "forms/23.pdf",
+   "pages": 6,
+   "box": {
+    "x": 309,
+    "y": 13,
+    "w": 166.6
+   },
+   "md5": "b1a6a449784cb11a13599b9306c2f990"
+  },
+  {
+   "name": "한화생명",
+   "file": "forms/24.pdf",
+   "pages": 2,
+   "box": {
+    "x": 284.7,
+    "y": 7.3,
+    "w": 238
+   },
+   "md5": "51a8c8676da3135b37b98eac87bcda72"
+  },
+  {
+   "name": "한화손해보험",
+   "file": "forms/25.pdf",
+   "pages": 3,
+   "box": {
+    "x": 215.3,
+    "y": 7.3,
+    "w": 238.1
+   },
+   "md5": "939e766d3d537cd5d5340592a7359f04"
+  },
+  {
+   "name": "현대해상",
+   "file": "forms/26.pdf",
+   "pages": 4,
+   "box": {
+    "x": 319.3,
+    "y": 7.3,
+    "w": 178.6,
+    "alpha": 0.45
+   },
+   "md5": "db6a1ee43aa9b053b3f7abb3828b4117"
+  },
+  {
+   "name": "흥국생명",
+   "file": "forms/27.pdf",
+   "pages": 5,
+   "box": {
+    "x": 98.0,
+    "y": 12.0,
+    "w": 118.0
+   },
+   "md5": "f3a80a9cc757003fea13e7cc8777d14e"
+  },
+  {
+   "name": "흥국화재",
+   "file": "forms/28.pdf",
+   "pages": 3,
+   "box": {
+    "x": 358.5,
+    "y": 49.8,
+    "w": 140.3
+   },
+   "md5": "d2aaccff0f23ae27d549eff1db91cc15"
+  }
+ ]
+}

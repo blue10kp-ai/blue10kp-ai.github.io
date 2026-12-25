@@ -1,0 +1,282 @@
+/* 쉽다보험금청구 app.js — 이름·연락처·고정·사용 횟수만 이 PC(localStorage)에 저장, 사용 기록(고객 이름·보험사·쪽수)과 만든 PDF는 auth.js의 Usage로 관리자 드라이브에 남김 */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id), S = window.Scan, KEY = "easyclaim.v1";
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // 설정은 로그인한 사람마다: 서버(관리자 드라이브 허용계정.json)에 두어 다른 PC에서도 불러오고, 이 PC에도 사본. 아직 못 보낸 것이 있으면 이 PC 것이 먼저
+  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del) });
+  let loc = null; try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
+  let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT;
+  const keepLoc = (dirty) => { try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
+  const push = async () => { const t = JSON.stringify(set); try { await Usage.ask({ a: "set", set }); if (t === JSON.stringify(set)) keepLoc(0); } catch (e) { console.warn("설정 저장", e); } };
+  const save = () => { keepLoc(1); clearTimeout(sT); sT = setTimeout(push, 1200); }; if (loc && loc.dirty) save(); else keepLoc(0);
+  let tT; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tT); tT = setTimeout(() => { t.hidden = true; }, 3500); }
+
+  // ===== 1. 내 정보 =====
+  const phoneFmt = (v) => { const d = v.replace(/\D/g, "").slice(0, 12); if (/^02/.test(d)) return d.replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3"); if (/^050/.test(d)) return d.replace(/^(\d{4})(\d{3,4})(\d{4})$/, "$1-$2-$3"); return d.length < 4 ? d : d.length < 8 ? d.replace(/^(\d{3})(\d+)$/, "$1-$2") : d.replace(/^(\d{3})(\d{3,4})(\d{4})\d*$/, "$1-$2-$3"); };
+  const boxLines = () => ["서류 보완 및 기타문의 시", `${set.name || "이름"}FC(${set.phone || "연락처"})에게`, "반드시 먼저 연락주세요 ^^"];
+  const drawBoxPv = () => { $("boxPv").innerHTML = boxLines().map(esc).join("<br>"); };
+  $("myName").value = set.name; $("myPhone").value = set.phone; drawBoxPv();
+  $("delSrc").checked = set.del;
+  $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("PDF가 저장되면 넣은 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
+  $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); e.target.classList.remove("need"); save(); drawBoxPv(); });
+  $("myPhone").addEventListener("input", (e) => { const f = phoneFmt(e.target.value); if (e.target.selectionStart === e.target.value.length) e.target.value = f; set.phone = f; e.target.classList.remove("need"); save(); drawBoxPv(); });
+  $("myPhone").addEventListener("change", (e) => { e.target.value = set.phone; });
+
+  // ===== 2. 보험사 =====
+  let F = { ratio: 2.9127, forms: [] }; const picked = new Set(), formOf = (c) => F.forms.find((f) => f.name === c);
+  const PIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2h5M6.5 2v4L4 9h8L9.5 6V2M8 9v5"/></svg>';
+  function groupsOf() {
+    const all = F.forms.map((f) => f.name), pins = set.pins.filter((c) => all.includes(c)), ko = (a, b) => a.localeCompare(b, "ko");
+    const used = all.filter((c) => set.use[c] > 0 && !pins.includes(c)).sort((a, b) => set.use[b] - set.use[a] || ko(a, b)).slice(0, 8);
+    return [["고정", pins], ["자주 사용", used], [pins.length || used.length ? "나머지" : "전체", all.filter((c) => !pins.includes(c) && !used.includes(c)).sort(ko)]].filter((g) => g[1].length);
+  }
+  const ordered = () => groupsOf().flatMap((g) => g[1]).filter((c) => picked.has(c));
+  function drawCos() {
+    $("cos").innerHTML = groupsOf().map(([t, l]) => `<h3>${t}</h3><div class="g">${l.map((c) => { const p = set.pins.includes(c); return `<div class="c${picked.has(c) ? " on" : ""}"><label><input type="checkbox" data-co="${esc(c)}"${picked.has(c) ? " checked" : ""}>${esc(c)}</label><button type="button" class="pin${p ? " y" : ""}" data-pin="${esc(c)}" aria-pressed="${p}" title="${p ? "고정 풀기" : "맨 위에 고정"}" aria-label="${esc(c)} ${p ? "고정 풀기" : "맨 위에 고정"}">${PIN}</button></div>`; }).join("")}</div>`).join("");
+    $("coCnt").textContent = picked.size ? `${picked.size}곳 고름` : `${F.forms.length}곳`;
+  }
+  $("cos").addEventListener("change", (e) => { const c = e.target.dataset.co; if (!c) return; if (e.target.checked) { picked.add(c); formPages(c).catch(() => {}); } else picked.delete(c); e.target.closest(".c").classList.toggle("on", e.target.checked); $("coCnt").textContent = picked.size ? `${picked.size}곳 고름` : `${F.forms.length}곳`; drawSum(); });
+  $("cos").addEventListener("click", (e) => { const b = e.target.closest("[data-pin]"); if (!b) return; const c = b.dataset.pin; set.pins = set.pins.includes(c) ? set.pins.filter((x) => x !== c) : set.pins.concat(c); save(); drawCos(); const n = $("cos").querySelector(`[data-pin="${CSS.escape(c)}"]`); if (n) n.focus({ preventScroll: true }); });
+  // 청구서 쪽 그림: 체크하는 순간 뒤에서 미리 만들어 둠(시작을 누르면 바로 묶게). 한 번에 하나씩
+  const fc = new Map(); let chain = Promise.resolve();
+  function formPages(c) {
+    if (fc.has(c)) return fc.get(c);
+    const p = chain.then(async () => {
+      const f = formOf(c), pdf = await S.openPdf(await formFile(f)), out = [];
+      try { for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), v = await S.pdfPage(pg, 300, 3600); out.push({ jpg: await grayJpg(v.canvas, 0.72), w: v.w, h: v.h }); v.canvas.width = 0; pg.cleanup(); } } finally { pdf.destroy(); }
+      if (f.pages !== out.length) { f.pages = out.length; drawSum(); } return out;
+    });
+    chain = p.catch(() => {}); fc.set(c, p); p.catch(() => fc.delete(c)); return p;
+  }
+  // 양식 파일: 앱에 든 것이 기본. 신한FC에서 바뀐 것(md5가 다름)은 서버에서 받아 이 PC에 두고 씀
+  async function formFile(f) {
+    if (!f.fresh) { const r = await fetch(f.file); if (!r.ok) throw new Error(`${f.name} 청구서를 받지 못했습니다`); return r.arrayBuffer(); }
+    const k = "form:" + f.name, old = await Folder.kv(k).catch(() => null); if (old && old.md5 === f.md5) return old.buf;
+    const r = await Usage.ask({ a: "form", name: f.name }), buf = Uint8Array.from(atob(r.data), (x) => x.charCodeAt(0)).buffer; Folder.kv(k, { md5: r.md5, buf }).catch(() => {}); return buf;
+  }
+  let fDay = "", fRun = null;
+  function newForms() { // 하루 한 번 신한FC 양식과 맞춤
+    const d = new Date().toDateString(); if (fDay === d) return Promise.resolve(); if (fRun) return fRun;
+    return (fRun = Usage.ask({ a: "forms" }).then(({ forms: o }) => {
+      fDay = d; F.ratio = o.ratio || F.ratio; const by = new Map(F.forms.map((f) => [f.name, f])); let ch = 0;
+      F.forms = o.list.map((n) => { const f = by.get(n.name) || { name: n.name, pages: 0, md5: "" }; f.box = n.box; if (f.md5 !== n.md5) { f.md5 = n.md5; f.fresh = 1; fc.delete(n.name); ch++; } return f; });
+      for (const c of picked) if (!formOf(c)) picked.delete(c); if (ch || F.forms.length !== by.size) { picked.forEach((c) => formPages(c).catch(() => {})); } drawCos(); drawSum();
+    }).catch((e) => console.warn("양식 확인", e)).finally(() => { fRun = null; }));
+  }
+  async function grayJpg(c, q) {
+    const x = S.ctx(c), im = x.getImageData(0, 0, c.width, c.height), a = S.grayOf(im.data, c.width * c.height); for (let i = 0, j = 0; i < a.length; i++, j += 4) im.data[j] = im.data[j + 1] = im.data[j + 2] = a[i]; x.putImageData(im, 0, 0);
+    return new Uint8Array(await (await S.toBlob(c, "image/jpeg", q)).arrayBuffer());
+  }
+  async function boxPng(alpha) {
+    const W = 1168, H = 401, c = S.canvas(W, H), x = c.getContext("2d"), fam = "'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif", L = boxLines();
+    x.fillStyle = `rgba(255,255,255,${alpha == null ? 1 : alpha})`; x.fillRect(0, 0, W, H); x.strokeStyle = "#000"; x.lineWidth = 12; x.strokeRect(14, 14, W - 28, H - 28); x.fillStyle = "#000"; x.textAlign = "center"; x.textBaseline = "middle";
+    L.forEach((t, i) => { let s = 86; x.font = `${s}px ${fam}`; while (s > 36 && x.measureText(t).width > 1070) { s -= 2; x.font = `${s}px ${fam}`; } x.fillText(t, W / 2, [105, 203, 301][i]); });
+    return new Uint8Array(await (await S.toBlob(c, "image/png")).arrayBuffer());
+  }
+
+  // ===== 3. 서류 =====
+  // page = { id, file, src:Blob(처음 그림), rot, quad, out:Blob(정리한 그림), url, w, h, name, date, kind, isId, read }
+  const pages = []; let seq = 0, reading = 0, building = false, queue = Promise.resolve(), errs = [], gen = 0;
+  const other = (n) => pages.map((p) => p.name).filter((v, i, a) => v && a.indexOf(v) === i && v !== n);
+  const tick = () => new Promise((r) => { const m = new MessageChannel(); m.port1.onmessage = () => r(); m.port2.postMessage(0); });
+  const prog = (t) => { $("prog").hidden = !t; $("prog").textContent = t || ""; };
+  // srcs: 넣은 원본 파일마다 { h: 파일 핸들(지울 때 씀), n: 읽은 쪽 수, bad } — 핸들을 못 받은 파일은 지울 수 없음
+  const srcs = new Map();
+  async function dropSrc() { // 모든 쪽이 PDF에 들어간 원본만 지움
+    let n = 0, no = 0; for (const [f, o] of srcs) { if (o.gone) continue; if (o.bad || o.n === 0 || pages.filter((p) => p.from === f).length !== o.n) { no++; continue; } try { if (!o.h || !o.h.remove) throw new Error("핸들 없음"); if ((await o.h.queryPermission({ mode: "readwrite" })) !== "granted" && (await o.h.requestPermission({ mode: "readwrite" })) !== "granted") throw new Error("허용 안 함"); await o.h.remove(); o.gone = 1; n++; } catch (e) { console.warn("원본 삭제", f.name, e); no++; } } return [n, no];
+  }
+  function addFiles(list, hs) {
+    const fs = [...list]; fs.forEach((f, i) => srcs.set(f, { h: hs && hs[i], n: 0 })); if (!fs.length) return; reading += fs.length; const my = gen; drawAll();
+    fs.forEach((f) => { queue = queue.then(() => (my === gen ? readFile(f, my) : null)).catch((e) => { console.warn(e); if (srcs.has(f)) srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }).then(() => { if (my === gen) { reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: set.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "" }] }); } drawAll(); } }); });
+  }
+  async function readFile(f, my) {
+    prog(`${f.name} 여는 중`);
+    for await (const v of S.filePages(f)) {
+      if (my !== gen) return; const lab = v.of > 1 ? `${f.name} ${v.no}/${v.of}쪽` : f.name; prog(`${lab} 읽는 중${reading > 1 ? ` · 남은 파일 ${reading - 1}개` : ""}`); await tick();
+      srcs.get(f).n++; const p = { id: ++seq, from: f, file: lab, rot: 0, quad: null, name: "", date: "", kind: "기타", isId: false };
+      p.src = await S.toBlob(v.canvas, "image/jpeg", 0.93); let u = null;
+      try {
+        if (v.words) u = S.understand(v.words);
+        else {
+          const cd = S.findCard(v.canvas), full = !cd && Math.abs(Math.max(v.canvas.width, v.canvas.height) / Math.min(v.canvas.width, v.canvas.height) - S.CARD) < 0.16 && Math.abs(Math.max(v.canvas.width, v.canvas.height) / Math.min(v.canvas.width, v.canvas.height) - 1.414) > 0.04;
+          if (cd || full) { // 카드 모양이 있으면 펴서 신분증인지 읽어 봄
+            const W = v.canvas.width, H = v.canvas.height, q = cd ? cd.quad : W > H ? [[0, 0], [W, 0], [W, H], [0, H]] : [[0, H], [0, 0], [W, 0], [W, H]], c0 = S.warp(v.canvas, q, 1275, 825);
+            let bt = null; for (const r of [0, 180]) { const w = await S.ocr(S.rotate(c0, r)), t = S.understand(w), g = S.good(w) + (t.kind === "신분증" ? 100 : 0); if (!bt || g > bt.g) bt = { r, w, t, g }; if (t.kind === "신분증") break; }
+            const sure = bt.t.kind === "신분증" || /\d{6}-?[1-8][\d*]{3,}/.test(bt.t.text); // 글자로 확인됐거나, 모양이 뚜렷한 카드인데 병원 서류 글자가 없을 때
+            if (bt.t.text.length < 260 && !/영수|처방|진료|금액|합계/.test(bt.t.text) && (sure || (cd && cd.score > 0.85))) { u = { ...bt.t, kind: "신분증", name: S.idName(bt.w) || bt.t.name }; p.isId = true; p.quad = bt.r ? [q[2], q[3], q[0], q[1]] : q; }
+          }
+          if (!p.isId) { const c = S.scaled(v.canvas, Math.min(1, 2400 / Math.max(v.canvas.width, v.canvas.height))); p.rot = await S.upright(c); u = S.understand(await S.ocr(S.tidy(S.rotate(c, p.rot)))); if (u.kind === "신분증") { p.isId = true; p.quad = cd ? cd.quad : null; } }
+        }
+      } catch (e) { console.warn("글자 읽기", e); if (!errs.some((x) => /^글자 읽기/.test(x))) errs.push("글자 읽기 도구를 쓰지 못해 이름과 날짜를 직접 넣어야 합니다"); }
+      if (my !== gen) return;
+      if (u) { p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; }
+      await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); drawAll(); await tick();
+    }
+  }
+  function match() { // 다른 서류에서 확실히 읽은 이름이 이 서류 글자 안에 있으면 그 고객으로
+    const n = other(""); pages.forEach((p) => { if (p.name || !p.text || p.hand) return; const h = n.filter((x) => x.length > 2 && p.text.includes(x)); if (h.length === 1) p.name = h[0]; });
+  }
+  const defQuad = (w, h) => { const k = 0.1; return w >= h ? [[w * k, h * k], [w * (1 - k), h * k], [w * (1 - k), h * (1 - k)], [w * k, h * (1 - k)]] : [[w * k, h * 0.35], [w * (1 - k), h * 0.35], [w * (1 - k), h * 0.65], [w * k, h * 0.65]]; };
+  async function finish(p, src) { // 처음 그림 → 정리한 그림. quad는 처음 그림(돌리기 전) 좌표
+    const own = !src; src = src || (await S.blobCanvas(p.src)); let c;
+    if (p.isId) { if (!p.quad) p.quad = defQuad(src.width, src.height); c = S.rotate(S.cardImage(src, p.quad) || src, p.rot % 360 === 180 ? 180 : 0); }
+    else { c = p.quad ? S.warpDoc(src, p.quad) || src : src; c = S.tidy(S.rotate(c, p.rot)); }
+    if (own && c !== src) src.width = 0;
+    if (p.url) URL.revokeObjectURL(p.url); p.w = c.width; p.h = c.height; p.out = await S.toBlob(c, "image/jpeg", p.isId ? 0.88 : 0.75);
+    const t = S.scaled(c, Math.min(1, 280 / Math.max(c.width, c.height))); p.url = URL.createObjectURL(await S.toBlob(t, "image/jpeg", 0.8));
+  }
+  const rank = (k) => { const i = S.KINDS.indexOf(k); return i < 0 ? 99 : i; };
+  const sortDocs = (l) => l.sort((a, b) => (b.isId - a.isId) || (a.date || "9").localeCompare(b.date || "9") || (a.ord ?? 1e3 + rank(a.kind)) - (b.ord ?? 1e3 + rank(b.kind)) || a.id - b.id);
+  const customers = () => other("").map((n) => [n, sortDocs(pages.filter((p) => p.name === n))]);
+  const card = (p) => `<button type="button" class="card" draggable="true" data-p="${p.id}" title="${esc(p.file)}"><span class="th${p.isId ? " idp" : ""}"><img src="${p.url}" alt="" draggable="false"></span><p>${esc(p.isId ? "신분증" : p.kind === "기타" ? p.file : p.kind)}</p></button>`;
+  function drawDocs() {
+    const cs = customers(), un = pages.filter((p) => !p.name); $("s3").classList.toggle("has", pages.length > 0); let h = "";
+    if (un.length) h += `<div class="cu"><div class="cn"><mark>확인할 서류</mark><small style="padding:4px 0">${un.length}쪽</small></div><div><div class="sg">이름을 못 읽었습니다. ${cs.length ? "모두 보내기" : "눌러서 이름을 적어 주세요"}${cs.map(([n]) => `<button type="button" class="b" data-all="${esc(n)}">${esc(n)}</button>`).join("")}</div><div class="dy" data-n="" data-d=""><div class="dt"></div><div class="ts">${un.map(card).join("")}</div></div></div></div>`;
+    for (const [n, l] of cs) {
+      const ids = l.filter((p) => p.isId), ds = l.filter((p) => !p.isId), days = [...new Set(ds.map((p) => p.date))];
+      h += `<div class="cu"><div class="cn"><input class="nm" data-n="${esc(n)}" value="${esc(n)}" maxlength="20" autocomplete="off" aria-label="고객 이름"><small>${l.length}쪽</small></div><div>`;
+      if (ids.length) h += `<div class="dy" data-n="${esc(n)}" data-d="id"><div class="dt" style="padding-left:6px">신분증</div><div class="ts">${ids.map(card).join("")}</div></div>`;
+      h += days.map((d) => `<div class="dy" data-n="${esc(n)}" data-d="${d}"><div class="dt"><input data-dp="date" data-dn="${esc(n)}" data-dd="${d}" value="${d}" placeholder="날짜 고르기" aria-label="진료 날짜" autocomplete="off">${d ? "" : '<mark>날짜 확인</mark>'}</div><div class="ts">${ds.filter((p) => p.date === d).map(card).join("")}</div></div>`).join("") + "</div></div>";
+    }
+    if (pages.length) h += '<p class="note">틀리게 묶였으면 서류를 끌어 옮기거나, 이름과 날짜를 눌러 고칩니다. 서류를 누르면 크게 보고 돌리거나 뺄 수 있습니다</p>';
+    $("groups").innerHTML = h; $("docCnt").textContent = pages.length ? `${cs.length ? `고객 ${cs.length}명, ` : ""}${pages.length}쪽` : ""; $("clearBtn").hidden = !pages.length && !reading;
+    $("errs").innerHTML = errs.map((e, i) => `<div class="er"><span>${esc(e)}</span><button type="button" class="tx" data-er="${i}">닫기</button></div>`).join("");
+  }
+  function drawSum() {
+    const cs = customers(), l = ordered(), fp = l.reduce((s, c) => s + formOf(c).pages, 0), un = pages.filter((p) => !p.name).length; let b = "", s = "", ok = !reading && !building;
+    if (!l.length && !pages.length) { b = "보험사를 고르고 서류를 넣어 주세요"; ok = false; }
+    else if (un) { b = `확인할 서류 ${un}쪽이 남았습니다`; s = "이름을 정해야 시작할 수 있습니다"; ok = false; }
+    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽` : "청구서 없음", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; }
+    if (reading) { b = "서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; }
+    $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; }
+  }
+  const drawAll = () => { drawDocs(); drawSum(); };
+  const S3 = $("groups");
+  S3.addEventListener("change", (e) => {
+    const t = e.target; if (t.dataset.dn != null) { pages.forEach((p) => { if (p.name === t.dataset.dn && !p.isId && p.date === t.dataset.dd) { p.date = t.value; p.hand = 1; } }); return drawAll(); }
+    if (t.classList.contains("nm")) { const v = t.value.replace(/\s+/g, "").trim(); if (v) pages.forEach((p) => { if (p.name === t.dataset.n) { p.name = v; p.hand = 1; } }); match(); drawAll(); }
+  });
+  S3.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("nm")) e.target.blur(); });
+  S3.addEventListener("click", (e) => { const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
+  $("errs").addEventListener("click", (e) => { const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
+  $("clearBtn").addEventListener("click", () => { if (building) return; if (pages.length && !confirm("넣은 서류를 화면에서 모두 비울까요? 원래 파일은 그대로 있습니다")) return; clearDocs(); });
+  function clearDocs() { gen++; pages.forEach((p) => URL.revokeObjectURL(p.url)); pages.length = 0; srcs.clear(); errs = []; reading = 0; prog(""); clearDone(); drawAll(); }
+  // 끌어서 옮기기(고객·날짜·순서) + 파일 끌어다 놓기
+  let dragP = null; const hasF = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  S3.addEventListener("dragstart", (e) => { const c = e.target.closest("[data-p]"); if (!c) return; dragP = pages.find((p) => p.id === +c.dataset.p); c.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
+  S3.addEventListener("dragend", () => { dragP = null; drawDocs(); });
+  S3.addEventListener("dragover", (e) => { if (!dragP) return; const d = e.target.closest(".dy"); S3.querySelectorAll(".to").forEach((x) => x !== d && x.classList.remove("to")); if (d) { e.preventDefault(); d.classList.add("to"); } });
+  S3.addEventListener("drop", (e) => {
+    const d = e.target.closest(".dy"); if (!dragP || !d) return; e.preventDefault(); const p = dragP, at = e.target.closest("[data-p]"); p.name = d.dataset.n; p.hand = 1; if (d.dataset.d !== "id" && !p.isId && d.dataset.n) p.date = d.dataset.d;
+    const l = sortDocs(pages.filter((x) => x !== p && x.name === p.name && !x.isId && x.date === p.date)); if (!p.isId) { let i = l.length; if (at && +at.dataset.p !== p.id) { const k = l.findIndex((x) => x.id === +at.dataset.p); if (k >= 0) { const r = at.getBoundingClientRect(); i = k + (e.clientX > r.left + r.width / 2 ? 1 : 0); } } l.splice(i, 0, p); l.forEach((x, k) => { x.ord = k; }); }
+    dragP = null; drawAll();
+  });
+  let dc = 0;
+  addEventListener("dragenter", (e) => { if (hasF(e)) { e.preventDefault(); dc++; $("over").hidden = false; } });
+  addEventListener("dragover", (e) => { if (hasF(e)) e.preventDefault(); });
+  addEventListener("dragleave", (e) => { if (hasF(e) && --dc <= 0) { dc = 0; $("over").hidden = true; } });
+  addEventListener("drop", (e) => { if (!hasF(e)) return; e.preventDefault(); dc = 0; $("over").hidden = true; if (building) return toast("PDF를 다 만든 뒤에 넣어 주세요"); 
+    const its = [...e.dataTransfer.items].filter((i) => i.kind === "file"), fs = [...e.dataTransfer.files], hp = its.map((i) => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null)); Promise.all(hp).then((hs) => addFiles(fs, hs.length === fs.length ? hs.map((h) => (h && h.kind === "file" ? h : null)) : [])); });
+  $("pick").addEventListener("click", async () => {
+    if (building) return toast("PDF를 다 만든 뒤에 넣어 주세요"); if (!window.showOpenFilePicker) return $("file").click();
+    let hs; try { hs = await showOpenFilePicker({ id: "docs", multiple: true, types: [{ description: "PDF, 사진, 팩스 파일", accept: { "application/pdf": [".pdf"], "image/*": [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"] } }] }); } catch (e) { if (e.name !== "AbortError") $("file").click(); return; }
+    addFiles(await Promise.all(hs.map((h) => h.getFile())), hs);
+  });
+  $("file").addEventListener("change", (e) => { if (building) toast("PDF를 다 만든 뒤에 넣어 주세요"); else addFiles(e.target.files); e.target.value = ""; });
+
+  // ===== 서류 크게 보기·고치기 =====
+  const ed = $("ed"); let E = null;
+  async function openEd(p) {
+    if (!p || building || ed.open) return; E = { p, isId: p.isId, rot: p.rot, quad: p.quad && p.quad.map((q) => q.slice()), kind: p.kind, corner: p.isId };
+    ed.innerHTML = `<div class="dh"><h2>${esc(p.file)}</h2><div><button type="button" class="b" data-x>취소</button> <button type="button" class="b p" data-ok>적용</button></div></div><div class="eb"><div class="stage"></div><div class="fd">
+      <label>고객 이름<input class="inp" id="eN" list="eL" value="${esc(p.name)}" maxlength="20" autocomplete="off"><datalist id="eL">${other("").map((n) => `<option value="${esc(n)}">`).join("")}</datalist></label>
+      <label>서류 종류<select class="inp" id="eK">${["신분증", ...S.KINDS].map((k) => `<option${(p.isId ? "신분증" : p.kind) === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+      <div id="eDw"><div class="lb">진료 날짜</div><input class="inp" id="eD" data-dp="date" value="${esc(p.date)}" autocomplete="off" aria-label="진료 날짜"></div>
+      <div class="row"><button type="button" class="b" data-r="-90">왼쪽으로 돌리기</button><button type="button" class="b" data-r="90">오른쪽으로 돌리기</button></div>
+      <button type="button" class="b" data-cn></button><p class="note" id="eT" style="margin:0"></p>
+      <button type="button" class="b end" data-del>이 서류 빼기</button></div></div>`;
+    ed.showModal(); E.src = await S.blobCanvas(p.src); if (E && E.p === p) edDraw();
+  }
+  function edDraw() {
+    const st = ed.querySelector(".stage"), id = E.isId; $("eDw").hidden = id; ed.querySelector("[data-cn]").hidden = id; ed.querySelector("[data-cn]").textContent = E.corner ? "모서리 맞추기 끄기" : "모서리 맞추기";
+    $("eT").textContent = E.corner ? (id ? "파란 점 네 개를 신분증 모서리에 맞추세요. 거꾸로면 돌리기를 누르세요" : "파란 점 네 개를 서류 모서리에 맞추면 반듯하게 폅니다") : "";
+    if (E.corner && !E.quad) E.quad = id ? defQuad(E.src.width, E.src.height) : [[0.03, 0.03], [0.97, 0.03], [0.97, 0.97], [0.03, 0.97]].map(([x, y]) => [x * E.src.width, y * E.src.height]);
+    const view = E.corner ? E.src : S.rotate(E.src, E.rot), k = Math.min((st.clientWidth - 40) / view.width, (st.clientHeight - 40) / view.height), c = S.scaled(view, k);
+    st.innerHTML = '<div class="im"></div>'; const im = st.firstChild; im.append(c); if (!E.corner) return;
+    im.insertAdjacentHTML("beforeend", `<svg><polygon/>${"<circle r='9' tabindex='0'/>".repeat(4)}</svg>`); const pg = im.querySelector("polygon"), cs = [...im.querySelectorAll("circle")];
+    const pos = () => { pg.setAttribute("points", E.quad.map((q) => q.map((v) => v * k).join()).join(" ")); cs.forEach((o, i) => { o.setAttribute("cx", E.quad[i][0] * k); o.setAttribute("cy", E.quad[i][1] * k); }); }; pos();
+    cs.forEach((o, i) => { o.onpointerdown = (e) => { e.preventDefault(); o.setPointerCapture(e.pointerId); }; o.onpointermove = (e) => { if (!o.hasPointerCapture(e.pointerId)) return; const r = c.getBoundingClientRect(); E.quad[i] = [Math.max(0, Math.min(E.src.width, (e.clientX - r.left) / k)), Math.max(0, Math.min(E.src.height, (e.clientY - r.top) / k))]; pos(); };
+      o.onkeydown = (e) => { const m = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key]; if (m) { e.preventDefault(); E.quad[i] = [E.quad[i][0] + m[0] / k, E.quad[i][1] + m[1] / k]; pos(); } }; });
+  }
+  ed.addEventListener("change", (e) => { if (!E || e.target.id !== "eK") return; const id = e.target.value === "신분증"; if (id !== E.isId) { E.isId = id; E.corner = id; E.quad = null; E.rot = id ? 0 : E.rot; if (id) { const f = S.findCard(E.src); if (f) E.quad = f.quad; } edDraw(); } });
+  ed.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b || !E || !E.src) { if (b && b.dataset.x != null) ed.close(); return; } const p = E.p;
+    if (b.dataset.x != null) return ed.close();
+    if (b.dataset.r) { if (E.isId) E.quad = +b.dataset.r > 0 ? [E.quad[3], E.quad[0], E.quad[1], E.quad[2]] : [E.quad[1], E.quad[2], E.quad[3], E.quad[0]]; else E.rot = (E.rot + +b.dataset.r + 360) % 360; if (E.isId) toast("신분증 방향을 돌렸습니다. 적용하면 보입니다"); else if (E.corner) toast("적용하면 돌아간 모습이 보입니다"); return edDraw(); }
+    if (b.dataset.cn != null) { E.corner = !E.corner; if (!E.corner) E.quad = null; return edDraw(); }
+    if (b.dataset.del != null) { URL.revokeObjectURL(p.url); pages.splice(pages.indexOf(p), 1); ed.close(); return drawAll(); }
+    if (b.dataset.ok != null) {
+      const ch = E.isId !== p.isId || E.rot !== p.rot || JSON.stringify(E.quad) !== JSON.stringify(p.quad), k = $("eK").value; b.disabled = true; b.textContent = "정리 중";
+      if (p.kind !== k || p.date !== $("eD").value) delete p.ord; p.name = $("eN").value.replace(/\s+/g, ""); p.kind = k; p.date = E.isId ? "" : $("eD").value; p.hand = 1; p.isId = E.isId; p.rot = E.rot; p.quad = E.quad;
+      try { if (ch) { await tick(); await finish(p); } } catch (x) { console.warn(x); toast("서류를 정리하지 못했습니다"); } match(); ed.close(); drawAll();
+    }
+  });
+  ed.addEventListener("close", () => { if (E && E.src) E.src.width = 0; E = null; ed.innerHTML = ""; });
+  $("helpBtn").addEventListener("click", () => $("help").showModal()); $("help").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) $("help").close(); });
+
+  // ===== 4. 시작: 고객마다 PDF 하나 =====
+  const A4 = [595.28, 841.89], MM = 72 / 25.4;
+  async function buildPdf(cos, docs, title, say) {
+    const D = await PDFLib.PDFDocument.create(); D.setTitle(title, { showInWindowTitleBar: true }); D.setCreator("쉽다보험금청구"); D.setProducer("쉽다보험금청구");
+    for (const c of cos) { say(`${c} 청구서 넣는 중`); const f = formOf(c), l = await formPages(c); for (let i = 0; i < l.length; i++) { const q = l[i], pg = D.addPage([q.w, q.h]); pg.drawImage(await D.embedJpg(q.jpg), { x: 0, y: 0, width: q.w, height: q.h }); if (!i && f.box) { const h = f.box.w / F.ratio; pg.drawImage(await D.embedPng(await boxPng(f.box.alpha)), { x: f.box.x, y: q.h - f.box.y - h, width: f.box.w, height: h }); } } }
+    for (const p of docs) {
+      say("서류 넣는 중"); const im = await D.embedJpg(new Uint8Array(await p.out.arrayBuffer())), pg = D.addPage(A4);
+      if (p.isId) { const w = 85 * MM, h = 55 * MM; pg.drawImage(im, { x: (A4[0] - w) / 2, y: A4[1] - 30 * MM - h, width: w, height: h }); continue; }
+      const m = 4 * MM, land = p.w > p.h * 1.02, iw = land ? p.h : p.w, ih = land ? p.w : p.h, k = Math.min((A4[0] - 2 * m) / iw, (A4[1] - 2 * m) / ih), w = iw * k, h = ih * k, x = (A4[0] - w) / 2, y = land ? (A4[1] - h) / 2 : A4[1] - m - h;
+      if (land) pg.drawImage(im, { x: x + w, y, width: h, height: w, rotate: PDFLib.degrees(90) }); else pg.drawImage(im, { x, y, width: w, height: h }); // 가로 서류는 윗부분이 왼쪽으로 가게 눕힘
+    }
+    return D.save();
+  }
+  async function wipe(list) { const [n, no] = await dropSrc(); list.left = no; list.say = `관리자 드라이브에 보관했습니다. 원본 파일 ${n}개를 지웠습니다${no ? `, ${no}개는 지우지 못했습니다` : ""}`; }
+  // 만든 PDF를 관리자 드라이브에 보관(뒤에서). 끝나기 전에 창을 닫으면 물어봄
+  let keeping = 0;
+  async function keep(job, list) {
+    keeping++; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 보관</button>' : ""); if (again) $("kpA").onclick = () => keep(job, list); };
+    let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `관리자 드라이브에 보관하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
+    list.say = bad ? `${bad}개를 드라이브에 보관하지 못했습니다` : "관리자 드라이브에 보관했습니다"; list.bad = bad > 0;
+    if (!bad && list.del) await wipe(list); keeping--; say(list.say, bad > 0);
+    if (list.left && $("kp") && made === list) { $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b" id="kpD">원본 지우기</button>'); $("kpD").onclick = async () => { await wipe(list); say(list.say); }; }
+  }
+  let made = []; function clearDone() { made.forEach((m) => URL.revokeObjectURL(m.url)); made = []; $("done").hidden = true; }
+  const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
+  $("start").addEventListener("click", async () => {
+    if (building || reading) return;
+    for (const [id, v, m] of [["myName", set.name, "이름을 적어 주세요"], ["myPhone", set.phone.length >= 9 ? set.phone : "", "연락처를 적어 주세요"]]) if (!v) { $(id).classList.add("need"); $(id).scrollIntoView({ block: "center" }); $(id).focus({ preventScroll: true }); return toast(m); }
+    const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [["", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
+    building = true; bt.disabled = true; clearDone(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
+    const row = ([n, l], note) => ({ cust: n, cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, note });
+    try {
+      bt.textContent = "준비 중"; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [];
+      await Usage.start({ job, name: set.name, rows: jobs.map((j) => row(j, "")) }); began = true; await S.lib("pdflib"); const good = []; await newForms(); for (const c of cos) { bt.textContent = `${c} 준비 중`; try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
+      if (bad.length) throw new Error(`${bad.join("·")} 청구서를 준비하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요`);
+      for (let i = 0; i < jobs.length; i++) { const [n, l] = jobs[i]; let name = [ymd, n, set.name, "보험금청구서"].filter(Boolean).map(safe).join(" - ") + ".pdf"; if (dir) { name = await Folder.freeName(dir, name, used); used.push(name); } const by = await buildPdf(good, l, name.replace(/\.pdf$/, ""), (t) => { bt.textContent = jobs.length > 1 ? `${i + 1}/${jobs.length} ${t}` : t; }); const f = new File([by], name, { type: "application/pdf" }); made.push({ name, url: URL.createObjectURL(f), blob: f, size: f.size, id: l.some((p) => p.isId) }); await tick(); }
+      Usage.send("done", { job, name: set.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
+      let inDir = 0; if (dir) for (const m of made) { try { await Folder.write(dir, m.name, m.blob); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
+      for (const m of made) { if (m.saved) continue; const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (made.length > 1) await new Promise((r) => setTimeout(r, 350)); }
+      made.del = set.del && srcs.size > 0; keep(job, made);
+      let blocked = 0; for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
+      cos.forEach((c) => { set.use[c] = (set.use[c] || 0) + 1; }); save(); drawCos();
+      $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}</span><button type="button" class="b" data-o="${i}">열기</button></div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; if (made.bad) keep(job, made); $("done").hidden = false;
+    } catch (e) { console.warn(e); if (began) Usage.send("fail", { job, name: set.name, rows: jobs.map((j) => row(j, String(e.message || "오류").slice(0, 100))) }); errs.push(e.message || "PDF를 만들지 못했습니다"); toast(e.message || "PDF를 만들지 못했습니다"); }
+    building = false; drawAll();
+  });
+  $("done").addEventListener("click", (e) => { const b = e.target.closest("[data-o]"); if (b) window.open(made[+b.dataset.o].url, "_blank"); });
+
+  // ===== 시작 준비 =====
+  addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping)) { e.preventDefault(); e.returnValue = ""; } });
+  window.__busy = () => pages.length > 0 || reading > 0 || building || keeping > 0 || picked.size > 0 || !!document.querySelector("dialog[open]"); window.__toast = toast;
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  fetch("forms.json?v=" + (document.querySelector('meta[name="app-version"]').content)).then((r) => r.json()).then((j) => { F = j; drawCos(); drawSum(); newForms(); setInterval(newForms, 1800000); }).catch(() => { $("cos").textContent = "보험사 목록을 받지 못했습니다. 새로고침해 주세요"; });
+  drawAll();
+})();

@@ -1,0 +1,16 @@
+{
+ "name": "쉽다보험금청구",
+ "short_name": "쉽다보험금청구",
+ "description": "보험사 청구서와 병원 서류를 고객마다 PDF 하나로",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0F1217",
+ "theme_color": "#0F1217",
+ "lang": "ko",
+ "icons": [
+  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}
