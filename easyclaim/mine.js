@@ -10,7 +10,7 @@
   // 저장 폴더: 다운로드 안의 폴더를 한 번 연결해 두고 거기에 저장하고 거기서 연다(크롬·엣지). 어느 폴더인지는 이 PC에만 적어 둠
   const db = (m, fn) => new Promise((ok, no) => { const q = indexedDB.open("easyclaim", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction("kv", m), r = fn(t.objectStore("kv")); t.oncomplete = () => { ok(r.result); q.result.close(); }; t.onerror = () => no(t.error); }; });
   let H = null; const can = () => !!window.showDirectoryPicker, me = () => $("who").title;
-  const paint = () => { $("fdN").textContent = H ? `'${H.name}' 폴더` : "다운로드 폴더"; $("fdB").textContent = H ? "폴더 바꾸기" : "저장 폴더 연결"; $("fdB").hidden = !can(); $("fdH").textContent = H || !can() ? "" : "연결하면 내 기록에서 [열기]로 바로 열 수 있습니다"; };
+  const paint = () => { $("fdN").textContent = H ? `'${H.name}' 폴더` : "다운로드 폴더"; $("fdP").textContent = H ? "직접 고른 폴더" : "내 PC > 다운로드 (C:\\Users\\사용자 이름\\Downloads)"; $("fdB").textContent = H ? "폴더 바꾸기" : "저장 폴더 연결"; $("fdB").hidden = !can(); $("fdH").textContent = H || !can() ? "" : "연결하면 내 기록에서 바로 열 수 있습니다"; };
   window.Folder = {
     kv: (k, v) => (v === undefined ? db("readonly", (s) => s.get(k)) : db("readwrite", (s) => s.put(v, k))),
     async pick() {
@@ -36,7 +36,7 @@
     const f = find.replace(/\s/g, ""), l = (L || []).filter((r) => !f || (r[1] + r[2] + r[4]).replace(/\s/g, "").includes(f)).sort((a, b) => (typeof a[so[0]] === "number" ? a[so[0]] - b[so[0]] : String(a[so[0]]).localeCompare(String(b[so[0]]), "ko")) * so[1] || b[0].localeCompare(a[0])), s = l.slice(0, 300);
     $("mC").textContent = busy ? "불러오는 중" : `${l.length}건${l.length > 300 ? " 중 300건 보임" : ""}`;
     const th = (i, t, c) => `<th class="${c || ""}${so[0] === i ? " s" : ""}"><button type="button" data-so="${i}">${t}${so[0] === i ? (so[1] > 0 ? " ↑" : " ↓") : ""}</button></th>`;
-    $("mT").innerHTML = s.length ? `<table><thead><tr>${th(0, "만든 때")}${th(1, "고객")}${th(2, "보험사")}${th(3, "쪽", "n")}<th style="padding-left:24px">파일</th><th></th></tr></thead><tbody>${s.map((r) => `<tr><td class="nw">${esc(r[0].slice(0, 16))}</td><td class="nw">${esc(r[1] || "청구서만")}</td><td>${esc(r[2])}</td><td class="n">${r[3]}</td><td style="padding-left:24px">${esc(r[4])}</td><td class="nw n"><button type="button" class="b" data-o="${L.indexOf(r)}">열기</button></td></tr>`).join("")}</tbody></table>` : busy ? "" : `<p class="note">${L && L.length ? "맞는 기록이 없습니다" : "이 기간에 만든 청구서가 없습니다"}</p>`;
+    $("mT").innerHTML = s.length ? `<table><thead><tr>${th(0, "만든 때")}${th(1, "고객")}${th(2, "보험사")}${th(3, "쪽", "n")}<th style="padding-left:24px">파일</th><th></th></tr></thead><tbody>${s.map((r) => `<tr><td class="nw">${esc(r[0].slice(0, 16))}</td><td class="nw">${esc(r[1] || "청구서만")}</td><td>${esc(r[2] || "서류만")}</td><td class="n">${r[3]}</td><td style="padding-left:24px">${esc(r[4])}</td><td class="nw n"><button type="button" class="b" data-o="${L.indexOf(r)}">열기</button></td></tr>`).join("")}</tbody></table>` : busy ? "" : `<p class="note">${L && L.length ? "맞는 기록이 없습니다" : "이 기간에 만든 청구서가 없습니다"}</p>`;
   }
   async function open1(r) {
     try { const h = await Folder.need(); if (!h) return; let f; try { f = await (await h.getFileHandle(r[4])).getFile(); } catch (e) { if (e.name === "NotFoundError" || e.name === "TypeError") return alert(`파일이 없습니다\n\n${r[4]}\n'${h.name}' 폴더에서 지웠거나 이름을 바꿨거나, 다른 PC나 다른 폴더에 저장한 파일입니다`); throw e; }

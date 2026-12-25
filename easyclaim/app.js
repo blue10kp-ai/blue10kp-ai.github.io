@@ -1,10 +1,10 @@
-/* 쉽다보험금청구 app.js — 이름·연락처·고정·사용 횟수만 이 PC(localStorage)에 저장, 사용 기록(고객 이름·보험사·쪽수)과 만든 PDF는 auth.js의 Usage로 관리자 드라이브에 남김 */
+/* 쉽다보험금청구 app.js — 이름·연락처·주소·고정·사용 횟수만 이 PC(localStorage)에 저장, 사용 기록(고객 이름·보험사·쪽수)과 만든 PDF는 auth.js의 Usage로 관리자 드라이브에 남김 */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id), S = window.Scan, KEY = "easyclaim.v1";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 설정은 로그인한 사람마다: 서버(관리자 드라이브 허용계정.json)에 두어 다른 PC에서도 불러오고, 이 PC에도 사본. 아직 못 보낸 것이 있으면 이 PC 것이 먼저
-  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del) });
+  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del) });
   let loc = null; try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
   let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT;
   const keepLoc = (dirty) => { try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
@@ -14,13 +14,18 @@
 
   // ===== 1. 내 정보 =====
   const phoneFmt = (v) => { const d = v.replace(/\D/g, "").slice(0, 12); if (/^02/.test(d)) return d.replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3"); if (/^050/.test(d)) return d.replace(/^(\d{4})(\d{3,4})(\d{4})$/, "$1-$2-$3"); return d.length < 4 ? d : d.length < 8 ? d.replace(/^(\d{3})(\d+)$/, "$1-$2") : d.replace(/^(\d{3})(\d{3,4})(\d{4})\d*$/, "$1-$2-$3"); };
-  const boxLines = () => ["서류 보완 및 기타문의 시", `${set.name || "이름"}FC(${set.phone || "연락처"})에게`, "반드시 먼저 연락주세요 ^^"];
-  const drawBoxPv = () => { $("boxPv").innerHTML = boxLines().map(esc).join("<br>"); };
-  $("myName").value = set.name; $("myPhone").value = set.phone; drawBoxPv();
+  const boxLines = () => ["서류 보완 및 기타문의 시", `${set.name}FC(${set.phone})에게`, "반드시 먼저 연락주세요 ^^"];
+  const birthOk = () => /^\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(set.birth); // 숫자 6자리(사용자 지시 2026-12-25)
+  const telOk = () => set.phone.replace(/\D/g, "").length >= 9, hasBox = () => !!set.name && telOk(); // 둘 다 있어야 박스를 넣음
+  const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
+  $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; drawBoxPv();
   $("delSrc").checked = set.del;
   $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("PDF가 저장되면 넣은 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
-  $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); e.target.classList.remove("need"); save(); drawBoxPv(); });
-  $("myPhone").addEventListener("input", (e) => { const f = phoneFmt(e.target.value); if (e.target.selectionStart === e.target.value.length) e.target.value = f; set.phone = f; e.target.classList.remove("need"); save(); drawBoxPv(); });
+  $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); save(); drawBoxPv(); drawSum(); });
+  $("myPhone").addEventListener("input", (e) => { const f = phoneFmt(e.target.value); if (e.target.selectionStart === e.target.value.length) e.target.value = f; set.phone = f; save(); drawBoxPv(); drawSum(); });
+  $("myBirth").addEventListener("input", (e) => { const d = e.target.value.replace(/\D/g, ""); e.target.value = set.birth = d.length === 8 ? d.slice(2) : d.slice(0, 6); save(); });
+  $("myRel").addEventListener("input", (e) => { set.rel = e.target.value.trim(); save(); });
+  $("myAddr").addEventListener("input", (e) => { set.addr = e.target.value.trim().slice(0, 60); save(); });
   $("myPhone").addEventListener("change", (e) => { e.target.value = set.phone; });
 
   // ===== 2. 보험사 =====
@@ -145,9 +150,9 @@
   }
   function drawSum() {
     const cs = customers(), l = ordered(), fp = l.reduce((s, c) => s + formOf(c).pages, 0), un = pages.filter((p) => !p.name).length; let b = "", s = "", ok = !reading && !building;
-    if (!l.length && !pages.length) { b = "보험사를 고르고 서류를 넣어 주세요"; ok = false; }
+    if (!l.length && !pages.length) { b = "보험사를 고르거나 서류를 넣어 주세요"; ok = false; }
     else if (un) { b = `확인할 서류 ${un}쪽이 남았습니다`; s = "이름을 정해야 시작할 수 있습니다"; ok = false; }
-    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽` : "청구서 없음", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; }
+    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; }
     if (reading) { b = "서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; }
     $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; }
   }
@@ -229,10 +234,10 @@
   const A4 = [595.28, 841.89], MM = 72 / 25.4;
   async function buildPdf(cos, docs, title, say) {
     const D = await PDFLib.PDFDocument.create(); D.setTitle(title, { showInWindowTitleBar: true }); D.setCreator("쉽다보험금청구"); D.setProducer("쉽다보험금청구");
-    for (const c of cos) { say(`${c} 청구서 넣는 중`); const f = formOf(c), l = await formPages(c); for (let i = 0; i < l.length; i++) { const q = l[i], pg = D.addPage([q.w, q.h]); pg.drawImage(await D.embedJpg(q.jpg), { x: 0, y: 0, width: q.w, height: q.h }); if (!i && f.box) { const h = f.box.w / F.ratio; pg.drawImage(await D.embedPng(await boxPng(f.box.alpha)), { x: f.box.x, y: q.h - f.box.y - h, width: f.box.w, height: h }); } } }
+    for (const c of cos) { say(`${c} 청구서 넣는 중`); const f = formOf(c), l = await formPages(c); for (let i = 0; i < l.length; i++) { const q = l[i], pg = D.addPage([q.w, q.h]); pg.drawImage(await D.embedJpg(q.jpg), { x: 0, y: 0, width: q.w, height: q.h }); if (!i && f.box && hasBox()) { const h = f.box.w / F.ratio; pg.drawImage(await D.embedPng(await boxPng(f.box.alpha)), { x: f.box.x, y: q.h - f.box.y - h, width: f.box.w, height: h }); } } }
     for (const p of docs) {
       say("서류 넣는 중"); const im = await D.embedJpg(new Uint8Array(await p.out.arrayBuffer())), pg = D.addPage(A4);
-      if (p.isId) { const w = 85 * MM, h = 55 * MM; pg.drawImage(im, { x: (A4[0] - w) / 2, y: A4[1] - 30 * MM - h, width: w, height: h }); continue; }
+      if (p.isId) { const w = 85 * MM, h = 55 * MM; pg.drawImage(im, { x: (A4[0] - w) / 2, y: (A4[1] - h) / 2, width: w, height: h }); continue; }
       const m = 4 * MM, land = p.w > p.h * 1.02, iw = land ? p.h : p.w, ih = land ? p.w : p.h, k = Math.min((A4[0] - 2 * m) / iw, (A4[1] - 2 * m) / ih), w = iw * k, h = ih * k, x = (A4[0] - w) / 2, y = land ? (A4[1] - h) / 2 : A4[1] - m - h;
       if (land) pg.drawImage(im, { x: x + w, y, width: h, height: w, rotate: PDFLib.degrees(90) }); else pg.drawImage(im, { x, y, width: w, height: h }); // 가로 서류는 윗부분이 왼쪽으로 가게 눕힘
     }
@@ -252,7 +257,6 @@
   const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
   $("start").addEventListener("click", async () => {
     if (building || reading) return;
-    for (const [id, v, m] of [["myName", set.name, "이름을 적어 주세요"], ["myPhone", set.phone.length >= 9 ? set.phone : "", "연락처를 적어 주세요"]]) if (!v) { $(id).classList.add("need"); $(id).scrollIntoView({ block: "center" }); $(id).focus({ preventScroll: true }); return toast(m); }
     const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [["", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
     building = true; bt.disabled = true; clearDone(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
     const row = ([n, l], note) => ({ cust: n, cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, note });
@@ -272,6 +276,28 @@
     building = false; drawAll();
   });
   $("done").addEventListener("click", (e) => { const b = e.target.closest("[data-o]"); if (b) window.open(made[+b.dataset.o].url, "_blank"); });
+
+  // 병원 위임장·동의서: 적어 둔 이름·생년월일·연락처·관계·주소를 수임인(1쪽)과 신청인(2쪽) 칸에 넣어 새 탭으로 엶. [빈 양식만]은 원본 그대로. 안 적은 것은 빈칸 그대로. 단위 pt, y는 칸 가운데(위에서부터)
+  async function textPng(t, w, size) {
+    const K = 6, c = S.canvas(1, 1), x = c.getContext("2d"), f = (s) => `${s * K}px 'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif`; let s = size; x.font = f(s); while (s > 6 && x.measureText(t).width > w * K) { s -= 0.5; x.font = f(s); }
+    c.width = Math.ceil(x.measureText(t).width) + 2; c.height = Math.ceil(s * 1.6 * K); x.font = f(s); x.fillStyle = "#000"; x.textBaseline = "middle"; x.fillText(t, 1, c.height / 2);
+    return { png: new Uint8Array(await (await S.toBlob(c, "image/png")).arrayBuffer()), w: c.width / K, h: c.height / K };
+  }
+  const proxyUrl = () => "proxy.pdf?v=" + document.querySelector('meta[name="app-version"]').content;
+  async function proxyPdf() {
+    const tel = telOk() ? set.phone : "", bd = birthOk() ? set.birth : "", put = [[0, bd, 472, 152, 62], [0, set.rel, 433, 180, 102], [1, set.rel, 404, 252, 130], [1, bd, 382, 276.5, 150], [0, set.name, 145, 152, 200], [0, tel, 176, 175.5, 168], [0, set.addr, 145, 220, 385], [1, set.name, 158, 252, 165], [1, tel, 210, 276.5, 112], [1, set.addr, 158, 325, 372], [1, set.name, 0, 621, 36, 261]].filter((a) => a[1]);
+    const r = await fetch(proxyUrl()); if (!r.ok) throw new Error("위임장을 받지 못했습니다"); const buf = await r.arrayBuffer();
+    await S.lib("pdflib"); const D = await PDFLib.PDFDocument.load(buf), P = D.getPages(); D.setTitle("병원 위임장·동의서", { showInWindowTitleBar: true });
+    for (const [i, t, x, y, w, mid] of put) { const g = await textPng(t, w, mid ? 10 : 12); P[i].drawImage(await D.embedPng(g.png), { x: mid ? mid - g.w / 2 : x, y: P[i].getHeight() - y - g.h / 2, width: g.w, height: g.h }); }
+    return D.save();
+  }
+  $("pxNo").addEventListener("click", () => { if (!window.open(proxyUrl(), "_blank")) toast("새 탭이 막혔습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 골라 주세요"); });
+  $("pxBtn").addEventListener("click", async () => {
+    if (!set.name && !set.addr && !telOk() && !birthOk()) { $("myName").scrollIntoView({ block: "center" }); $("myName").focus({ preventScroll: true }); return toast("1. 내 정보에 이름, 연락처, 주소를 적어 주세요"); }
+    const w = window.open("", "_blank"); if (!w) return toast("새 탭이 막혔습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 골라 주세요"); // 누른 순간 열어야 막히지 않음
+    try { w.location.href = URL.createObjectURL(new Blob([await proxyPdf()], { type: "application/pdf" })); const no = [[set.name, "이름"], [birthOk(), "생년월일"], [telOk(), "연락처"], [set.rel, "관계"], [set.addr, "주소"]].filter((v) => !v[0]).map((v) => v[1]); if (no.length) toast(`내 정보에 없는 ${no.join("·")} 칸은 비어 있습니다`); }
+    catch (e) { console.warn(e); w.close(); toast("위임장을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요"); }
+  });
 
   // ===== 시작 준비 =====
   addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping)) { e.preventDefault(); e.returnValue = ""; } });
