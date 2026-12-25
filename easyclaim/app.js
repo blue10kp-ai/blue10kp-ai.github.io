@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id), S = window.Scan, KEY = "easyclaim.v1";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 설정은 로그인한 사람마다: 서버(관리자 드라이브 허용계정.json)에 두어 다른 PC에서도 불러오고, 이 PC에도 사본. 아직 못 보낸 것이 있으면 이 PC 것이 먼저
-  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del), nobox: !!(j && j.nobox), mail: MAIL && !!(j && j.mail) });
+  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del), nobox: !!(j && j.nobox), adr: !!(j && j.adr), mail: MAIL && !!(j && j.mail) });
   let loc = null; try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
   let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT;
   const keepLoc = (dirty) => { try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
@@ -21,7 +21,7 @@
   const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : set.nobox ? "박스 없이 만듭니다" : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
   const BK = "easyclaim.team:" + window.__email; let base = {}; try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; } catch (e) { /* 새로 받음 */ }
   const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
-  const drawMe = () => { $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; [["myName", "name", "홍길동"], ["myPhone", "phone", "010-0000-0000"], ["myBirth", "birth", "800101"], ["myAddr", "addr", ""]].forEach(([i, k, eg]) => { $(i).placeholder = base[k] || eg; }); const has = [["name", "이름"], ["phone", "연락처"], ["birth", "생년월일"], ["addr", "주소"]].filter(([k]) => base[k] && !set[k]).map((v) => v[1]).concat(set.rel ? [] : "관계"); $("teamN").hidden = !has.length; $("teamN").textContent = `엷은 글씨의 ${has.join(", ")}: 비워 두면 그대로, 고치면 고친 내용이 들어갑니다`; $("boxOn").checked = !set.nobox; drawBoxPv(); };
+  const drawMe = () => { $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; [["myName", "name", "홍길동"], ["myPhone", "phone", "010-0000-0000"], ["myBirth", "birth", "800101"], ["myAddr", "addr", ""]].forEach(([i, k, eg]) => { $(i).placeholder = base[k] || eg; }); $("boxOn").checked = !set.nobox; drawBoxPv(); };
   $("delSrc").checked = set.del;
   $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("PDF가 저장되면 넣은 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
   $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); save(); drawBoxPv(); drawSum(); });
@@ -38,7 +38,9 @@
   $("boxOn").addEventListener("change", (e) => { set.nobox = !e.target.checked; save(); drawBoxPv(); drawSum(); });
   // 팀원 정보: 로그인한 본인 것을 엷은 글씨(placeholder)로 보여 주고, 칸을 비워 두면 그 값을 씀. 이 PC에 사본을 두어 다음에는 바로 보임
   drawMe();
-  const teamed = (async () => { try { const m = (await Usage.ask({ a: "team" })).me; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ } drawMe(); drawSum(); } catch (e) { console.warn("팀원 정보", e); } })();
+  const teamed = (async () => { try { const m = (await Usage.ask({ a: "team" })).me; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
+    const sq = (t) => (t || "").replace(/[\s,]/g, ""); if (base.addr && !set.adr) { set.adr = true; if (set.addr && sq(base.addr).startsWith(sq(set.addr))) set.addr = ""; save(); } // 처음 한 번: 예전에 저장된 주소가 팀원 정보 주소의 앞부분뿐이면(동·호수 빠짐) 전체 주소를 씀
+    drawMe(); drawSum(); } catch (e) { console.warn("팀원 정보", e); } })();
 
   // ===== 2. 보험사 =====
   let F = { ratio: 2.9127, forms: [] }; const picked = new Set(), formOf = (c) => F.forms.find((f) => f.name === c);
