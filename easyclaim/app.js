@@ -1,24 +1,27 @@
 /* 쉽다보험금청구 app.js — 이름·연락처·주소·고정·사용 횟수만 이 PC(localStorage)에 저장, 사용 기록(고객 이름·보험사·쪽수)과 만든 PDF는 auth.js의 Usage로 관리자 드라이브에 남김 */
 (function () {
   "use strict";
+  const MAIL = false; // 이메일 보내기. 켜려면 true로 바꾸고, 서버 appsscript.json에 script.send_mail 권한을 넣어 관리자가 허용한 뒤 서버도 새 버전으로 배포
   const $ = (id) => document.getElementById(id), S = window.Scan, KEY = "easyclaim.v1";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 설정은 로그인한 사람마다: 서버(관리자 드라이브 허용계정.json)에 두어 다른 PC에서도 불러오고, 이 PC에도 사본. 아직 못 보낸 것이 있으면 이 PC 것이 먼저
-  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del) });
+  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del), nobox: !!(j && j.nobox), mail: MAIL && !!(j && j.mail) });
   let loc = null; try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
   let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT;
   const keepLoc = (dirty) => { try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
-  const push = async () => { const t = JSON.stringify(set); try { await Usage.ask({ a: "set", set }); if (t === JSON.stringify(set)) keepLoc(0); } catch (e) { console.warn("설정 저장", e); } };
+  const push = async () => { const t = JSON.stringify(set); try { await Usage.ask({ a: "set", set }); if (t === JSON.stringify(set)) keepLoc(0); return true; } catch (e) { console.warn("설정 저장", e); return false; } };
   const save = () => { keepLoc(1); clearTimeout(sT); sT = setTimeout(push, 1200); }; if (loc && loc.dirty) save(); else keepLoc(0);
   let tT; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tT); tT = setTimeout(() => { t.hidden = true; }, 3500); }
 
   // ===== 1. 내 정보 =====
   const phoneFmt = (v) => { const d = v.replace(/\D/g, "").slice(0, 12); if (/^02/.test(d)) return d.replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3"); if (/^050/.test(d)) return d.replace(/^(\d{4})(\d{3,4})(\d{4})$/, "$1-$2-$3"); return d.length < 4 ? d : d.length < 8 ? d.replace(/^(\d{3})(\d+)$/, "$1-$2") : d.replace(/^(\d{3})(\d{3,4})(\d{4})\d*$/, "$1-$2-$3"); };
-  const boxLines = () => ["서류 보완 및 기타문의 시", `${set.name}FC(${set.phone})에게`, "반드시 먼저 연락주세요 ^^"];
-  const birthOk = () => /^\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(set.birth); // 숫자 6자리(사용자 지시 2026-12-25)
-  const telOk = () => set.phone.replace(/\D/g, "").length >= 9, hasBox = () => !!set.name && telOk(); // 둘 다 있어야 박스를 넣음
-  const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
-  $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; drawBoxPv();
+  const boxLines = () => ["서류 보완 및 기타문의 시", `${info.name}FC(${info.phone})에게`, "반드시 먼저 연락주세요 ^^"];
+  const birthOk = () => /^\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(info.birth); // 숫자 6자리(사용자 지시 2026-12-25)
+  const telOk = () => info.phone.replace(/\D/g, "").length >= 9, hasBox = () => !set.nobox && !!info.name && telOk(); // 둘 다 있어야 박스를 넣음
+  const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : set.nobox ? "박스 없이 만듭니다" : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
+  const BK = "easyclaim.team:" + window.__email; let base = {}; try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; } catch (e) { /* 새로 받음 */ }
+  const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
+  const drawMe = () => { $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; [["myName", "name", "홍길동"], ["myPhone", "phone", "010-0000-0000"], ["myBirth", "birth", "800101"], ["myAddr", "addr", ""]].forEach(([i, k, eg]) => { $(i).placeholder = base[k] || eg; }); const has = [["name", "이름"], ["phone", "연락처"], ["birth", "생년월일"], ["addr", "주소"]].filter(([k]) => base[k] && !set[k]).map((v) => v[1]).concat(set.rel ? [] : "관계"); $("teamN").hidden = !has.length; $("teamN").textContent = `엷은 글씨의 ${has.join(", ")}: 비워 두면 그대로, 고치면 고친 내용이 들어갑니다`; $("boxOn").checked = !set.nobox; drawBoxPv(); };
   $("delSrc").checked = set.del;
   $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("PDF가 저장되면 넣은 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
   $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); save(); drawBoxPv(); drawSum(); });
@@ -27,6 +30,15 @@
   $("myRel").addEventListener("input", (e) => { set.rel = e.target.value.trim(); save(); });
   $("myAddr").addEventListener("input", (e) => { set.addr = e.target.value.trim().slice(0, 60); save(); });
   $("myPhone").addEventListener("change", (e) => { e.target.value = set.phone; });
+  // [저장]: 바로 서버에 저장하고 결과를 알림(누르지 않아도 잠시 뒤 저절로 저장됨)
+  $("saveB").addEventListener("click", async () => {
+    const b = $("saveB"); b.disabled = true; b.textContent = "저장 중"; keepLoc(1); clearTimeout(sT); const ok = await push(); b.disabled = false; b.textContent = "저장"; drawMe();
+    const odd = [[set.birth && !birthOk(), "생년월일 6자리"], [set.phone && !telOk(), "연락처"]].filter((v) => v[0]).map((v) => v[1]); toast(!ok ? "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요" : odd.length ? `저장했습니다. ${odd.join("와 ")}를 다시 확인해 주세요` : "저장했습니다");
+  });
+  $("boxOn").addEventListener("change", (e) => { set.nobox = !e.target.checked; save(); drawBoxPv(); drawSum(); });
+  // 팀원 정보: 로그인한 본인 것을 엷은 글씨(placeholder)로 보여 주고, 칸을 비워 두면 그 값을 씀. 이 PC에 사본을 두어 다음에는 바로 보임
+  drawMe();
+  const teamed = (async () => { try { const m = (await Usage.ask({ a: "team" })).me; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ } drawMe(); drawSum(); } catch (e) { console.warn("팀원 정보", e); } })();
 
   // ===== 2. 보험사 =====
   let F = { ratio: 2.9127, forms: [] }; const picked = new Set(), formOf = (c) => F.forms.find((f) => f.name === c);
@@ -93,7 +105,7 @@
   }
   function addFiles(list, hs) {
     const fs = [...list]; fs.forEach((f, i) => srcs.set(f, { h: hs && hs[i], n: 0 })); if (!fs.length) return; reading += fs.length; const my = gen; drawAll();
-    fs.forEach((f) => { queue = queue.then(() => (my === gen ? readFile(f, my) : null)).catch((e) => { console.warn(e); if (srcs.has(f)) srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }).then(() => { if (my === gen) { reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: set.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: [now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "", outs.length ? `같은 서류 ${outs.length}쪽 뺌` : ""].filter(Boolean).join(", ") }] }); } drawAll(); } }); });
+    fs.forEach((f) => { queue = queue.then(() => (my === gen ? readFile(f, my) : null)).catch((e) => { console.warn(e); if (srcs.has(f)) srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }).then(() => { if (my === gen) { reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: info.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: [now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "", outs.length ? `같은 서류 ${outs.length}쪽 뺌` : ""].filter(Boolean).join(", ") }] }); } drawAll(); } }); });
   }
   async function readFile(f, my) {
     prog(`${f.name} 여는 중`);
@@ -250,7 +262,6 @@
   }
   cmp.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !C) return; const d = b.dataset; if (d.rm != null) drop(...(+d.rm ? [C.b, C.a] : [C.a, C.b])); else if (d.bk != null) back(C.b); else if (d.both != null) delete C.b.like; cmp.close(); drawAll(); });
   cmp.addEventListener("close", () => { if (C) C.u.forEach((u) => URL.revokeObjectURL(u)); C = null; cmp.innerHTML = ""; });
-  $("helpBtn").addEventListener("click", () => $("help").showModal()); $("help").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) $("help").close(); });
 
   // ===== 4. 시작: 고객마다 PDF 하나 =====
   const A4 = [595.28, 841.89], MM = 72 / 25.4;
@@ -265,39 +276,46 @@
     }
     return D.save();
   }
-  async function wipe(list) { const [n, no] = await dropSrc(); list.left = no; list.say = `관리자 드라이브에 보관했습니다. 원본 파일 ${n}개를 지웠습니다${no ? `, ${no}개는 지우지 못했습니다` : ""}`; }
+  async function wipe(list) { const [n, no] = await dropSrc(); list.left = no; list.say = `원본 파일 ${n}개를 지웠습니다${no ? `, ${no}개는 지우지 못했습니다` : ""}`; }
   // 만든 PDF를 관리자 드라이브에 보관(뒤에서). 끝나기 전에 창을 닫으면 물어봄
   let keeping = 0;
   async function keep(job, list) {
-    keeping++; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 보관</button>' : ""); if (again) $("kpA").onclick = () => keep(job, list); };
-    let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `관리자 드라이브에 보관하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
-    list.say = bad ? `${bad}개를 드라이브에 보관하지 못했습니다` : "관리자 드라이브에 보관했습니다"; list.bad = bad > 0;
-    if (!bad && list.del) await wipe(list); keeping--; say(list.say, bad > 0);
+    keeping++; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 시도</button>' : ""); if (again) $("kpA").onclick = () => keep(job, list); };
+    let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `마무리하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
+    list.say = bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다"; list.bad = bad > 0;
+    if (!bad && list.del) await wipe(list); if (!bad && list.mail) await mailAll(list, say); keeping--; say(list.say, bad > 0);
     if (list.left && $("kp") && made === list) { $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b" id="kpD">원본 지우기</button>'); $("kpD").onclick = async () => { await wipe(list); say(list.say); }; }
+  }
+  // [시작] 옆 '이메일로도 보내기': 보관이 끝난 뒤 저절로 보냄. 켜 둔 것은 기억하지만 적은 주소는 한 번 쓰면 비움
+  const mailOk = (t) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(t), drawEm = () => { $("emOn").checked = set.mail; $("emTo").hidden = !set.mail; }; $("emTo").placeholder = window.__email; $("emBox").hidden = $("pxMl").hidden = !MAIL; drawEm();
+  $("emOn").addEventListener("change", (e) => { set.mail = e.target.checked; save(); drawEm(); });
+  async function mailAll(list, say) {
+    const to = list.mail; let n = 0, why = ""; list.mail = ""; for (let i = 0; i < list.length; i++) { say(`${to}로 이메일을 보내는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`); try { await Usage.ask({ a: "mail", job: list.job, i, to }); n++; } catch (e) { console.warn(e); why = e.message; } }
+    list.say += n ? `. ${to}로 이메일${list.length > 1 ? ` ${n}개` : ""}를 보냈습니다`.replace("일를", "일을") : ""; if (n < list.length) list.say += `. 이메일 ${list.length - n}개는 보내지 못했습니다(${why}). [이메일로]를 눌러 다시 보내세요`;
   }
   let made = []; function clearDone() { made.forEach((m) => URL.revokeObjectURL(m.url)); made = []; $("done").hidden = true; }
   const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
   $("start").addEventListener("click", async () => {
-    if (building || reading) return;
+    if (building || reading) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
     const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [["", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
     building = true; bt.disabled = true; clearDone(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
     const row = ([n, l], note) => ({ cust: n, cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, note });
     try {
-      bt.textContent = "준비 중"; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [];
-      await Usage.start({ job, name: set.name, rows: jobs.map((j) => row(j, "")) }); began = true; await S.lib("pdflib"); const good = []; await newForms(); for (const c of cos) { bt.textContent = `${c} 준비 중`; try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
+      bt.textContent = "준비 중"; await teamed; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [];
+      await Usage.start({ job, name: info.name, rows: jobs.map((j) => row(j, "")) }); began = true; await S.lib("pdflib"); const good = []; await newForms(); for (const c of cos) { bt.textContent = `${c} 준비 중`; try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
       if (bad.length) throw new Error(`${bad.join("·")} 청구서를 준비하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요`);
-      for (let i = 0; i < jobs.length; i++) { const [n, l] = jobs[i]; let name = [ymd, n, set.name, "보험금청구서"].filter(Boolean).map(safe).join(" - ") + ".pdf"; if (dir) { name = await Folder.freeName(dir, name, used); used.push(name); } const by = await buildPdf(good, l, name.replace(/\.pdf$/, ""), (t) => { bt.textContent = jobs.length > 1 ? `${i + 1}/${jobs.length} ${t}` : t; }); const f = new File([by], name, { type: "application/pdf" }); made.push({ name, url: URL.createObjectURL(f), blob: f, size: f.size, id: l.some((p) => p.isId) }); await tick(); }
-      Usage.send("done", { job, name: set.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
+      for (let i = 0; i < jobs.length; i++) { const [n, l] = jobs[i]; let name = [ymd, n, info.name, "보험금청구서"].filter(Boolean).map(safe).join(" - ") + ".pdf"; if (dir) { name = await Folder.freeName(dir, name, used); used.push(name); } const by = await buildPdf(good, l, name.replace(/\.pdf$/, ""), (t) => { bt.textContent = jobs.length > 1 ? `${i + 1}/${jobs.length} ${t}` : t; }); const f = new File([by], name, { type: "application/pdf" }); made.push({ name, url: URL.createObjectURL(f), blob: f, size: f.size, id: l.some((p) => p.isId) }); await tick(); }
+      Usage.send("done", { job, name: info.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
       let inDir = 0; if (dir) for (const m of made) { try { await Folder.write(dir, m.name, m.blob); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
       for (const m of made) { if (m.saved) continue; const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (made.length > 1) await new Promise((r) => setTimeout(r, 350)); }
-      made.del = set.del && srcs.size > 0; keep(job, made);
-      let blocked = 0; for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
+      made.job = job; made.mail = mailTo; $("emTo").value = ""; made.del = set.del && srcs.size > 0; keep(job, made);
+      let blocked = 0; if (!mailTo) for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
       cos.forEach((c) => { set.use[c] = (set.use[c] || 0) + 1; }); save(); drawCos();
-      $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}</span><button type="button" class="b" data-o="${i}">열기</button></div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; if (made.bad) keep(job, made); $("done").hidden = false;
-    } catch (e) { console.warn(e); if (began) Usage.send("fail", { job, name: set.name, rows: jobs.map((j) => row(j, String(e.message || "오류").slice(0, 100))) }); errs.push(e.message || "PDF를 만들지 못했습니다"); toast(e.message || "PDF를 만들지 못했습니다"); }
+      $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}</span><button type="button" class="b" data-o="${i}">열기</button>${MAIL ? `<button type="button" class="b" data-m="${i}">이메일로</button>` : ""}</div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; if (made.bad) keep(job, made); $("done").hidden = false;
+    } catch (e) { console.warn(e); if (began) Usage.send("fail", { job, name: info.name, rows: jobs.map((j) => row(j, String(e.message || "오류").slice(0, 100))) }); errs.push(e.message || "PDF를 만들지 못했습니다"); toast(e.message || "PDF를 만들지 못했습니다"); }
     building = false; drawAll();
   });
-  $("done").addEventListener("click", (e) => { const b = e.target.closest("[data-o]"); if (b) window.open(made[+b.dataset.o].url, "_blank"); });
+  $("done").addEventListener("click", (e) => { const b = e.target.closest("[data-o]"); if (b) window.open(made[+b.dataset.o].url, "_blank"); const m = e.target.closest("[data-m]"); if (m) openMail(made, +m.dataset.m); });
 
   // 병원 위임장·동의서: 적어 둔 이름·생년월일·연락처·관계·주소를 수임인(1쪽)과 신청인(2쪽) 칸에 넣어 새 탭으로 엶. [빈 양식만]은 원본 그대로. 안 적은 것은 빈칸 그대로. 단위 pt, y는 칸 가운데(위에서부터)
   async function textPng(t, w, size) {
@@ -307,17 +325,35 @@
   }
   const proxyUrl = () => "proxy.pdf?v=" + document.querySelector('meta[name="app-version"]').content;
   async function proxyPdf() {
-    const tel = telOk() ? set.phone : "", bd = birthOk() ? set.birth : "", put = [[0, bd, 472, 152, 62], [0, set.rel, 433, 180, 102], [1, set.rel, 404, 252, 130], [1, bd, 382, 276.5, 150], [0, set.name, 145, 152, 200], [0, tel, 176, 175.5, 168], [0, set.addr, 145, 220, 385], [1, set.name, 158, 252, 165], [1, tel, 210, 276.5, 112], [1, set.addr, 158, 325, 372], [1, set.name, 0, 621, 36, 261]].filter((a) => a[1]);
+    await teamed; const tel = telOk() ? info.phone : "", bd = birthOk() ? info.birth : "", put = [[0, bd, 472, 152, 62], [0, info.rel, 433, 180, 102], [1, info.rel, 404, 252, 130], [1, bd, 382, 276.5, 150], [0, info.name, 145, 152, 200], [0, tel, 176, 175.5, 168], [0, info.addr, 145, 220, 385], [1, info.name, 158, 252, 165], [1, tel, 210, 276.5, 112], [1, info.addr, 158, 325, 372], [1, info.name, 0, 621, 36, 261]].filter((a) => a[1]);
     const r = await fetch(proxyUrl()); if (!r.ok) throw new Error("위임장을 받지 못했습니다"); const buf = await r.arrayBuffer();
     await S.lib("pdflib"); const D = await PDFLib.PDFDocument.load(buf), P = D.getPages(); D.setTitle("병원 위임장·동의서", { showInWindowTitleBar: true });
     for (const [i, t, x, y, w, mid] of put) { const g = await textPng(t, w, mid ? 10 : 12); P[i].drawImage(await D.embedPng(g.png), { x: mid ? mid - g.w / 2 : x, y: P[i].getHeight() - y - g.h / 2, width: g.w, height: g.h }); }
     return D.save();
   }
+  // ===== 이메일로 보내기: 받는 주소를 비워 두면 로그인한 이메일. 적은 주소는 저장하지 않음(고객 서류가 엉뚱한 곳에 가지 않게) =====
+  const ml = $("mail"); let sendingMail = false;
+  function openMail(list, i) { // list가 없으면 위임장·동의서
+    const f = list && list[i]; if (ml.open) return;
+    ml.innerHTML = `<div class="dh"><h2>이메일로 보내기</h2><button type="button" class="b" data-x>닫기</button></div><p class="mf">${esc(f ? f.name : "병원 위임장·동의서.pdf")}</p>${f ? "" : '<label class="ck"><input type="checkbox" id="mlFill" checked>내 정보 채워서</label>'}<label class="lb">받는 이메일<input class="inp" id="mlTo" type="email" autocomplete="email" maxlength="100" placeholder="${esc(window.__email)}"></label><p class="note">비워 두면 엷은 글씨의 내 이메일로 보냅니다.${f ? " 고객 서류가 들어 있으니 다른 주소는 한 번 더 확인하세요" : ""}</p><div class="cf"><button type="button" class="b p" id="mlGo">보내기</button></div>`; ml.showModal(); $("mlGo").focus();
+    const go = async () => {
+      if (sendingMail) return; const to = $("mlTo").value.trim() || window.__email, b = $("mlGo"); if (!mailOk(to)) { $("mlTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
+      sendingMail = true; b.disabled = true; b.textContent = "보내는 중";
+      try {
+        if (f) { if (!f.kept) throw new Error(list.bad ? "마무리되지 않아 보낼 수 없습니다. [다시 시도]를 먼저 눌러 주세요" : "아직 마무리하는 중입니다. 잠시 뒤 다시 눌러 주세요"); await Usage.ask({ a: "mail", job: list.job, i, to }); }
+        else { let by; if ($("mlFill").checked) by = await proxyPdf(); else { const r = await fetch(proxyUrl()); if (!r.ok) throw new Error("위임장을 받지 못했습니다"); by = new Uint8Array(await r.arrayBuffer()); } let s = ""; for (let k = 0; k < by.length; k += 9000) s += String.fromCharCode(...by.subarray(k, k + 9000)); await Usage.ask({ a: "mail", kind: "proxy", data: btoa(s), to }); }
+        ml.close(); toast(`${to}로 보냈습니다`);
+      } catch (e) { console.warn(e); toast(e.message || "이메일을 보내지 못했습니다"); b.disabled = false; b.textContent = "보내기"; }
+      sendingMail = false;
+    };
+    $("mlGo").onclick = go; $("mlTo").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }; ml.querySelector("[data-x]").onclick = () => ml.close();
+  }
+  $("pxMl").addEventListener("click", () => openMail(null));
   $("pxNo").addEventListener("click", () => { if (!window.open(proxyUrl(), "_blank")) toast("새 탭이 막혔습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 골라 주세요"); });
   $("pxBtn").addEventListener("click", async () => {
-    if (!set.name && !set.addr && !telOk() && !birthOk()) { $("myName").scrollIntoView({ block: "center" }); $("myName").focus({ preventScroll: true }); return toast("1. 내 정보에 이름, 연락처, 주소를 적어 주세요"); }
+    if (!info.name && !info.addr && !telOk() && !birthOk()) { $("myName").scrollIntoView({ block: "center" }); $("myName").focus({ preventScroll: true }); return toast("1. 내 정보에 이름, 연락처, 주소를 적어 주세요"); }
     const w = window.open("", "_blank"); if (!w) return toast("새 탭이 막혔습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 골라 주세요"); // 누른 순간 열어야 막히지 않음
-    try { w.location.href = URL.createObjectURL(new Blob([await proxyPdf()], { type: "application/pdf" })); const no = [[set.name, "이름"], [birthOk(), "생년월일"], [telOk(), "연락처"], [set.rel, "관계"], [set.addr, "주소"]].filter((v) => !v[0]).map((v) => v[1]); if (no.length) toast(`내 정보에 없는 ${no.join("·")} 칸은 비어 있습니다`); }
+    try { w.location.href = URL.createObjectURL(new Blob([await proxyPdf()], { type: "application/pdf" })); const no = [[info.name, "이름"], [birthOk(), "생년월일"], [telOk(), "연락처"], [info.rel, "관계"], [info.addr, "주소"]].filter((v) => !v[0]).map((v) => v[1]); if (no.length) toast(`내 정보에 없는 ${no.join("·")} 칸은 비어 있습니다`); }
     catch (e) { console.warn(e); w.close(); toast("위임장을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요"); }
   });
 

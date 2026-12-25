@@ -10,21 +10,21 @@
   // 저장 폴더: 다운로드 안의 폴더를 한 번 연결해 두고 거기에 저장하고 거기서 연다(크롬·엣지). 어느 폴더인지는 이 PC에만 적어 둠
   const db = (m, fn) => new Promise((ok, no) => { const q = indexedDB.open("easyclaim", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction("kv", m), r = fn(t.objectStore("kv")); t.oncomplete = () => { ok(r.result); q.result.close(); }; t.onerror = () => no(t.error); }; });
   let H = null; const can = () => !!window.showDirectoryPicker, me = () => $("who").title;
-  const paint = () => { $("fdN").textContent = H ? `'${H.name}' 폴더` : "다운로드 폴더"; $("fdP").textContent = H ? "직접 고른 폴더" : "내 PC > 다운로드 (C:\\Users\\사용자 이름\\Downloads)"; $("fdB").textContent = H ? "폴더 바꾸기" : "저장 폴더 연결"; $("fdB").hidden = !can(); $("fdH").textContent = H || !can() ? "" : "연결하면 내 기록에서 바로 열 수 있습니다"; };
+  const paint = () => { $("fdN").textContent = H ? H.name : "다운로드"; $("fdN").title = H ? "직접 고른 폴더. 브라우저가 전체 경로는 알려 주지 않습니다" : "내 PC > 다운로드"; $("fdB").hidden = !can(); $("fdR").hidden = !H; };
   window.Folder = {
     kv: (k, v) => (v === undefined ? db("readonly", (s) => s.get(k)) : db("readwrite", (s) => s.put(v, k))),
     async pick() {
       if (!can()) { alert("이 브라우저에서는 저장 폴더를 연결할 수 없습니다. 크롬이나 엣지에서 열어 주세요"); return null; }
       if (!H && !confirm("다음 창에서 PDF를 저장할 폴더를 골라 주세요. 예: 다운로드 안에 '보험금청구서' 폴더를 새로 만들어 고르기\n(다운로드 폴더 자체는 브라우저가 막아서 고를 수 없습니다)\n\n앞으로 만든 PDF가 이 폴더에 저장됩니다.")) return null;
       try { H = await showDirectoryPicker({ id: "claim", mode: "readwrite", startIn: "downloads" }); } catch (e) { return null; }
-      try { await db("readwrite", (s) => s.put(H, "folder:" + me())); } catch (e) { /* 이번 창에서만 씀 */ } paint(); return H;
+      try { await db("readwrite", (s) => s.put(H, "folder:" + me())); } catch (e) { /* 이번 창에서만 씀 */ } paint(); window.__toast(`저장 위치를 ${H.name} 폴더로 바꿨습니다`); return H;
     },
     async allowed() { if (!H) return null; const o = { mode: "readwrite" }; return (await H.queryPermission(o)) === "granted" || (await H.requestPermission(o)) === "granted" ? H : null; },
     async need() { if (!H) return Folder.pick(); const h = await Folder.allowed(); if (!h) window.__toast("저장 폴더를 쓰도록 허용해야 열 수 있습니다"); return h; },
     async freeName(h, name, used) { for (let i = 1; ; i++) { const n = i === 1 ? name : name.replace(/\.pdf$/, ` (${i}).pdf`); if (used.includes(n)) continue; try { await h.getFileHandle(n); } catch (e) { if (e.name === "NotFoundError") return n; throw e; } } },
     async write(h, name, blob) { const w = await (await h.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); }
   };
-  $("fdB").addEventListener("click", () => Folder.pick()); paint(); db("readonly", (s) => s.get("folder:" + me())).then((h) => { if (h) { H = h; paint(); } }).catch(() => {});
+  $("fdB").addEventListener("click", () => Folder.pick()); $("fdR").addEventListener("click", async () => { H = null; paint(); try { await db("readwrite", (s) => s.delete("folder:" + me())); } catch (e) { /* 이번 창에서만 */ } window.__toast("저장 위치를 다운로드로 되돌렸습니다"); }); paint(); db("readonly", (s) => s.get("folder:" + me())).then((h) => { if (h) { H = h; paint(); } }).catch(() => {});
   const M = $("mine"), ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const FROM = { "이번 달": () => ymd(new Date()).slice(0, 8) + "01", "3개월": () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 2); return ymd(d); }, 전체: () => "" };
   let per = "3개월", find = "", so = [0, -1], L = null, err = "", no = 0;

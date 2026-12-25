@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net blob: data:; img-src 'self' blob: data:; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="3">
+<meta name="app-version" content="4">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0F1217">
 <meta name="description" content="보험사 청구서와 병원 서류를 고객마다 PDF 하나로 묶는 PC용 앱">
@@ -13,15 +13,15 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css?v=3">
-<script src="자동업데이트.js?v=3" defer></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script src="자동업데이트.js?v=4" defer></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="auth.js?v=3" defer></script>
+<script src="auth.js?v=4" defer></script>
 </head>
 <body>
 <section id="gate" class="gate"><h2>쉽다보험금청구</h2><p>청구서와 병원 서류를 PDF 하나로</p><div class="lm" id="gMsg" role="status">확인 중</div><button type="button" class="b p" id="gBtn" hidden>Google 계정으로 로그인</button><button type="button" class="b" id="gOther" hidden>다른 계정으로 로그인</button></section>
 <div class="app" id="app" hidden>
-  <header><h1 id="ttl">쉽다보험금청구</h1><div><button type="button" class="b" id="mnBtn">내 기록</button> <button type="button" class="b" id="adBtn" hidden>관리자</button> <button type="button" class="b" id="helpBtn">사용법</button> <button type="button" class="b" id="who"></button></div></header>
+  <header><h1 id="ttl">쉽다보험금청구</h1><div><button type="button" class="b" id="mnBtn">내 기록</button> <button type="button" class="b" id="adBtn" hidden>관리자</button> <button type="button" class="b" id="who"></button></div></header>
   <div id="mine" hidden></div>
   <div id="admin" hidden></div>
   <main id="work">
@@ -30,44 +30,29 @@
       <div class="me">
         <label>이름<input id="myName" class="inp" autocomplete="off" maxlength="10" placeholder="홍길동"></label>
         <label>연락처<input id="myPhone" class="inp" autocomplete="off" inputmode="tel" maxlength="14" placeholder="010-0000-0000"></label>
-        <label>생년월일<input id="myBirth" class="inp" autocomplete="off" inputmode="numeric" maxlength="10" placeholder="750714"></label>
+        <label>생년월일<input id="myBirth" class="inp" autocomplete="off" inputmode="numeric" maxlength="10" placeholder="800101"></label>
         <label>환자(위임인)와의 관계<input id="myRel" class="inp" autocomplete="off" maxlength="15" placeholder="담당 설계사"></label>
         <label class="ad">주소<input id="myAddr" class="inp" autocomplete="off" maxlength="60"></label>
-        <p class="note ad">생년월일, 관계, 주소는 병원 위임장과 동의서에만 들어갑니다</p>
-        <div class="bx"><div class="lb">청구서 위쪽에 들어갈 박스</div><div class="pv" id="boxPv"></div></div>
+        <div class="ad sv"><p class="note"><span id="teamN" hidden></span>생년월일, 관계, 주소는 병원 위임장과 동의서에만 들어갑니다</p><button type="button" class="b p" id="saveB">저장</button></div>
+        <div class="bx"><div class="lb">청구서 위쪽에 들어갈 박스</div><div class="pv" id="boxPv"></div><label class="ck"><input type="checkbox" id="boxOn" checked>청구서에 박스 넣기</label></div>
       </div>
-      <div class="fdr"><span>PDF 저장 위치 <b id="fdN">다운로드 폴더</b> <span id="fdP"></span></span><button type="button" class="b" id="fdB" hidden></button><span id="fdH"></span><label class="ck"><input type="checkbox" id="delSrc">PDF로 만든 뒤 원본 파일 지우기</label></div>
+      <div class="fdr"><span>파일 저장 위치 <b id="fdN">다운로드</b></span><button type="button" class="b" id="fdB" hidden>바꾸기</button><button type="button" class="tx" id="fdR" hidden>다운로드로 되돌리기</button><label class="ck"><input type="checkbox" id="delSrc">PDF로 만든 뒤 원본 파일 지우기</label></div>
     </section>
     <section id="s2"><h2>2. 보험사 청구서<span id="coCnt"></span></h2><div id="cos"></div></section>
     <section id="s3">
-      <h2>3. 청구 서류<span class="h3r"><span class="px">병원 위임장·동의서<button type="button" class="b" id="pxNo">빈 양식만</button><button type="button" class="b" id="pxBtn">정보 채워서</button></span><span id="docCnt"></span><button type="button" class="tx" id="clearBtn" hidden>모두 비우기</button></span></h2>
+      <h2>3. 청구 서류<span class="h3r"><span class="px">병원 위임장·동의서<button type="button" class="b" id="pxNo">빈 양식만</button><button type="button" class="b" id="pxBtn">정보 채워서</button><button type="button" class="b" id="pxMl" hidden>이메일로</button></span><span id="docCnt"></span><button type="button" class="tx" id="clearBtn" hidden>모두 비우기</button></span></h2>
       <div class="drop" id="drop"><b>서류를 여기에 끌어다 놓으세요</b><span>PDF, 사진, 팩스 파일(TIF)</span><button type="button" class="b" id="pick">파일 선택</button><input type="file" id="file" multiple hidden accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.webp,.bmp,image/*"></div>
       <div id="prog" class="prog" role="status" hidden></div>
       <div id="errs"></div>
       <div id="groups"></div>
     </section>
   </main>
-  <footer id="foot"><div class="done" id="done" hidden></div><div class="go"><div><div id="sum"></div><small class="rec">만든 PDF(병원 서류, 신분증 포함)와 사용 기록은 관리자의 구글 드라이브에 보관됩니다</small></div><button type="button" id="start" class="start">시작</button></div></footer>
+  <footer id="foot"><div class="done" id="done" hidden></div><div class="go"><div><div id="sum"></div></div><div class="em" id="emBox" hidden><label class="ck"><input type="checkbox" id="emOn">이메일로도 보내기</label><input class="inp" id="emTo" type="email" autocomplete="email" maxlength="100" aria-label="받는 이메일" hidden></div><button type="button" id="start" class="start">시작</button></div></footer>
 </div>
 <div id="over" class="over" hidden>서류를 놓으면 넣습니다</div>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="ed"></dialog>
 <dialog id="cmp"></dialog>
-<dialog id="help">
-  <div class="dh"><h2>사용법</h2><button type="button" class="b" data-x>닫기</button></div>
-  <ol>
-    <li><b>내 정보</b> 이름과 연락처를 모두 적으면 청구서 위쪽 박스에 들어갑니다. 비워 두면 박스 없이 만듭니다. PDF는 다운로드 폴더(보통 내 PC > 다운로드, 브라우저 설정에서 바꿨으면 그 폴더)에 저장하고, [저장 폴더 연결]로 원하는 폴더를 정할 수 있습니다. '원본 파일 지우기'를 켜면 PDF 저장과 보관이 모두 끝난 뒤 넣은 스캔·사진 파일을 지웁니다(되돌릴 수 없음). 설정은 로그인한 사람마다 저장되어 다른 PC에서도 불러오고, 저장 폴더만 PC마다 한 번 연결합니다</li>
-    <li><b>보험사 청구서</b> 필요한 보험사를 체크합니다. 핀을 누르면 맨 위에 고정되고, 많이 쓴 보험사는 그다음에 나옵니다. 양식은 하루에 한 번 신한FC 앱의 양식과 비교해 바뀐 것을 저절로 씁니다</li>
-    <li><b>청구 서류</b> 파일을 끌어다 놓으면 정리한 뒤 고객과 날짜로 묶습니다. 틀린 서류는 끌어서 옮기거나, 눌러서 이름·날짜·종류를 고칩니다. 날짜는 칸을 누르면 뜨는 달력에서 고릅니다</li>
-    <li><b>같은 서류</b> 같은 서류가 두 번 들어오면 하나만 남기고 '뺀 서류'로 옮겨 PDF에 넣지 않습니다. 누르면 나란히 보고 되돌릴 수 있습니다. 비슷하지만 확실하지 않으면 빼지 않고 '비슷한 서류'로 알려 주니, 눌러서 견주어 보고 고르세요. 넣은 원본 파일은 그대로 있습니다('원본 파일 지우기'를 켜도 뺀 서류가 든 파일은 지우지 않음)</li>
-    <li><b>병원 위임장·동의서</b> 병원에서 서류를 대신 뗄 때 쓰는 빈 위임장(1쪽)과 동의서(2쪽)입니다. 청구 서류 칸의 [빈 양식만]은 아무것도 적지 않은 PDF를, [정보 채워서]는 내 정보의 이름·생년월일·연락처·관계·주소를 위임장의 수임인 칸과 동의서의 신청인 칸에 넣은 PDF를 새 탭으로 엽니다. 생년월일은 숫자 6자리(예: 750714)로 적습니다</li>
-    <li><b>신분증</b> 테두리만 잘라 A4 한가운데에 가로 8.5cm, 세로 5.5cm로 넣습니다. 잘못 잘렸으면 눌러서 네 모서리를 끌어 맞춥니다. 인쇄할 때 크기를 '실제 크기'(100%)로 고르세요</li>
-    <li><b>시작</b> 보험사만 고르면 청구서만, 서류만 넣으면 정리한 서류만 PDF로 만듭니다. 둘 다 있으면 청구서 뒤에 서류를 붙입니다. 고객마다 PDF를 하나씩 만들어 이 PC에 저장하고 새 탭으로 엽니다. 고객이 여러 명이면 처음에 브라우저가 묻는 '여러 파일 다운로드'와 '팝업'을 허용해 주세요</li>
-    <li><b>내 기록</b> 내가 언제 어떤 고객의 청구서를 만들었는지 보고, [열기]로 이 PC에 저장된 PDF를 엽니다. 내 정보의 [저장 폴더 연결]에서 다운로드 안의 폴더를 한 번 골라 두어야 하고, 그 폴더에 파일이 없으면 '파일이 없습니다'라고 나옵니다</li>
-  </ol>
-  <p>허용된 구글 계정만 쓸 수 있고, 오전 6시가 지나면 다시 로그인합니다. 이 로그인은 다른 앱과 함께 쓰입니다. PDF는 흑백(회색조)으로 만듭니다.</p>
-  <p><b>관리자에게 남는 기록</b> 로그인 시각, 사용자 이름, 고객 이름, 보험사, 쪽수, 그리고 만든 PDF 파일. PDF에는 병원 서류와 신분증이 들어 있고 관리자의 구글 드라이브에 비공개로 보관됩니다. 고객에게 이 점을 알리고 동의를 받은 서류만 넣어 주세요. 창을 닫으면 서류는 남지 않습니다. 새 버전이 나오면 서류가 비어 있을 때 저절로 바뀝니다.</p>
-  <p>바탕화면에 앱처럼 두려면 브라우저 주소창 오른쪽의 설치 단추를 누르세요.</p>
-</dialog>
+<dialog id="mail"></dialog>
 </body>
 </html>
