@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="7"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="8"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -269,6 +269,20 @@ function readTimes(t){
   }
   return out;
 }
+/* 금액: "80,000원", "3만5천원", "3만 5000원", "3.5만원", "5천원", "만오천원". '원'이 붙은 것만(주행거리 "20만 6260"과 헷갈리지 않게) */
+const KN="일이삼사오육칠팔구",WON_RE=/(^|[^\d.,가-힣]|[가-힣](?=\d))((?:(?:\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?\s?[만천백십]\s?)+(?:\d[\d,]*)?|\d[\d,]*)\s?원(?!\s?(?:버스|지하철|전철|룸|격|칙|래|인|장))/;
+function readCost(t){
+  const m=t.match(WON_RE);if(!m)return 0;
+  let sum=0,part=0,ok=false;const re=/(\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구])?\s?([만천백십])?/g,U={천:1000,백:100,십:10};
+  for(const x of m[2].matchAll(re)){
+    if(!x[0].trim())continue;ok=true;
+    const v=x[1]==null?null:KN.includes(x[1])?KN.indexOf(x[1])+1:+x[1].replace(/,/g,"");
+    if(x[2]==="만"){sum+=(part+(v==null?(part?0:1):v))*10000;part=0}
+    else if(x[2])part+=(v==null?1:v)*U[x[2]];
+    else part+=v||0;
+  }
+  return ok?Math.round(sum+part):0;
+}
 const DUR_RE=/(\d{1,2}|한|두|세|네)\s?시간(\s?반)?(?!\s*(?:반\s*)?(?:전|뒤|후)(?:에|[^가-힣]|$))/;
 const AGO={하루:1,이틀:2,사흘:3,나흘:4,일주일:7,"한 주":7,한주:7};
 function extractFields(t,mode){ // mode: 일정에서만 "next"·"near". 이때 끝나는 시각(end)·다음 날(nextDay)·없는 날짜(badDate)도 돌려줌
@@ -313,8 +327,7 @@ function extractFields(t,mode){ // mode: 일정에서만 "next"·"near". 이때 
     else if((m=t.match(/(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d{4,7})(?![\d,.])/)))v=+m[1].replace(/,/g,"");
     if(v&&v>=100&&v<=2000000){f.km=v;f.kmBare=true;if(!f.date)f.date=addDays(0)}
   }
-  if((m=t.match(/([\d,]+)\s?만\s?([\d,]*)\s?원/)))f.cost=(+m[1].replace(/,/g,""))*10000+(m[2]?+m[2].replace(/,/g,""):0);
-  else if((m=t.match(/([\d,]+)\s?원/)))f.cost=+m[1].replace(/,/g,"");
+  {const c=readCost(t);if(c)f.cost=c}
   return f;
 }
 const Providers={
@@ -530,7 +543,7 @@ function maintItem(t){ // "하양이 엔진오일 교체 8만원 기록해줘" �
   return calTitle(String(t).replace(/(?:하양이|빨강이|차차차|차계부)(?:의|에|를|는|가)?/g," ")
     .replace(/(?:주행거리|계기판|누적|오도미터)?\s?\d[\d,.]*\s?(?:만\s?\d*\s?)?(?:km|킬로(?:미터)?)(?:에서|에)?/gi," ")
     .replace(/(?:주행거리|계기판|누적|오도미터)\s?\d[\d,]*/g," ")
-    .replace(/\d[\d,]*\s?(?:만\s?(?:\d[\d,]*\s?)?천?|천)?\s?원(?:에|으로|을|이)?/g," ")
+    .replace(new RegExp(WON_RE.source+"(?:에|으로|을|이|어치)?"),"$1 ")
     .replace(/(?:기록|저장|입력|메모)\s?(?:해\s?줘|해\s?주세요|해)|(?:적어|남겨)\s?(?:줘|주세요)?/g," "))
     .replace(/(?:했어요?|했습니다|했다|했음|하고 왔어요?|받았어요?|들었어요?|나왔어요?|냈어요?)(?=\s|$)/g," ").replace(/[.,!~]+(?=\s|$)/g," ").replace(/\s+/g," ").trim().slice(0,30);
 }
