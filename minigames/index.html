@@ -71,6 +71,9 @@ body.embed .screen{padding-top:56px}
 .gcard p{font-size:12px;color:var(--t3);margin-top:2px}
 .gcard .go{height:36px;padding:0 14px;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-size:14px;font-weight:600;display:flex;align-items:center}
 
+body.embed #addHome{display:none}
+@media (display-mode: standalone){#addHome{display:none}}
+
 /* setup */
 .setup{max-width:520px;margin:0 auto;padding-bottom:16px}
 .sec{padding:16px 16px 0}
@@ -174,6 +177,7 @@ body.embed .screen{padding-top:56px}
         <div class="art"><svg id="homeArt" viewBox="0 0 358 148"></svg></div>
         <div class="info"><div><h3>사다리게임</h3><p>화살 맞은 동물이 당첨</p></div><span class="go">하기</span></div>
       </button>
+      <p class="hint" id="addHome">홈 화면에 추가하면 앱처럼 열려요. 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 버튼의 '홈 화면에 추가'를 누르세요</p>
     </div>
   </div>
 </section>
