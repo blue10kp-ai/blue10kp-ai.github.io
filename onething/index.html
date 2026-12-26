@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="5"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="6"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -178,12 +178,15 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 
 /* ================= 1. 민감정보 걸러내기 (AI로 보내기 전에 앱에서 먼저) ================= */
+const isDateNum=s=>/(?:19|20)\d{2}\s?-\s?\d{1,2}\s?-\s?\d{1,2}(?!\d)/.test(s); // 2026-12-28 같은 날짜는 번호로 보지 않음
 const Sens={
   rules:[
-    {name:"주민등록번호",re:/(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-\s]?[1-8]\d{6}(?!\d)/g},
+    {name:"주민등록번호",re:/(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-\s]{0,3}[1-8]\d{6}(?!\d)/g},
     {name:"카드번호",re:/(?<!\d)(?:\d{4}[-\s]?){3}\d{4}(?!\d)/g,check:s=>luhn(s.replace(/\D/g,""))},
-    {name:"계좌번호",re:/(?:계좌|통장|입금|송금)[^\d\n]{0,10}[\d][\d\- ]{7,16}\d/g},
-    {name:"비밀번호·인증번호",re:/(?:비밀번호|비번|패스워드|암호|인증\s?번호|인증\s?코드|보안\s?코드|OTP|otp|pin|PIN|CVC|cvc)[^\d\n]{0,8}[\w!@#$%^&*]{3,}/g},
+    {name:"계좌번호",re:/(?:계좌|통장|입금|송금)[^\d\n]{0,10}[\d][\d\- ]{7,16}\d/g,check:s=>!isDateNum(s)},
+    {name:"계좌번호",re:/(?:국민|신한|우리|하나|농협|기업|산업|수협|신협|새마을(?:금고)?|우체국|카카오|토스|케이|제일|씨티|대구|부산|경남|광주|전북|제주|아이엠)\s?(?:은행|뱅크)?[^\d\n]{0,6}\d{2,6}[- ]?\d{2,6}[- ]?\d{2,8}(?:[- ]?\d{1,3})?(?!\d)/g,check:s=>{const n=s.replace(/\D/g,"");return n.length>=10&&n.length<=16&&!isDateNum(s)&&!/^(01\d{8,9}|0[2-7]\d{7,9})$/.test(n)}},
+    {name:"비밀번호·인증번호",re:/(?:비밀번호|비번|패스워드|암호|인증\s?번호|인증\s?코드|보안\s?코드|\b(?:OTP|otp|pin|PIN|CVC|cvc)\b)[^\d\n]{0,8}[\w!@#$%^&*]{3,}/g,check:s=>!isDateNum(s)},
+    {name:"비밀번호·인증번호",re:/(?:비밀번호|비번|패스워드|암호|인증\s?번호|인증\s?코드|보안\s?코드)\s*(?:은|는|이|가|:|=)?\s*(?!\d{1,2}\s?(?:시|월|일|분|번|개|층|:))(?=\S*[\dA-Za-z])\S{2,}/g},
     {name:"API 키",re:/\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{12,}|ya29\.[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,})/g}
   ],
   // 가림 처리한 글, 가려진 종류 목록을 돌려줌
@@ -236,23 +239,69 @@ const adapter=id=>ADAPTERS.find(a=>a.id===id);
    provider.classify(maskedText, allowedAdapters) → {candidates:[{app,kind,score,why[]}], fields}
    지금은 'rules'(규칙 기반)만. 'claude'는 AI 키 방식이 정해지면 같은 모양으로 추가한다. */
 const todayStr=()=>iso(new Date());
-function extractFields(t){
+const BARE_DAY=/(^|[^\d월\s:.-]|[^\d월]\s)\s*(다음\s?달|이번\s?달|이달)?\s?(\d{1,2})\s?일(?!간|차|째|치|\s?(?:동안|뒤|후|전|정도|이내)(?:에|까지|[^가-힣]|$))/;
+// 이름 속의 '수정'(김수정)을 고치라는 말로 읽지 않게 잠깐 바꿔 둠
+const NM_SUJ=/(^|[\s\[])([김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구나민진지엄채원천방공현함변염여추도소석선설마길])수정(?=$|[\s\]?!.,]|님|씨|이|과|와|을|를|은|는|고객|상담|미팅)/g;
+const hideNm=t=>String(t).replace(NM_SUJ,"$1$2\uE000"),showNm=t=>String(t).replace(/\uE000/g,"수정");
+const realDay=(y,m,d)=>{const x=new Date(y,m-1,d);return x.getMonth()===m-1&&x.getDate()===d?x:null};
+function pickYear(mo,d,mode){ // 해를 말하지 않은 월·일: next=오늘부터 처음 오는 날(등록) / near=오늘과 가장 가까운 날(찾기) / 없음=올해(기록)
+  const now=new Date(),t0=dayS(now),y=now.getFullYear(),c=[];
+  for(let k=-1;k<=8;k++){const x=realDay(y+k,mo,d);if(x)c.push(x)}
+  if(mode==="next")return c.find(x=>x>=t0)||null;
+  if(mode==="near")return c.sort((a,b)=>Math.abs(a-t0)-Math.abs(b-t0))[0]||null;
+  return realDay(y,mo,d);
+}
+/* 시각: "밤 10시" 22:00, "새벽 2시" 02:00, "15:30", "3시부터 5시까지". '2시간'은 시각이 아님 */
+const T_RE="(오전|오후|저녁|아침|점심|한낮|낮|밤|새벽)?\\s?(?:(\\d{1,2})\\s?시(?!간)\\s?(?:(\\d{1,2})\\s?분|(반)(?![가-힣])|(반)(?=에|부터|까지|으로|쯤))?|(\\d{1,2}):([0-5]\\d)(?![\\d:]))";
+function readTimes(t){
+  const out=[],re=new RegExp(T_RE,"g");let m;
+  while((m=re.exec(t))){
+    if(/[\d:]/.test(t[m.index-1]||"")&&!m[1]&&!/^\s/.test(m[0]))continue;
+    const p=m[1]||"",colon=m[6]!=null;let h=+(colon?m[6]:m[2]),min=colon?+m[7]:m[3]?+m[3]:m[4]||m[5]?30:0,next=false;
+    if(h>24||min>59)continue;
+    if(/오후|저녁/.test(p)){if(h<12)h+=12}
+    else if(/점심|낮/.test(p)){if(h<=6)h+=12}
+    else if(p==="밤"){if(h===12){h=0;next=true}else if(h<=4)next=true;else if(h<12)h+=12} // 밤 12시·1시는 자정을 넘긴 다음 날
+    else if(/오전|아침|새벽/.test(p)){if(h===12)h=0}
+    else if(h>=1&&h<=6&&!(colon&&m[6].length===2))h+=12; // '3시'는 보통 오후
+    if(h===24){h=0;next=true}
+    out.push({time:pad(h)+":"+pad(min),next,per:p,at:m.index,to:m.index+m[0].length});
+  }
+  return out;
+}
+const DUR_RE=/(\d{1,2}|한|두|세|네)\s?시간(\s?반)?(?!\s*(?:반\s*)?(?:전|뒤|후)(?:에|[^가-힣]|$))/;
+const AGO={하루:1,이틀:2,사흘:3,나흘:4,일주일:7,"한 주":7,한주:7};
+function extractFields(t,mode){ // mode: 일정에서만 "next"·"near". 이때 끝나는 시각(end)·다음 날(nextDay)·없는 날짜(badDate)도 돌려줌
   const f={};const now=new Date();
   const addDays=n=>{const d=new Date(now);d.setDate(d.getDate()+n);return iso(d)};
   if(/그제|그저께/.test(t))f.date=addDays(-2);else if(/어제/.test(t))f.date=addDays(-1);
-  else if(/모레/.test(t))f.date=addDays(2);else if(/내일/.test(t))f.date=addDays(1);else if(/오늘/.test(t))f.date=addDays(0);
-  const wd="일월화수목금토";let m;
-  if((m=t.match(/(다음\s?주|이번\s?주|돌아오는)?\s?([일월화수목금토])요일/))){
-    const target=wd.indexOf(m[2]);let diff=(target-now.getDay()+7)%7;
-    if(m[1]&&/다음/.test(m[1])){diff=(target-now.getDay()+7)%7+7;if(diff<7)diff+=7}
-    f.date=addDays(diff);
+  else if(/글피/.test(t))f.date=addDays(3);else if(/모레/.test(t))f.date=addDays(2);else if(/내일/.test(t))f.date=addDays(1);else if(/오늘/.test(t))f.date=addDays(0);
+  const wd="월화수목금토일";let m;
+  if(mode&&(m=t.match(/(\d{1,3})\s?(일|주일|주|개월|달)\s?(?:뒤|후)(?=에|로|[^가-힣]|$)/))){const n=+m[1];if(/일$/.test(m[2])&&m[2]==="일")f.date=addDays(n);else if(/주/.test(m[2]))f.date=addDays(n*7);else{const y=now.getFullYear(),k=now.getMonth()+n;f.date=iso(new Date(y,k,Math.min(now.getDate(),new Date(y,k+1,0).getDate())))}}
+  else if(mode&&(m=t.match(/(하루|이틀|사흘|나흘|일주일|한\s?주)\s?(?:뒤|후)(?=에|로|[^가-힣]|$)/)))f.date=addDays(AGO[m[1]]||7);
+  if((m=t.match(/(다다음\s?주|다음\s?주|차주|이번\s?주|금주|지난\s?주|저번\s?주|돌아오는)?\s?([일월화수목금토])요일/))){ // 한 주는 월요일부터 일요일까지
+    const ti=wd.indexOf(m[2]),ni=(now.getDay()+6)%7,p=m[1]||"";
+    const wk=/다다음/.test(p)?2:/다음|차주/.test(p)?1:/지난|저번/.test(p)?-1:/이번|금주/.test(p)?0:null;
+    f.date=addDays(wk==null?(ti-ni+7)%7:ti-ni+wk*7);
   }
-  if((m=t.match(/(\d{1,2})\s?월\s?(\d{1,2})\s?일/))){const y=now.getFullYear();f.date=y+"-"+String(+m[1]).padStart(2,"0")+"-"+String(+m[2]).padStart(2,"0")}
-  if((m=t.match(/(오전|오후|저녁|아침)?\s?(\d{1,2})\s?시\s?(?:(\d{1,2})\s?분|반)?/))){
-    let h=+m[2];const min=m[3]?+m[3]:(/시\s?반/.test(m[0])?30:0);
-    if(/오후|저녁/.test(m[1]||"")&&h<12)h+=12;if(/오전|아침/.test(m[1]||"")&&h===12)h=0;
-    if(!m[1]&&h>=1&&h<=6)h+=12; // '3시'는 보통 오후
-    if(h<24)f.time=String(h).padStart(2,"0")+":"+String(min).padStart(2,"0");
+  if((m=t.match(/(?:(\d{4})\s?년\s?|(내년|올해|금년|작년)\s?)?(\d{1,2})\s?월\s?(\d{1,2})\s?일/))){
+    const y=m[1]?+m[1]:m[2]==="내년"?now.getFullYear()+1:m[2]==="작년"?now.getFullYear()-1:m[2]?now.getFullYear():0,x=y?realDay(y,+m[3],+m[4]):pickYear(+m[3],+m[4],mode);
+    if(x)f.date=iso(x);else{delete f.date;if(mode)f.badDate=true}
+  }else if((m=t.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/))){const x=realDay(+m[1],+m[2],+m[3]);if(x)f.date=iso(x);else if(mode)f.badDate=true}
+  else if(mode&&!f.date&&(m=t.match(BARE_DAY))){ // "28일 3시": 이번 달(이미 지났으면 다음 달)
+    const d=+m[3],nx=/다음/.test(m[2]||"");let x=null;
+    for(let k=nx?1:0;k<=(nx||m[2]?(nx?1:0):3);k++){const b=new Date(now.getFullYear(),now.getMonth()+k,1),y=realDay(b.getFullYear(),b.getMonth()+1,d);if(y&&(mode==="near"||m[2]||y>=dayS(now))){x=y;break}}
+    if(x)f.date=iso(x);else f.badDate=true;
+  }
+  const ts=readTimes(t);
+  if(ts.length){
+    f.time=ts[0].time;
+    if(mode){
+      if(ts[0].next){if(f.date){const d=ymdDate(f.date);f.date=iso(addD(d,1))}else f.nextDay=true}
+      const mins=x=>+x.slice(0,2)*60+ +x.slice(3),fm=x=>pad(Math.floor(x/60)%24)+":"+pad(x%60);
+      if(ts[1]&&/^\s*(?:부터|에서|~|-|–)\s*$/.test(t.slice(ts[0].to,ts[1].at))){let e=mins(ts[1].time);const s0=mins(f.time);if(e<=s0&&e+720>s0&&e<720)e+=720;f.end=fm(e)}
+      else if((m=t.match(DUR_RE)))f.end=fm(mins(f.time)+(({한:1,두:2,세:3,네:4})[m[1]]||+m[1])*60+(m[2]?30:0));
+    }
   }
   if((m=t.match(/([\d,]+(?:\.\d+)?)\s?(?:km|킬로)/i)))f.km=+m[1].replace(/,/g,"");
   if(!f.km&&/누적|주행거리|계기판|오도미터/.test(t)&&(m=t.match(/(\d[\d,]{3,})(?!\s?원)/)))f.km=+m[1].replace(/,/g,""); // 단위 없이 "누적 235000"
@@ -272,7 +321,7 @@ const Providers={
   rules:{
     label:"규칙 기반(키 없음)",
     async classify(text,allowed){
-      const low=text.toLowerCase(),cands=[];
+      const low=hideNm(text).toLowerCase(),cands=[];
       for(const a of allowed)for(const k of a.kinds){
         let score=0;const why=[];
         for(const w in k.words){if(low.includes(w.toLowerCase())){score+=k.words[w];why.push(w)}}
@@ -626,12 +675,24 @@ function idxNames(j){
   const walk=(o,k)=>{if(Array.isArray(o)){if(/names|customers|고객|이름|people/i.test(k||""))o.forEach(put);else if(!k)o.forEach(put)}else if(o&&typeof o==="object")for(const x in o)walk(o[x],x)};
   walk(j);return[...out];
 }
-async function loadIndexes(){
-  if(DEMO)return;
-  for(const a of activeApps()){
-    const f=IDX_FOLDER[a.id];if(!f)continue;
-    try{const j=await Drive.read(["Claude","app",f,"설정"],"말만해요_색인.json");if(j)IDX[a.id]={names:idxNames(j)}}catch(e){}
-  }
+let idxP=null; // 색인 읽기. AI로 보내기 전에 끝나기를 기다림
+function loadIndexes(){ // 이름을 가리는 데 쓰므로 일정 전용(잠금)일 때도, 앱을 꺼 두었을 때도 읽음
+  if(DEMO)return idxP=Promise.resolve(true);
+  const g=gen;
+  return idxP=(async()=>{
+    let ok=true;
+    await Promise.all(openApps().map(async a=>{
+      const f=IDX_FOLDER[a.id];if(!f)return;
+      try{const j=await Drive.read(["Claude","app",f,"설정"],"말만해요_색인.json");if(gen===g&&j)IDX[a.id]={names:idxNames(j)}}
+      catch(e){if(a.id==="shinhanfc")ok=false} // 사람 이름이 든 색인을 못 읽음
+    }));
+    return ok;
+  })();
+}
+async function idxReady(){ // 이름 목록이 준비됐으면 true. 실패했으면 한 번 더 읽어 봄. 끝내 안 되면 AI로 보내지 않고 규칙으로
+  const lim=p=>Promise.race([p,new Promise(r=>setTimeout(()=>r(false),5000))]);
+  if(idxP&&await lim(idxP))return true;
+  return await lim(loadIndexes());
 }
 const knownNames=text=>{const r=[];for(const k in IDX)for(const n of IDX[k].names)if(n&&text.includes(n))r.push({app:k,name:n});return r};
 // 색인에 없을 때 짐작용: 성씨+이름 꼴로 시작하고 만남·상담 같은 말이 따라오면 사람 이름으로 봄(일정 확인 카드로 한 번 더 물음)
@@ -682,6 +743,7 @@ function requestTok(prompt,noHint){
         if(r.error)return rej(new Error("구글 연결 실패: "+r.error));
         if(!g.hasGrantedAllScopes(r,"https://www.googleapis.com/auth/drive"))return rej(new Error("Google Drive 권한을 허용해야 합니다. 다시 로그인하면서 모든 항목에 체크해 주세요."));
         writeAuth({v:1,token:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000,scopes:String(r.scope||"").split(/\s+/).filter(Boolean),email:noHint?"":gAcct()});
+        authCheck=true; // 고른 계정이 누구인지 확인할 때까지 저장을 멈춤
         authSeen=true;gTok=r.access_token;res(r.access_token);
       },
       error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"구글 로그인 창이 닫혔습니다.":"구글 로그인 창을 열 수 없습니다. 팝업 차단을 확인하세요."))});
@@ -710,32 +772,36 @@ const Drive={
     return(d.files||[])[0]||null;
   },
   async dir(path,create){ // ["Claude","app","onething","설정"] → 폴더 번호
-    const key=path.join("/");if(this.dirs[key])return this.dirs[key];
+    const dirs=this.dirs,g=gen; // 계정이 바뀌면 this.dirs가 새 것으로 바뀌므로 시작할 때의 것만 씀
+    const key=path.join("/");if(dirs[key])return dirs[key];
     let id="root";
     for(let i=0;i<path.length;i++){
       const k=path.slice(0,i+1).join("/");
-      if(this.dirs[k]){id=this.dirs[k];continue}
+      if(dirs[k]){id=dirs[k];continue}
       let f=await this.find(id,path[i],true);
-      if(!f){if(!create)return null;f=await gfetch(DAPI+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:path[i],mimeType:"application/vnd.google-apps.folder",parents:[id]})})}
-      id=this.dirs[k]=f.id;
+      if(!f){if(!create)return null;if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요");f=await gfetch(DAPI+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:path[i],mimeType:"application/vnd.google-apps.folder",parents:[id]})})}
+      id=dirs[k]=f.id;
     }
     return id;
   },
   async read(path,name){ // 없으면 null
-    const fo=await this.dir(path,false);if(!fo)return null;
-    const f=await this.find(fo,name,false);if(!f)return null;
+    const g=gen,same=()=>{if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요")};
+    const fo=await this.dir(path,false);same();if(!fo)return null;
+    const f=await this.find(fo,name,false);same();if(!f)return null;
     this.files[path.join("/")+"/"+name]=f.id;
     return parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
   },
   async write(path,name,obj){
-    const fo=await this.dir(path,true),key=path.join("/")+"/"+name,body=JSON.stringify(obj,null,1);
+    const g=gen,same=()=>{if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요")}; // 앞 계정에서 시작한 쓰기가 새 계정에 들어가지 않게
+    const fo=await this.dir(path,true);same();
+    const key=path.join("/")+"/"+name,body=JSON.stringify(obj,null,1);
     let id=this.files[key];
-    if(!id){const f=await this.find(fo,name,false);if(f)id=this.files[key]=f.id}
+    if(!id){const f=await this.find(fo,name,false);same();if(f)id=this.files[key]=f.id}
     if(id){await gfetch(DUP+"/files/"+id+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});return}
     const bd="one"+uid();
     const mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name,parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
     const m=await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp});
-    this.files[key]=m.id;
+    same();this.files[key]=m.id;
   }
 };
 const Mem={d:{}, async read(p,n){const v=this.d[p.join("/")+"/"+n];return v?JSON.parse(v):null}, async write(p,n,o){this.d[p.join("/")+"/"+n]=JSON.stringify(o)}};
@@ -758,12 +824,31 @@ function applyTheme(t,fromUser){
   try{localStorage.setItem("onething.theme",t)}catch(e){}
   if(fromUser)Object.keys(MODS).forEach(k=>{const m=MODS[k];if(m&&m.ready){try{m.frame.contentWindow.postMessage({type:"blue10kp-theme",theme:t},location.origin)}catch(e){}}});
 }
-let cfg={geminiKey:"",model:GEMINI_MODEL_DEFAULT,relayUrl:"",unlock:false};
+const cfgDef=()=>({geminiKey:"",model:GEMINI_MODEL_DEFAULT,relayUrl:"",unlock:false});
+let cfg=cfgDef(),cfgOk=false,cfgT=null,cfgQ=Promise.resolve(); // cfgOk: 드라이브의 설정을 제대로 읽었는지. 못 읽었으면 저장하지 않음(기본값으로 덮는 것 방지)
 const relayOn=()=>/^https:\/\/[\w.-]+/.test(cfg.relayUrl||"")&&!!storedTok(); // Claude 중계 서버 주소가 있고 로그인돼 있으면 중계 먼저
 const aiReady=()=>relayOn()||!!cfg.geminiKey;
-async function loadCfg(){try{const c=await store().read(LOGDIR,CFGFILE);if(c)cfg={...cfg,...c}}catch(e){} applyTheme(cfg.dark===false?"light":"dark")}
-async function saveCfg(){try{await store().write(LOGDIR,CFGFILE,cfg)}catch(e){alert("설정을 저장하지 못했어요. 다시 시도해 주세요.")}}
+async function loadCfg(){ // 읽으면 true. 파일이 없는 것(null)은 정상, 읽기 실패는 15초마다 다시
+  const g=gen;clearTimeout(cfgT);
+  try{const c=await store().read(LOGDIR,CFGFILE);if(gen!==g)return false;cfg={...cfgDef(),...(c||{})};cfgOk=true}
+  catch(e){if(gen===g){cfgOk=false;cfgT=setTimeout(async()=>{if(await loadCfg()&&db&&!sheetOpen&&!modApp)render()},15000)}return false}
+  applyTheme(cfg.dark===false?"light":"dark");return true;
+}
+function saveCfg(patch){ // 바꾼 칸(patch)만 드라이브의 지금 설정에 더해 저장. 하나씩 차례로. 저장되면 true
+  const g=gen;
+  const run=async()=>{
+    try{
+      if(gen!==g)return false;
+      const cur=await store().read(LOGDIR,CFGFILE);if(gen!==g)return false;
+      const next={...cfgDef(),...(cur||{}),...patch};
+      await store().write(LOGDIR,CFGFILE,next);if(gen!==g)return false;
+      cfg=next;cfgOk=true;return true;
+    }catch(e){if(gen===g)alert("설정을 저장하지 못했어요. 다시 시도해 주세요.");return false}
+  };
+  return cfgQ=cfgQ.then(run,run);
+}
 let db=null,me="",dirty=false,saving=false,again=false,saveT=null,retryT=null;
+let gen=0,rev=0,baseDb=null,saveP=null,owner="",authCheck=false; // gen: 계정이 바뀌면 +1(그 전에 시작한 일은 버림) / rev: 고칠 때마다 +1 / baseDb: 마지막으로 드라이브와 맞춘 내용 / owner: 메모리 자료의 주인 / authCheck: 새로 로그인한 계정을 확인하는 중
 const normDb=d=>{d=d||{};d.records??=[];d.off??=[];return d};
 function setSync(st){
   const el=$("#sync");if(!el)return;
@@ -771,17 +856,51 @@ function setSync(st){
   el.className=st==="fail"?"fail":"";
   el.textContent=DEMO?"시험 모드(저장 안 함)":st==="saving"?"저장 중…":st==="ok"?"☁ 저장됨 "+hm:st==="fail"?"⚠ 저장 안 됨 (다시 시도 중)":"";
 }
-function save(){dirty=true;setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500)}
-async function driveSave(){
-  if(!db||!dirty)return;
-  if(saving){again=true;return}
+function save(){rev++;dirty=true;setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500)}
+const snapDb=d=>JSON.parse(JSON.stringify(d));
+/* 다른 기기가 먼저 저장한 내용과 합침: 기록은 양쪽 것을 모두 남기고, 같은 기록은 이 기기에서 고쳤을 때만 내 것. 꺼 둔 앱은 이 기기에서 바꾼 것만 반영.
+   화면이 가리키는 기록 객체(pending.rec)가 끊기지 않게 내 객체를 그대로 씀 */
+function mergeDb(base,mine,theirs){
+  if(!theirs)return;
+  const b=normDb(base?snapDb(base):null),bm=new Map(b.records.map(r=>[r.id,JSON.stringify(r)])),mm=new Map(mine.records.map(r=>[r.id,r])),out=[];
+  for(const t of theirs.records){
+    const m=mm.get(t.id);if(!m){out.push(t);continue}
+    mm.delete(t.id);
+    if(bm.get(t.id)===JSON.stringify(m)){for(const k in m)if(!(k in t))delete m[k];Object.assign(m,t)}
+    out.push(m);
+  }
+  for(const m of mm.values())out.push(m);
+  mine.records=out.map((r,i)=>[r,i]).sort((x,y)=>String(x[0].at||"")<String(y[0].at||"")?-1:String(x[0].at||"")>String(y[0].at||"")?1:x[1]-y[1]).map(x=>x[0]);
+  const off=new Set(theirs.off);
+  mine.off.forEach(a=>{if(!b.off.includes(a))off.add(a)});b.off.forEach(a=>{if(!mine.off.includes(a))off.delete(a)});
+  mine.off=[...off];
+  for(const k in theirs)if(!(k in mine))mine[k]=theirs[k];
+}
+function driveSave(){ // 저장되면 true. 저장 중에 또 부르면 끝난 뒤 이어서 한 번 더
+  if(!db||!dirty||authCheck)return Promise.resolve(!dirty);
+  if(saving){again=true;return saveP}
+  return saveP=driveSaveRun();
+}
+async function driveSaveRun(){
+  const g=gen;let ok=false;
   saving=true;clearTimeout(retryT);
-  try{await store().write(LOGDIR,LOGFILE,db);dirty=false;setSync("ok")}
-  catch(e){
+  try{
+    const cur=await store().read(LOGDIR,LOGFILE);if(gen!==g||authCheck)return false;
+    mergeDb(baseDb,db,cur&&normDb(cur));
+    const at=rev,snap=snapDb(db);
+    await store().write(LOGDIR,LOGFILE,snap);if(gen!==g)return false;
+    baseDb=snap;ok=true;
+    if(rev===at){dirty=false;setSync("ok")}else again=true; // 저장하는 동안 바뀐 것이 있으면 이어서 저장
+  }catch(e){
+    if(gen!==g)return false;
     setSync("fail");
     if(e.message==="GOOGLE_AUTH")showLogin("로그인이 만료되었습니다. 다시 로그인하면 저장되지 않은 기록이 자동으로 저장됩니다.");
     else retryT=setTimeout(()=>driveSave(),15000);
-  }finally{saving=false;if(again){again=false;driveSave()}}
+  }finally{if(gen===g){saving=false;const n=again;again=false;if(n&&ok&&dirty)driveSave()}}
+  return ok;
+}
+async function flushSave(){ // 남은 것을 모두 저장해 봄(로그아웃 직전 등)
+  for(let i=0;i<4&&db&&dirty;i++){clearTimeout(saveT);if(saving)await saveP;else if(!await driveSave())break}
 }
 window.addEventListener("online",()=>{if(dirty&&db)driveSave()});
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
@@ -809,10 +928,17 @@ function showLogin(msg,isErr){
   const m=$("#lmsg");m.textContent=msg||"";m.className="lm"+(msg&&isErr!==false&&/권한|실패|만료|못|않|닫혔|허용/.test(msg)?" err":"");
   $("#loginBtn").hidden=false;$("#loginOtherBtn").hidden=false;$("#loginBtn").textContent="Google 계정으로 로그인";
 }
+function resetData(){ // 로그아웃·계정 바뀜: 앞 사람의 기록·설정·캘린더 목록·이름 색인을 메모리에서 모두 지움
+  gen++;[saveT,retryT,cfgT].forEach(clearTimeout);
+  db=null;baseDb=null;dirty=false;saving=false;again=false;me="";owner="";authCheck=false;
+  cfg=cfgDef();cfgOk=false;IDX={};idxP=null;RealCal.cache=null;Drive.dirs={};Drive.files={};
+  AI_LOG.length=0;lastAi="";aiOffUntil=0;pending=null;view="home";for(const k in ADDACK)delete ADDACK[k];
+  if(listening&&recog){micManual=true;const x=recog;recog=null;clearTimeout(micT);try{x.abort()}catch(e){}}listening=false;updateGear();
+}
 const isAllowed=em=>Object.keys(USERS).map(x=>x.toLowerCase()).includes(String(em).toLowerCase());
 async function denyAccount(){
   clearTok();try{localStorage.removeItem(GAC)}catch(e){} // revoke는 부르지 않음(다른 앱 동의 유지)
-  db=null;dirty=false;me="";
+  resetData();
   showLogin("권한이 없습니다. 이 앱은 허용된 계정만 쓸 수 있어요. 허용된 계정으로 다시 로그인해 주세요.");
 }
 async function checkAccount(){
@@ -822,31 +948,40 @@ async function checkAccount(){
   return{em,ok:isAllowed(em)&&u.email_verified!==false};
 }
 async function afterToken(){
-  const pre=Drive.read(LOGDIR,LOGFILE).then(d=>({d}),e=>({e}));
+  const pre=owner?null:Drive.read(LOGDIR,LOGFILE).then(d=>({d}),e=>({e})); // 앞에 쓰던 자료가 있으면 계정부터 확인
   const a=await checkAccount();
-  if(!a.ok){await denyAccount();return}
+  if(!a.ok){if(pre)await pre;await denyAccount();return}
   try{localStorage.setItem(GAC,a.em)}catch(e){}
   const au=curAuth();if(au&&au.email!==a.em)writeAuth({...au,email:a.em});
-  me=a.em;await startApp(await pre);
+  if(owner&&owner!==a.em){
+    if(dirty&&!confirm("전에 쓰던 계정("+owner+")의 저장하지 못한 기록이 있어요.\n계속하면 그 기록은 지워집니다. 계속할까요?")){
+      showLogin("전에 쓰던 계정으로 다시 로그인하면 저장되지 않은 기록이 저장됩니다.",false);return; // authCheck를 켠 채 둠: 이 계정의 로그인으로 앞 사람 기록을 저장하지 않게
+    }
+    resetData();
+  }
+  authCheck=false;me=a.em;await startApp(pre?await pre:null);
 }
 async function startApp(pre){
   $("#lmsg").className="lm";$("#lmsg").textContent="기록을 불러오는 중…";
   $("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true;
   if(!me)me=gAcct();
-  if(db&&dirty){await driveSave()}
+  const g=gen;owner=me;
+  if(db&&dirty){await flushSave();if(dirty&&!storedTok())throw new Error("GOOGLE_AUTH")}
   else{
     const r=pre||await Drive.read(LOGDIR,LOGFILE).then(d=>({d}),e=>({e}));
     if(r.e)throw r.e;
-    db=normDb(r.d);
-    if(!r.d){dirty=true;await driveSave()}
+    if(gen!==g)return;
+    db=normDb(r.d);baseDb=r.d?snapDb(db):null;
+    if(!r.d){rev++;dirty=true;await driveSave()}
   }
-  await loadCfg();
+  if(gen!==g)return;
+  await loadCfg();if(gen!==g)return;
   loadIndexes(); // 해석용 색인(있으면) 메모리에만 읽어 둠
-  setShell(true);setSync("ok");resumeStart();scrollTo(0,0);startAU();
+  setShell(true);setSync(dirty?"fail":"ok");resumeStart();scrollTo(0,0);startAU();
 }
 // 자동 업데이트: 새 버전이 배포되면 알아서 새로 불러옴. 말하는 중·확인 카드·안에 띄운 앱이 열려 있으면 끝날 때까지 미룸
 function startAU(){try{window.AutoUpdate&&AutoUpdate.start({
-  isBusy:()=>listening||!!modApp||!!(pending&&!["done","answer"].includes(pending.stage)),
+  isBusy:()=>dirty||saving||listening||!!modApp||!!(pending&&!["done","answer"].includes(pending.stage)),
   save:()=>{try{sessionStorage.setItem("onething.resume",JSON.stringify({view,sheet:!!sheetOpen}))}catch(e){}},
   toast:m=>{const t=document.createElement("div");t.textContent=m;t.style.cssText="position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:99;background:#222;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px";document.body.appendChild(t)}
 })}catch(e){}}
@@ -863,9 +998,9 @@ $("#loginOtherBtn").addEventListener("click",()=>doLogin(true));
 async function logout(){
   if(DEMO){location.href=location.pathname;return}
   if(!confirm("모든 앱에서 로그아웃됩니다. 계속할까요?"))return;
-  await driveSave();
+  await flushSave();if(!db)return;
   if(dirty&&!confirm("저장되지 않은 기록이 있습니다. 그래도 로그아웃할까요?"))return;
-  clearTok();db=null;dirty=false;me="";authSeen=false;
+  clearTok();resetData();authSeen=false;
   showLogin("로그아웃했습니다.",false);
 }
 async function boot(){
@@ -881,8 +1016,11 @@ async function boot(){
     if(hasScopes(au.scopes)){
       try{
         authSeen=true;
-        checkAccount().then(a=>{if(!a.ok)denyAccount()},()=>{});
-        me=au.email.toLowerCase();try{localStorage.setItem(GAC,me)}catch(e){}
+        me=au.email.toLowerCase();const g=gen;
+        checkAccount().then(a=>{if(gen!==g)return;if(!a.ok)return denyAccount();
+          if(a.em!==me){resetData();writeAuth({...au,email:a.em});try{localStorage.setItem(GAC,a.em)}catch(e){}boot()} // 저장된 이메일이 실제 계정과 다름
+        },()=>{});
+        try{localStorage.setItem(GAC,me)}catch(e){}
         await startApp();return;
       }catch(e){showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요. ("+e.message.slice(0,60)+")");return}
     }
@@ -898,9 +1036,10 @@ function syncAuth(){
   if(!ls)return;
   const au=readAuth();
   if(!au&&authSeen){ // 다른 앱에서 로그아웃함
-    (async()=>{try{await driveSave()}catch(e){}authSeen=false;gAuthMem=null;db=null;dirty=false;me="";showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)})();
+    (async()=>{try{await flushSave()}catch(e){}authSeen=false;gAuthMem=null;resetData();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)})();
   }else if(au&&au.email&&me&&au.email.toLowerCase()!==me){ // 다른 계정으로 바뀜
-    db=null;dirty=false;me="";gAuthMem=null;boot();
+    if(authCheck)return; // 이 앱에서 막 로그인해 계정을 확인하는 중
+    gAuthMem=null;resetData();boot();
   }
 }
 document.addEventListener("visibilitychange",syncAuth);window.addEventListener("focus",syncAuth);
@@ -992,12 +1131,12 @@ function pendingHtml(){
       <div class="acts"><button class="btn pri" id="next">다음 말하기</button></div></div>`;
   }
   if(p.stage==="pick"){
-    return `<div class="card"><h3>어느 일정인가요?</h3><div class="msg">${esc(p.rec.text)}</div>
+    return `<div class="card"><h3>${p.loose?"말한 것과 꼭 맞는 일정은 없어요. 이 중에 있나요?":"어느 일정인가요?"}</h3><div class="msg">${esc(p.rec.text)}</div>
       <div class="choice">${p.events.map((e,i)=>`<button class="btn" data-evpick="${i}"><b>${i+1}</b>${esc(e.title)} <span class="k">${esc(fmtEv(e))} · ${esc(e.calName)}</span></button>`).join("")}
       <button class="btn" id="calno">아니요, 그만</button></div></div>`;
   }
-  return `<div class="card"><h3>${p.stage==="done"?"처리했어요":`<span class="spin" role="status" aria-label="처리 중"></span>처리 중`}</h3><div class="msg">${esc(p.note||"")}</div>
-    <div class="acts">${p.pickApp&&APPDIR[p.pickApp]?`<button class="btn" id="openapp" data-dir="${esc(APPDIR[p.pickApp])}">앱으로 열기</button>`:""}${p.reauth?`<button class="btn pri" id="reauth">일정 권한 연결(다시 로그인)</button>`:""}${p.canUndo?`<button class="btn dng" id="undo">${p.undoFn?"되돌리기":"취소"}</button>`:""}<button class="btn pri" id="next">다음 말하기</button></div></div>`;
+  return `<div class="card"><h3>${p.stage==="done"?(p.retry?"등록하지 못했어요":"처리했어요"):`<span class="spin" role="status" aria-label="처리 중"></span>처리 중`}</h3><div class="msg">${esc(p.note||"")}</div>
+    <div class="acts">${p.pickApp&&APPDIR[p.pickApp]?`<button class="btn" id="openapp" data-dir="${esc(APPDIR[p.pickApp])}">앱으로 열기</button>`:""}${p.reauth?`<button class="btn pri" id="reauth">일정 권한 연결(다시 로그인)</button>`:""}${p.retry?`<button class="btn pri" id="calgo">다시 시도</button>`:""}${p.canUndo?`<button class="btn dng" id="undo">${p.undoFn?"되돌리기":"취소"}</button>`:""}<button class="btn pri" id="next">다음 말하기</button></div></div>`;
 }
 function logHtml(){
   const rs=db.records.slice().reverse();
@@ -1011,6 +1150,8 @@ function logHtml(){
 }
 function setHtml(){
   const all=openApps();
+  if(!cfgOk&&!DEMO)return `<div class="card"><h3>계정</h3><div class="t">${esc(me)}</div><div class="acts"><button class="btn" id="logout">로그아웃</button></div></div>
+  <div class="card"><h3>설정을 불러오지 못했어요</h3><div class="t">저장해 둔 설정이 지워지지 않게, 다시 불러온 뒤에 바꿀 수 있어요.</div><div class="acts"><button class="btn pri" id="cfgre">다시 불러오기</button></div></div>`;
   return `<div class="card"><h3>계정</h3><div class="t">${esc(DEMO?"시험 모드":me)}</div><div class="acts"><button class="btn" id="logout">로그아웃</button></div></div>
   <div class="card"><label class="chk" style="margin:0"><input type="checkbox" id="unlockchk" ${cfg.unlock?"checked":""}>다른 기능 잠금 해제 (신한FC·항상일상·차차차)</label>
     <p class="k" style="margin:6px 0 0">기본은 구글 일정만 써요. 켜면 예전처럼 다른 앱으로도 말을 보내요. 기록과 데이터는 그대로 남아 있어요.</p></div>
@@ -1025,8 +1166,9 @@ function setHtml(){
     <b>듣기</b>: 파란 버튼을 누르면 바로 듣고, 말을 마친 뒤 약 2.5초 조용하면 멈춰요. 잠깐 쉬어도 끊기지 않고 이어 받아요. 다시 누르면 바로 멈춰요.<br>
 <b>일정 등록</b>: “내일 오후 3시 김OO 고객 상담 일정 추가” — 기본은 1팀 캘린더, 제목 앞에 내 구분 글자가 붙어요. “내 일정에 …”라고 하면 내 캘린더에 글자 없이 등록해요.<br>
     <b>일정 수정</b>: “내일 3시 김OO 상담을 5시로 바꿔줘”, “금요일 회식을 다음주 월요일로 옮겨줘”<br>
-    <b>일정 삭제</b>: “내일 김OO 상담 일정 삭제해줘” — 여러 개가 걸리면 고르게 해요.<br>
+    <b>일정 삭제</b>: “내일 김OO 상담 일정 삭제해줘” — 여러 개가 걸리거나 꼭 맞는 일정이 없으면 고르게 해요. 반복 일정은 그날 하나만 지워요.<br>
     <b>일정 질문</b>: “오늘 일정은?”, “내일 약속 있어?”, “이번 주 일정 알려줘”, “다음 일정은 언제야?” — 답이 바로 카드로 나오고, 카드에서 [수정]·[삭제]를 누를 수 있어요. 일정 내용은 AI로 보내지 않고 앱 안에서만 정리해요.<br>
+    <b>날짜·시간</b>: 해를 말하지 않으면 다음에 오는 그날로 등록하고, 확인 카드에 해도 함께 보여요. ‘다음주 월요일’은 월요일부터 시작하는 다음 주예요. “밤 10시”, “새벽 2시”, “3시부터 5시까지”, “두 시간”도 알아들어요. 인터넷이 끊겨 등록이 안 되면 [다시 시도]를 누르세요. 두 번 들어가지 않아요.<br>
     수정·삭제·등록은 항상 확인 카드를 보여 주고, 끝난 뒤 되돌릴 수 있어요. 맛집·여행·차계부처럼 앱 안의 기록은 받은편지함에 담아 그 앱을 열 때 반영돼요.<br>
     <b>이름·낱말만 말하면 검색</b>: “김현성”처럼 이름이나 낱말만 말하면 ‘1 구글 일정 / 2 일상 / 3 신한FC(고객·메모·상담기록) / 4 취소’ 중 어디서 찾을지 물어요. “기록”, “추가”, “등록”, “남겨” 같은 말이 들어 있으면 검색이 아니라 앱에 기록해요.<br>
     <b>AI(Gemini)</b>: 설정에 키를 넣으면 말을 먼저 Gemini가 해석해요(이름·민감 값은 가려서 보내요). 키가 없거나 안 될 때는 규칙으로 대신해요. 결과는 지금처럼 확인 카드 뒤에 실행돼요.<br>
@@ -1054,7 +1196,7 @@ function setHtml(){
     <label for="gmodel">모델 이름</label><input id="gmodel" autocomplete="off" value="${esc(geminiModel(cfg))}">
     <div class="acts"><button class="btn pri" id="gsave">저장</button>${cfg.geminiKey?`<button class="btn dng" id="gdel">키 지우기</button>`:""}</div>
     <p class="k">키는 내 Google Drive의 설정 파일에만 저장되고, 앱 코드나 공개 저장소에는 없어요. 이 키는 신한FC·차차차 AI 도우미도 함께 써요. 모델 이름과 무료 한도는 바뀔 수 있으니 AI Studio에서 확인하세요. 없어진 옛 모델 이름이 저장돼 있으면 앱이 알아서 새 기본 모델(gemini-3.5-flash)로 바꿔 써요.</p>
-    <div class="warn">무료 사용분은 구글이 서비스 개선에 쓸 수 있어요. 그래서 보내기 전에 앱에서 먼저 가려요: 주민번호·카드·계좌·비밀번호·인증번호·API 키·전화·이메일·주소는 지우고, 고객 이름은 [고객1] 같은 자리표시자로 바꿔 보낸 뒤 받은 답에서 되돌려요. 일정·고객 내용과 해석용 색인은 보내지 않아요. 키가 없거나 실패·한도 초과·12초 넘으면 규칙 해석으로 대신해요.</div></div>`;
+    <div class="warn">무료 사용분은 구글이 서비스 개선에 쓸 수 있어요. 그래서 보내기 전에 앱에서 먼저 가려요: 주민번호·카드·계좌·비밀번호·인증번호·API 키는 지우고, 이름·전화·이메일·주소는 [고객1] [전화1] 같은 자리표시자로 바꿔 보낸 뒤 받은 답에서 되돌려요. 흔하지 않은 이름이나 말 속에 섞인 번호는 못 알아볼 수 있어요. 일정·고객 내용과 해석용 색인은 보내지 않아요. 키가 없거나 실패·한도 초과·12초 넘으면 규칙 해석으로 대신해요.</div></div>`;
 }
 function bind(){
   if(view==="set"&&!sheetOpen)fillCalSettings();
@@ -1077,15 +1219,16 @@ function bind(){
   document.querySelectorAll("[data-evpick]").forEach(b=>b.onclick=()=>calPick(+b.dataset.evpick));
   document.querySelectorAll("[data-evdel]").forEach(b=>b.onclick=()=>{const e=pending.events[+b.dataset.evdel];pending={...pending,cal:{op:"delete",change:{}}};calConfirm(e)}); // 결과 카드 → 삭제 확인 카드
   document.querySelectorAll("[data-evedit]").forEach(b=>b.onclick=()=>{ // 결과 카드 → 수정할 말을 미리 적어 줌 (그 뒤는 확인 카드)
-    const e=pending.events[+b.dataset.evedit],d=e.start,t=e.allDay?"":" "+d.getHours()+"시"+(d.getMinutes()?d.getMinutes()+"분":"");
-    pending=null;render();const tx=$("#txt");if(tx){tx.value=(d.getMonth()+1)+"월 "+d.getDate()+"일"+t+" "+e.title.replace(/^[^\s)]{1,10}\)\s*/,"")+"을 ";tx.focus()}});
+    const e=pending.events[+b.dataset.evedit],d=e.start,t=e.allDay?"":" "+(d.getHours()===0?"오전 12":d.getHours()<=6?"오전 "+d.getHours():d.getHours())+"시"+(d.getMinutes()?d.getMinutes()+"분":"");
+    pending=null;render();const tx=$("#txt");if(tx){tx.value=(d.getFullYear()===new Date().getFullYear()?"":d.getFullYear()+"년 ")+(d.getMonth()+1)+"월 "+d.getDate()+"일"+t+" "+e.title.replace(/^[^\s)]{1,10}\)\s*/,"")+"을 ";tx.focus()}});
   document.querySelectorAll("[data-resume]").forEach(b=>b.onclick=()=>resume(b.dataset.resume));
   document.querySelectorAll("[data-app]").forEach(c=>c.onchange=()=>{const id=c.dataset.app;db.off=db.off.filter(x=>x!==id);if(!c.checked)db.off.push(id);save();render()});
-  const ul=$("#unlockchk");if(ul)ul.onchange=async()=>{cfg.unlock=ul.checked;await saveCfg();pending=null;render()};
-  const dk=$("#darkchk");if(dk)dk.onchange=async()=>{cfg.dark=dk.checked;applyTheme(dk.checked?"dark":"light",true);await saveCfg()};
+  const ul=$("#unlockchk");if(ul)ul.onchange=async()=>{await saveCfg({unlock:ul.checked});pending=null;render()};
+  const dk=$("#darkchk");if(dk)dk.onchange=async()=>{const on=dk.checked,was=curTheme();applyTheme(on?"dark":"light",true);if(!await saveCfg({dark:on})&&db){applyTheme(was,true);render()}};
+  const cr=$("#cfgre");if(cr)cr.onclick=async()=>{cr.disabled=true;cr.textContent="불러오는 중…";await loadCfg();if(db)render()};
   const lo=$("#logout");if(lo)lo.onclick=logout;
-  const gs=$("#gsave");if(gs)gs.onclick=async()=>{const k=$("#gkey").value.trim();if(k)cfg.geminiKey=k;cfg.relayUrl=($("#rurl").value||"").trim();cfg.model=$("#gmodel").value.trim()||GEMINI_MODEL_DEFAULT;await saveCfg();render()};
-  const gd=$("#gdel");if(gd)gd.onclick=async()=>{cfg.geminiKey="";await saveCfg();render()};
+  const gs=$("#gsave");if(gs)gs.onclick=async()=>{const k=$("#gkey").value.trim(),pt={relayUrl:($("#rurl").value||"").trim(),model:$("#gmodel").value.trim()||GEMINI_MODEL_DEFAULT};if(k)pt.geminiKey=k;if(await saveCfg(pt))render()};
+  const gd=$("#gdel");if(gd)gd.onclick=async()=>{if(await saveCfg({geminiKey:""}))render()};
 }
 /* 말하기: 브라우저 음성 인식(Web Speech). 안 되는 폰은 키보드의 음성 입력(마이크 버튼)을 쓰면 됨 */
 let micManual=false,micT=null;
@@ -1119,7 +1262,7 @@ function toggleMic(){
 const WRITE_WORDS_NOCAL=/삭제|수정|변경|바꿔|옮겨|검색|찾아|보여|알려|[?？]/;
 const WRITE_WORDS=/기록|추가|등록|올려|남겨|적어|저장|입력|메모|예약|잡아|넣어|수정|삭제|변경|바꿔|옮겨|취소해/;
 function findLike(res,text,apps){
-  if(WRITE_WORDS.test(text)||text.length>40)return false;
+  if(WRITE_WORDS.test(hideNm(text))||text.length>40)return false;
   if(!apps.some(a=>["gcal","goodday","shinhanfc"].includes(a.id)))return false;
   const c=res.candidates;return !c.length||c[0].score<3;
 }
@@ -1131,38 +1274,65 @@ async function doFind(which){
   if(which==="shinhanfc"){finishNav({app:"shinhanfc",go:"customers",q,memo:"1",label:"신한FC 검색"},rec);return}
   if(which==="goodday"){finishNav({app:"goodday",go:"search",q,kind:"",label:"일상 검색"},rec);return}
   if(which==="gcal"){
-    pending={...p,stage:"work",note:"일정에서 찾는 중…"};render();
+    const g=gen;pending={...p,stage:"work",note:"일정에서 찾는 중…"};render();
     try{
       const cals=await CalApi().calendars(),today=dayS(new Date());
       let evs=[];
       for(const c of viewCals(cals))evs=evs.concat((await CalApi().list(c,addD(today,-365),addD(today,366),q)).map(e=>({...e,writeOk:c.write})));
+      if(gen!==g)return;
       evs.sort((x,y)=>x.start-y.start);
       rec.status="done";rec.target={app:"gcal",kind:"list"};save();
       pending={rec,stage:"answer",canUndo:false,events:evs,ansTitle:"‘"+q+"’ 일정 "+evs.length+"개 (지난 1년~내년)",ansCals:viewCals(cals).map(c=>c.name).join(", ")};
       render();
-    }catch(e){calFail(e)}
+    }catch(e){if(gen===g)calFail(e)}
   }
 }
 
 /* ===== Gemini 먼저 (키가 있을 때) =====
    말을 받으면 바로 Gemini에게 '어디로 보낼지(JSON)'만 묻는다. 보내기 전에 앱에서 먼저 가림:
-   민감 숫자·이메일·전화·주소 + 고객 이름(색인에 있으면 [고객1], 이름 모양이면 [사람1])을 자리표시자로 바꾸고, 받은 뒤 되돌림.
+   번호·이메일·전화·주소 + 고객 이름(색인에 있으면 [고객1], 이름 모양이면 [사람1])을 자리표시자로 바꾸고, 받은 뒤 되돌림. (주민번호·카드·계좌·비밀번호는 Sens가 먼저 지우며 되돌리지 않음)
    색인 자료 자체와 일정·고객 내용은 보내지 않음. 키 없음·실패·한도 초과·12초 넘김이면 규칙 해석으로 자동 대신. */
 let lastAi="";let aiOffUntil=0;const AI_LOG=[]; // AI_LOG: 이번 접속에서 Gemini로 보낸 글(메모리에만, 확인용)
 const AI_MAIL=/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const AI_PHONE=/(?<!\d)0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}(?!\d)/g;
-const AI_ADDR=/[가-힣0-9]+(?:특별시|광역시|특별자치시|특별자치도|도|시)\s?[가-힣0-9]+(?:구|군|시)\s?[가-힣0-9]+(?:동|읍|면|로|길)(?:\s?\d+(?:-\d+)?(?:번길)?)?(?:\s?\d+동)?(?:\s?\d+호)?/g;
+const AI_PHONE=/(^|[^\d])((?:\+?82[-.\s]{0,3}(?:\(0\))?0?1\d|\+?82[-.\s]{0,3}0?[2-7]\d?|0\d{1,2}|공일공)[-.\s)]{0,3}\d{3,4}[-.\s]{0,3}\d{4}|1[568]\d{2}[-.\s]\d{4})(?!\d)/g;
+const AI_ACCT=/(^|[^\d-])(\d{2,6}-\d{2,6}-\d{2,8}(?:-\d{1,3})?)(?![\d-])/g; // 은행 이름 없이 적은 계좌·면허 번호 꼴
+const AI_HANNUM=/(?:[공영일이삼사오육륙칠팔구]\s?){7,}/g; // 음성 인식이 번호를 한글로 적은 것
+const RG="(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청[남북]|전라[남북]|경상[남북])(?:특별자치시|특별자치도|특별시|광역시|도|시)?";
+const NUMQ="\\d+(?:-\\d+)?(?!\\d|\\s?(?:시|월|일|분|명|개|만|천|원|:|퍼))"; // 시각·날짜·개수가 아닌 숫자
+const TAILQ="(?:\\s?(?:번지|번길|길))?(?:\\s?"+NUMQ+")?(?:\\s?\\d+\\s?(?:동|층|호))*";
+const AI_ADDRS=[
+  new RegExp(RG+"\\s?(?:[가-힣]{1,5}시\\s?)?(?:[가-힣]{1,4}(?:구|군)\\s?)?[가-힣0-9]+(?:동|읍|면|로|길|가)(?![가-힣])(?:\\s?"+NUMQ+TAILQ+")?","g"),
+  new RegExp("[가-힣]{1,5}(?:시|구|군)\\s?(?:[가-힣]{1,4}(?:구|군)\\s?)?[가-힣0-9]+(?:동|읍|면|로|길|가)\\s?"+NUMQ+TAILQ,"g"),
+  new RegExp("[가-힣]{2,}[0-9]*(?:대로|로|길|동)\\s?\\d+-\\d+"+TAILQ+"|[가-힣]{2,}(?:대로|로\\d*(?:번)?길|로)\\s?"+NUMQ+TAILQ,"g")];
+/* 이름 꼴: 성씨로 시작하는 2~4글자. 자리표시자는 받은 뒤 그대로 되돌리므로, 이름이 아닌 말이 섞여도 일정에는 원래 말이 들어감. 날짜·명령 말은 AI가 알아야 하므로 가리지 않음 */
+const NAME_JOSA="이랑|이하고|이한테|이에게|이가|이는|이를|이와|이의|이도|이네|랑|하고|한테|에게|께서|께|님이랑|님과|님께|님이|님은|님을|님|씨랑|씨와|씨|와|과|이|가|은|는|을|를|의|도|네";
+const NOT_NAME2=/^(금요|목요|이틀|하루|한시|한\s?달|한번|한주|연차|연휴|연말|연초|안내|변경|편집|추가|추석|설날|신정|구정|정오|정각|정시|지난|지금|지워|예약|예정|이동|기록|기념|기간|기한|함께|장소|제목|제외|전부|전체|전날|전달|전화|모두|모든|모레|모임|공휴|이달|이번|이후|이전|이내|채워|표시|주중|주말|주간|주차|주유|주행|변동|천천히|서둘러|구글|차차차|하양이|방금|반복|선약|정비|정말|정기|조금|현재|차량|오전|오후|오늘|아침|저녁|점심|내일|어제|다음|보험|고객|상담|미팅|방문|면담|만남|연락|일정|약속|회의|회식|교육|신한|국민은|우리은|하나은|기업은|농협|보장|이관|가망|진행|따행|[이오육구천](십|백|천|월|개월|일|분))/;
+const NOT_NAME3=/(요일|역|시간|일정|회의|미팅|상담|보고|교육|은행|병원|학교|회사|카페|식당)$/;
+const NAME_TITLE=/^\s?(?:님|씨|고객|만남|상담|미팅|면담|방문|통화|연락|약속|만나)/;
 function anonymize(masked){
-  let t=masked.replace(AI_MAIL,"[이메일 가림]").replace(AI_PHONE,"[전화 가림]").replace(AI_ADDR,"[주소 가림]").replace(/\d{7,}/g,"[숫자 가림]");
-  const map={};let c=0,p=0;
+  const map={},cnt={};
+  const put=(kind,w)=>{for(const k in map)if(map[k]===w)return k;const ph="["+kind+(cnt[kind]=(cnt[kind]||0)+1)+"]";map[ph]=w;return ph};
+  let t=String(masked).replace(AI_MAIL,w=>put("이메일",w)).replace(AI_PHONE,(a,b,w)=>b+put("전화",w));
+  t=t.replace(AI_ACCT,(a,b,w)=>isDateNum(w)||w.replace(/\D/g,"").length<9?a:b+put("번호",w)).replace(/\d{7,}/g,w=>put("번호",w)).replace(AI_HANNUM,w=>put("번호",w.trim())+(/\s$/.test(w)?" ":""));
+  for(const re of AI_ADDRS)t=t.replace(re,w=>put("주소",w.trim())+(/\s$/.test(w)?" ":""));
   const names=[...new Set(Object.values(IDX).flatMap(x=>x.names))].sort((a,b)=>b.length-a.length);
-  for(const nm of names)if(t.includes(nm)){const ph="[고객"+(++c)+"]";map[ph]=nm;t=t.split(nm).join(ph)}
-  const guess=w=>SURNAME.includes(w[0])&&!NOT_NAME.test(w);
-  const ph2=w=>{for(const k in map)if(map[k]===w)return k;const ph="[사람"+(++p)+"]";map[ph]=w;return ph};
-  t=t.replace(/^(\s*)([가-힣]{3,4})/,(all,sp,w)=>guess(w)?sp+ph2(w):all); // 맨 앞 이름 꼴
-  t=t.replace(/([가-힣]{3,4})(?=\s?(?:님|씨|고객|만남|상담|미팅|면담|방문|통화|연락|약속))/g,(all,w)=>guess(w)?ph2(w):all);
+  for(const nm of names)if(t.includes(nm))t=t.split(nm).join(put("고객",nm));
+  t=t.replace(/[가-힣]+/g,(w,i,all)=>{
+    if(/[\[가-힣]/.test(all[i-1]||"")||/^\d*\]/.test(all.slice(i+w.length)))return w; // 자리표시자 안쪽
+    if(NOT_NAME.test(w)||NOT_NAME2.test(w))return w;
+    const rest=all.slice(i+w.length),dbl=/^(남궁|황보|제갈|사공|선우|서문|독고)/.test(w),tail=x=>x===""||new RegExp("^(?:"+NAME_JOSA+")$").test(x);
+    if(!dbl&&!SURNAME.includes(w[0]))return w;
+    const good=n=>!NOT_NAME2.test(n)&&!NOT_NAME3.test(n);
+    if(w.length>3){const m=w.match(/^(.{3})(님|씨|고객|만남|상담|미팅|면담|방문|통화|연락|약속)/);if(m&&good(m[1]))return put("사람",m[1])+w.slice(3)} // 붙여 쓴 "홍길동상담"
+    if(NOT_NAME3.test(w))return w;
+    for(const n of dbl?[4,3]:[3])if(w.length>=n&&tail(w.slice(n))&&good(w.slice(0,n)))return put("사람",w.slice(0,n))+w.slice(n);
+    if(w.length===2&&NAME_TITLE.test(rest)&&good(w))return put("사람",w); // 두 글자 이름은 뒤에 상담·님 같은 말이 있을 때만
+    if(w.length>2&&/^(이랑|랑|이하고|하고|님|씨|한테|이한테|에게|께)/.test(w.slice(2))&&tail(w.slice(2))&&good(w.slice(0,2)))return put("사람",w.slice(0,2))+w.slice(2);
+    return w;
+  });
   return{text:t,map};
 }
+const PH_LEFT=/\[(?:고객|사람|전화|이메일|주소|번호)\d+\]/g; // 못 되돌린 자리표시자
 const unmap=(s,map)=>{s=String(s==null?"":s);for(const k in map)s=s.split(k).join(map[k]);return s};
 const GO_OK={shinhanfc:["customers","schedule","sales"],goodday:["search"],chachacha:["records","maint","summary","tire","ins","home"]};
 const KIND_OK={customers:["","transfer","plan","db","contract","ddahaeng","progress","progress_removed","progress_archive","db_archive","transfer_archive"],search:["","영상","맛집","여행","일상"]};
@@ -1193,12 +1363,14 @@ async function aiCall(prompt,fetcher){ // 중계(Claude) → Gemini 순으로 �
   const raw=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(x=>x.text||"").join("");
   return JSON.parse(String(raw||"").replace(/^```json|```$/g,"").trim());
 }
+const needIdx=async()=>{if(!await idxReady()){lastAi="고객 이름 목록을 못 읽어 AI로 보내지 않음(규칙으로 해석)";throw new Error("이름 목록 없음")}};
 async function geminiFirst(maskedText,apps,fetcher){
+  const g0=gen;await needIdx();if(gen!==g0)return null;
   const an=anonymize(maskedText);
   for(const nm of Object.values(IDX).flatMap(x=>x.names))if(an.text.includes(nm))return null; // 이름이 남아 있으면 보내지 않음(규칙으로)
   const ids=apps.map(a=>a.id);
   const catalog=apps.map(a=>({app:a.id,name:a.name,kinds:a.kinds.map(k=>k.id+":"+k.label)}));
-  const prompt="너는 한국어 비서 앱 '말만해요'의 분류기다. 사용자가 말한 한 문장(이름·민감 값은 [고객1] [사람1] [전화 가림] 같은 자리표시자로 가려져 있으니 그대로 둬라)을 분류해 JSON으로만 답해라.\n앱 목록: "+JSON.stringify(catalog)+
+  const prompt="너는 한국어 비서 앱 '말만해요'의 분류기다. 사용자가 말한 한 문장(이름·민감 값은 [고객1] [사람1] [전화1] [주소1] 같은 자리표시자로 가려져 있으니 그대로 둬라)을 분류해 JSON으로만 답해라.\n앱 목록: "+JSON.stringify(catalog)+
    "\n1) action=\"navigate\" (앱 화면을 열어 찾아 보는 말): "+
    (ids.includes("shinhanfc")?"app=shinhanfc, go=customers(고객 검색: q=이름이나 낱말, memo=\"1\"이면 이름·메모·상담기록·일정 전체검색, kind=transfer|plan|db|contract|progress(진행 고객)|progress_archive(진행 보관 목록; 예전 말 진행 삭제=progress_removed)|db_archive(DB 보관 목록)|transfer_archive(고객 화면 이관 보관 목록) 분류만 볼 때, tab=\"analysis\"면 보장분석) / go=schedule(q=YYYY-MM-DD 하루 일정) / go=sales(q=transfer 이달이관|dda 따행, id=YYYY-MM, tab=\"archive\"면 그 보관 목록). ":"")+
    (ids.includes("goodday")?"app=goodday, go=search(q 검색어, kind=영상|맛집|여행|일상). ":"")+
@@ -1206,7 +1378,7 @@ async function geminiFirst(maskedText,apps,fetcher){
    "\n2) action=\"record\" (새로 기록·등록·수정·삭제하거나 구글 일정을 묻는 말): app과 kind를 앱 목록에서 골라라(gcal은 add|edit|delete|list).\n3) action=\"find\" (이름·낱말만 있어 어디서 찾을지 모를 때): q.\n확신이 없으면 confidence는 low로 하고 alt에 후보 {app,kind}를 넣어라. 주민번호·계좌 등 민감 값을 알려 달라는 말도 분류만 해라(답은 하지 마라).\n오늘 날짜: "+todayStr()+
    "\n사용자 말: \""+an.text.replace(/"/g,"'")+"\"\nJSON 형식: {\"action\":\"navigate|record|find\",\"app\":\"\",\"go\":\"\",\"q\":\"\",\"kind\":\"\",\"tab\":\"\",\"id\":\"\",\"month\":\"\",\"car\":\"\",\"memo\":\"\",\"confidence\":\"high|low\",\"alt\":[{\"app\":\"\",\"kind\":\"\"}]}";
   const o=await aiCall(prompt,fetcher);
-  const S=(v,n)=>unmap(v,an.map).replace(/\[(?:고객|사람)\d+\]/g,"").trim().slice(0,n||30); // 못 되돌린 자리표시자는 버림
+  const S=(v,n)=>unmap(v,an.map).replace(PH_LEFT,"").trim().slice(0,n||30); // 못 되돌린 자리표시자는 버림
   const high=o.confidence==="high";
   if(o.action==="navigate"&&ids.includes(o.app)&&(GO_OK[o.app]||[]).includes(o.go)){
     const kind=String(o.kind||"");if(KIND_OK[o.go]&&!KIND_OK[o.go].includes(kind))return null;
@@ -1231,10 +1403,11 @@ async function geminiFirst(maskedText,apps,fetcher){
 
 /* ===== 일정 전용 AI: 잠금 상태(일정이 주 업무)에서 말 한 줄 → 일정 명령(JSON). 이름·민감 값은 보내기 전에 가림 ===== */
 async function calAiParse(maskedText,fetcher){
+  const g0=gen;await needIdx();if(gen!==g0)return null;
   const an=anonymize(maskedText);
   for(const nm of Object.values(IDX).flatMap(x=>x.names))if(an.text.includes(nm))return null;
   const now=new Date(),wd="일월화수목금토"[now.getDay()];
-  const prompt="너는 구글 캘린더 전용 비서다. 오늘은 "+todayStr()+"("+wd+"요일), 지금은 "+pad(now.getHours())+":"+pad(now.getMinutes())+"이다. 사용자가 말한 한 문장([고객1] [사람1] [전화 가림] 같은 자리표시자는 그대로 둬라)을 일정 명령 JSON 하나로만 답해라. 설명 금지."+
+  const prompt="너는 구글 캘린더 전용 비서다. 오늘은 "+todayStr()+"("+wd+"요일), 지금은 "+pad(now.getHours())+":"+pad(now.getMinutes())+"이다. 사용자가 말한 한 문장([고객1] [사람1] [전화1] [주소1] 같은 자리표시자는 그대로 둬라)을 일정 명령 JSON 하나로만 답해라. 설명 금지."+
    "\nop: add(새 일정) | edit(있는 일정 고치기) | delete(지우기) | list(일정 묻기·보기) | none(일정과 무관한 말)."+
    "\n날짜 규칙: 오늘·내일·모레·요일·다음주 X요일·N월 N일을 YYYY-MM-DD로 바꿔라. 오늘 이전 날짜로 보이는 월일(예: 지금 12월인데 '3월 2일')은 다음에 오는 그 날짜로. 날짜 말이 없으면 \"\"."+
    "\n시간 규칙: 24시간 HH:MM. 오전·오후 말이 없으면 1~6시는 오후, 7~11시는 오전, 12시는 낮 12시. '반'은 30분. 시간 말이 없거나 '하루 종일·종일·연차·휴가'면 time=\"\", allDay=true."+
@@ -1243,16 +1416,22 @@ async function calAiParse(maskedText,fetcher){
    "\nlist: range=day|week|nextweek|month|next|search 중 하나(day=하루, date에 그날, 말 없으면 오늘 / week=이번 주 / nextweek=다음 주 / month=한 달, date에 그 달 아무 날 / next=다음 일정 하나 / search=낱말로 찾기, q에 낱말), 하루면 date."+
    "\n사용자 말: \""+an.text.replace(/"/g,"'")+"\"\nJSON 형식: {\"op\":\"\",\"title\":\"\",\"date\":\"\",\"time\":\"\",\"end\":\"\",\"allDay\":false,\"location\":\"\",\"memo\":\"\",\"calendar\":\"\",\"remind\":null,\"repeat\":\"\",\"count\":null,\"target\":{\"title\":\"\",\"date\":\"\",\"time\":\"\"},\"change\":{\"title\":\"\",\"date\":\"\",\"time\":\"\",\"end\":\"\",\"location\":\"\"},\"range\":\"\",\"q\":\"\"}";
   const o=await aiCall(prompt,fetcher);
-  const D=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"",T=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"")?v:"";
-  const S=(v,n)=>unmap(String(v==null?"":v),an.map).replace(/\[(?:고객|사람)\d+\]/g,"").replace(/\s+/g," ").trim().slice(0,n||60);
+  let badDate=false;
+  const D=(v,mode)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return"";
+    const mo=+v.slice(5,7),d=+v.slice(8,10);if(!realDay(+v.slice(0,4),mo,d)){badDate=true;return""}
+    if(mode&&/\d{1,2}\s?월/.test(maskedText)&&!/\d{4}\s?[년-]|내년|올해|금년|작년|지난|어제|그제/.test(maskedText)&&v<todayStr()){const x=pickYear(mo,d,mode);if(x)return iso(x)} // 해를 말하지 않았는데 지난 날짜로 답하면 바로잡음
+    return v},T=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"")?v:"";
+  const S=(v,n)=>unmap(String(v==null?"":v),an.map).replace(PH_LEFT,"").replace(/\s+/g," ").trim().slice(0,n||60);
   const op=["add","edit","delete","list"].includes(o.op)?o.op:"none";
   if(op==="none")return null;
   const tg=o.target||{},ch=o.change||{};
-  return{op,title:S(o.title),date:D(o.date),time:T(o.time),end:T(o.end),allDay:o.allDay===true,loc:S(o.location,80),memo:S(o.memo,300),calendar:S(o.calendar,30),
+  const R={op,title:S(o.title),date:D(o.date,op==="add"?"next":"near"),time:T(o.time),end:T(o.end),allDay:o.allDay===true,loc:S(o.location,80),memo:S(o.memo,300),calendar:S(o.calendar,30),
     remind:Number.isInteger(o.remind)&&o.remind>=0&&o.remind<=40320?o.remind:null,repeat:["daily","weekly","monthly","yearly"].includes(o.repeat)?o.repeat:"",
     count:Number.isInteger(o.count)&&o.count>=1&&o.count<=366?o.count:null,
-    target:{title:S(tg.title),date:D(tg.date),time:T(tg.time)},change:{title:S(ch.title),date:D(ch.date),time:T(ch.time),end:T(ch.end),loc:S(ch.location,80)},
+    target:{title:S(tg.title),date:D(tg.date,"near"),time:T(tg.time)},change:{title:S(ch.title),date:D(ch.date,"next"),time:T(ch.time),end:T(ch.end),loc:S(ch.location,80)},
     range:["day","week","nextweek","month","next","search"].includes(o.range)?o.range:"",q:S(o.q,40)};
+  if(badDate)R.badDate=true;
+  return R;
 }
 
 /* 보내기 → 걸러내기 → 원문 기록 → 해석 → (확실하면) 반영 / (애매하면) 되묻기 */
@@ -1263,7 +1442,7 @@ async function submit(raw){
     const o=pending.rec;if(o&&(o.status==="ask"||o.status==="new"||o.status==="find")){o.status="cancelled";save()}
     pending=null;
   }
-  const apps=activeApps();if(!apps.length)return;
+  const apps=activeApps(),g0=gen;if(!apps.length)return;
   const s=Sens.mask(raw);
   let nv=navIntent(s.text);
   const lockedNow=locked();
@@ -1274,8 +1453,8 @@ async function submit(raw){
   }
   const refuse=!!(nv&&nv.refuse);
   const useAI=aiReady()&&!refuse&&(lockedNow||!nv)&&Date.now()>aiOffUntil; // 규칙이 이미 아는 말(화면 열기·검색·일정 보기 등, nv)은 AI를 건너뛰고 바로 실행(빠르게). 규칙이 모르는 말만 Claude·Gemini가 해석(민감 값을 불러 달라는 말은 앱이 먼저 판단해 거절)
-  const gen=nv&&nv.app==="shinhanfc"&&nv.go==="customers";
-  const rec={id:uid(),at:new Date().toISOString(),text:useAI?"(해석 중)":gen?"고객 검색 (이름은 기록 안 함)":s.text,masked:s.hit,status:"new",target:null,fields:{}};
+  const custNav=nv&&nv.app==="shinhanfc"&&nv.go==="customers";
+  const rec={id:uid(),at:new Date().toISOString(),text:useAI?"(해석 중)":custNav?"고객 검색 (이름은 기록 안 함)":s.text,masked:s.hit,status:"new",target:null,fields:{}};
   db.records.push(rec);save();
   if(refuse){await navFlow(nv,rec);return}
   let g=null;
@@ -1284,6 +1463,7 @@ async function submit(raw){
     let ca=null;
     try{ca=await calAiParse(s.text,window.__geminiFetch)}
     catch(e){rec.aiError=String(e&&e.message||e).slice(0,40);if(/429|RESOURCE|quota/i.test(rec.aiError))aiOffUntil=Date.now()+120000}
+    if(gen!==g0)return; // 그사이 로그아웃했거나 계정이 바뀜
     rec.text=s.text;
     if(ca){
       rec.fields={ai:ca,date:ca.op==="list"||ca.op==="add"?ca.date:"",time:ca.op==="add"?ca.time:""};
@@ -1296,7 +1476,8 @@ async function submit(raw){
     pending={rec,stage:"work",note:"말을 해석하는 중…",ai:true};render(); // 움직이는 표시로 "접속 중"임을 보여 줌
     try{g=await geminiFirst(s.text,apps,window.__geminiFetch)}
     catch(e){rec.aiError=String(e&&e.message||e).slice(0,40);if(/429|RESOURCE|quota/i.test(rec.aiError))aiOffUntil=Date.now()+120000} // 한도 초과면 잠시 규칙으로만
-    if(!g)rec.text=gen?"고객 검색 (이름은 기록 안 함)":s.text; // 실패·확신 낮음 → 규칙 해석으로 대신
+    if(gen!==g0)return;
+    if(!g)rec.text=custNav?"고객 검색 (이름은 기록 안 함)":s.text; // 실패·확신 낮음 → 규칙 해석으로 대신
     if(pending&&pending.ai)pending=null; // 해석 끝: 아래 흐름이 다음 화면을 정함
   }
   if(g&&g.type==="nav"){await navFlow(g.nv,rec);return}
@@ -1307,7 +1488,7 @@ async function submit(raw){
   if(!g&&nv){await navFlow(nv,rec);return}
   const res=await Providers[providerId].classify(s.text,apps);
   rec.fields={title:s.text.length>60?s.text.slice(0,60)+"…":s.text,...res.fields}; // 받는 앱이 필수로 쓰는 제목 칸(항상일상 등)
-  if(apps.some(a=>a.id==="gcal")&&!WRITE_WORDS_NOCAL.test(s.text)&&nameMeet(s.text)){ // "최민수 만남" → 고객 일정으로(확인 카드)
+  if(apps.some(a=>a.id==="gcal")&&!WRITE_WORDS_NOCAL.test(hideNm(s.text))&&nameMeet(s.text)){ // "최민수 만남" → 고객 일정으로(확인 카드)
     const c=res.candidates.find(x=>x.app==="gcal"&&x.kind==="add");
     if(c)c.score=Math.max(c.score,3);else res.candidates.unshift({app:"gcal",kind:"add",score:3,why:["이름+만남"]});
     res.candidates.sort((x,y)=>y.score-x.score);
@@ -1336,7 +1517,7 @@ async function apply(pick,how){
   const rec=pending.rec,a=adapter(pick.app),k=kindOf(pick.app,pick.kind);
   if(a.direct==="calendar"&&pick.kind==="list"&&activeApps().some(x=>x.id==="shinhanfc")&&!/다음\s?(일정|약속)|언제|이번\s?주|다음\s?주/.test(rec.text)){
     // "오늘 일정 보여줘": 신한FC m의 일정 페이지만 말만해요 안에 띄움 (하루 단위 질문. 주 단위·다음 일정은 아래 결과 카드)
-    const day=rec.fields.date||todayStr();
+    const day=(rec.fields.ai?rec.fields.date:extractFields(rec.text,"near").date)||todayStr();
     rec.status="done";rec.target={app:"shinhanfc",kind:"nav"};save();
     openModule({app:"shinhanfc",go:"schedule",q:day,kind:""});
     pending=null;render();return;
@@ -1349,8 +1530,9 @@ async function apply(pick,how){
   }
   pending.stage="work";pending.note="보내는 중…";render();
   const item={id:rec.id,at:rec.at,from:"onething",kind:pick.kind,text:rec.text,fields:rec.fields,status:"new"};
+  const g=gen;
   try{
-    await inboxPut(pick.app,item);
+    await inboxPut(pick.app,item);if(gen!==g)return;
     rec.status="done";rec.target={app:pick.app,kind:pick.kind};delete rec.options;save();
     if(pick.app==="chachacha"&&["odo","fuel","maint"].includes(pick.kind)&&activeApps().some(x=>x.id==="chachacha")){ // 입력 뒤 그 화면만 보여 줌(위·아래 메뉴 없이)
       openModule({app:"chachacha",go:pick.kind==="odo"?"records":"maint",q:"",kind:"",car:rec.fields.car||""});
@@ -1361,23 +1543,24 @@ async function apply(pick,how){
     pending={...pending,stage:"done",canUndo:true,pickApp:pick.app,
       note:"‘"+a.name+" · "+k.label+"’ 받은편지함에 담았어요 ("+how+").\n"+(bits.length?"읽어낸 것: "+bits.join(", ")+"\n":"")+(rec.masked.length?"가린 정보: "+rec.masked.join(", ")+"\n":"")+a.name+"을 열면 반영돼요."};
   }catch(e){
+    if(gen!==g)return;
     rec.status="fail";save();
     pending={...pending,stage:"done",canUndo:false,note:"보내지 못했어요. 기록은 남겨 두었어요.\n"+String(e.message).slice(0,80)};
   }
   render();
 }
 async function undo(){
-  if(!pending)return;const rec=pending.rec;
+  if(!pending)return;const rec=pending.rec,g=gen;
   if(pending.undoFn){
-    try{await pending.undoFn();rec.status="cancelled";save();pending={...pending,undoFn:null,canUndo:false,note:"되돌렸어요."}}
-    catch(e){pending.note="되돌리지 못했어요. "+String(e.message).slice(0,60)}
+    try{await pending.undoFn();if(gen!==g)return;rec.status="cancelled";save();pending={...pending,undoFn:null,canUndo:false,note:"되돌렸어요."}}
+    catch(e){if(gen!==g)return;pending.note="되돌리지 못했어요. "+String(e.message).slice(0,60)}
     render();return;
   }
   try{
-    const ok=await inboxCancel(rec.target.app,rec.id);
+    const ok=await inboxCancel(rec.target.app,rec.id);if(gen!==g)return;
     rec.status="cancelled";save();
     pending={...pending,canUndo:false,note:ok?"취소했어요.":"이미 앱이 가져가서 여기서는 못 되돌려요. 해당 앱에서 지워 주세요."};
-  }catch(e){pending.note="취소하지 못했어요. "+String(e.message).slice(0,60)}
+  }catch(e){if(gen!==g)return;pending.note="취소하지 못했어요. "+String(e.message).slice(0,60)}
   render();
 }
 function resume(id){
@@ -1389,7 +1572,8 @@ function resume(id){
 const GCAL="https://www.googleapis.com/calendar/v3",TEAM_CAL="1팀",DAYN="일월화수목금토";
 const pad=n=>String(n).padStart(2,"0");
 const enc=encodeURIComponent;
-const fmtEv=e=>{const d=e.start;return(d.getMonth()+1)+"/"+d.getDate()+"("+DAYN[d.getDay()]+") "+(e.allDay?"종일":pad(d.getHours())+":"+pad(d.getMinutes()))};
+const yOf=d=>d.getFullYear()+"년 "; // 확인 카드에는 해를 늘 적음
+const fmtEv=e=>{const d=e.start;return(d.getFullYear()===new Date().getFullYear()?"":yOf(d))+(d.getMonth()+1)+"/"+d.getDate()+"("+DAYN[d.getDay()]+") "+(e.allDay?"종일":pad(d.getHours())+":"+pad(d.getMinutes()))};
 const dayS=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const ymdDate=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
@@ -1404,7 +1588,7 @@ async function calApi(path,opt,asText){
   catch(e){if(/Google 40[13]/.test(e.message)&&/scope|insufficient|permission|forbidden/i.test(e.message))throw new Error("CAL_SCOPE");throw e}
 }
 const toEv=(c,x)=>{const allDay=!!x.start.date,p=s=>s.length<=10?ymdDate(s):new Date(s);
-  return{calId:c.id,calName:c.name,id:x.id,title:String(x.summary||"(제목 없음)"),allDay,start:p(x.start.date||x.start.dateTime),end:p(x.end.date||x.end.dateTime)}};
+  return{calId:c.id,calName:c.name,id:x.id,title:String(x.summary||"(제목 없음)"),allDay,start:p(x.start.date||x.start.dateTime),end:p(x.end.date||x.end.dateTime),loc:String(x.location||""),rep:!!x.recurringEventId}};
 const RealCal={
   cache:null,
   async calendars(){
@@ -1417,6 +1601,8 @@ const RealCal={
     return(d.items||[]).filter(x=>x.status!=="cancelled").map(x=>toEv(c,x));
   },
   async insert(c,body){return toEv(c,await calApi("/calendars/"+enc(c.id)+"/events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}))},
+  async exists(c,id){ // 등록 응답을 못 받았을 때: 실제로 들어갔는지 확인. 없으면 null
+    try{const x=await calApi("/calendars/"+enc(c.id)+"/events/"+enc(id));return x.status==="cancelled"?null:toEv(c,x)}catch(e){if(/Google 4(04|10)/.test(e.message))return null;throw e}},
   async patch(e,body){return toEv({id:e.calId,name:e.calName},await calApi("/calendars/"+enc(e.calId)+"/events/"+enc(e.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}))},
   async remove(e){await calApi("/calendars/"+enc(e.calId)+"/events/"+enc(e.id),{method:"DELETE"},true)},
   async restore(e){await this.patch(e,{status:"confirmed"})}
@@ -1424,10 +1610,11 @@ const RealCal={
 const DemoCal={ // 시험 모드: 메모리에만 있음 (구글 호출 없음)
   ev:[],n:0,
   async calendars(){return[{id:"c1",name:"1팀",primary:false,write:true},{id:"c2",name:"김현성",primary:true,write:true},{id:"c3",name:"가족",primary:false,write:false}]},
+  async exists(c,id){return this.ev.find(e=>e.id===id&&!e.gone)||null},
   async list(c,a,b,q){return this.ev.filter(e=>e.calId===c.id&&!e.gone&&e.end>a&&e.start<b&&(!q||e.title.includes(q))).sort((x,y)=>x.start-y.start)},
   async insert(c,body){const bs=body.start.date?ymdDate(body.start.date):new Date(body.start.dateTime),be=body.end.date?ymdDate(body.end.date):new Date(body.end.dateTime);
-    const e={calId:c.id,calName:c.name,id:"d"+(++this.n),title:body.summary,allDay:!!body.start.date,start:bs,end:be};this.ev.push(e);return e},
-  async patch(e,body){const t=this.ev.find(x=>x.id===e.id);if(body.summary!=null)t.title=body.summary;if(body.status==="confirmed")t.gone=false;
+    const e={calId:c.id,calName:c.name,id:body.id||"d"+(++this.n),title:body.summary,loc:body.location||"",allDay:!!body.start.date,start:bs,end:be};this.ev.push(e);return e},
+  async patch(e,body){const t=this.ev.find(x=>x.id===e.id);if(body.summary!=null)t.title=body.summary;if(body.location!=null)t.loc=body.location;if(body.status==="confirmed")t.gone=false;
     if(body.start){t.allDay=!!body.start.date;t.start=body.start.date?ymdDate(body.start.date):new Date(body.start.dateTime);t.end=body.end.date?ymdDate(body.end.date):new Date(body.end.dateTime)}return t},
   async remove(e){this.ev.find(x=>x.id===e.id).gone=true},
   async restore(e){this.ev.find(x=>x.id===e.id).gone=false}
@@ -1450,57 +1637,71 @@ function viewCals(cals){const w=cals.filter(c=>(cfg.viewNames||[]).includes(c.na
 
 /* 말에서 제목 뽑기 (날짜·시간·동사·조사를 걷어냄) */
 function calTitle(t){
-  return String(t)
+  return showNm(hideNm(t)
    .replace(/그제|그저께|어제|오늘|내일|모레|글피/g," ")
-   .replace(/(다음\s?주|이번\s?주|돌아오는)?\s?[일월화수목금토]요일/g," ")
-   .replace(/\d{1,2}\s?월\s?\d{1,2}\s?일/g," ")
-   .replace(/(오전|오후|저녁|아침|점심|밤|새벽)?\s?\d{1,2}\s?시\s?(?:\d{1,2}\s?분|반)?/g," ")
+   .replace(/(?:\d{1,3}\s?(?:일|주일|주|개월|달)|하루|이틀|사흘|나흘|일주일|한\s?주)\s?(?:뒤|후)(?:에)?(?=\s|$)/g," ")
+   .replace(/(다다음\s?주|다음\s?주|차주|이번\s?주|금주|지난\s?주|저번\s?주|돌아오는)?\s?[일월화수목금토]요일/g," ")
+   .replace(/(?:\d{4}\s?년\s?|(?:내년|올해|금년|작년)\s?)?\d{1,2}\s?월\s?\d{1,2}\s?일/g," ")
+   .replace(/\d{4}-\d{1,2}-\d{1,2}(?!\d)/g," ")
+   .replace(new RegExp(T_RE+"\\s?(?:부터|까지|에서(?=\\s*\\d)|~|–|-(?=\\s*\\d))?","g")," ")
+   .replace(readTimes(t).length?new RegExp(DUR_RE.source+"\\s*(?:동안)?","g"):/$^/," ")
+   .replace(BARE_DAY,"$1 ")
    .replace(/일정\s*(?:을|를|에)?/g," ")
    .replace(/(등록|추가|잡아|넣어|만들어|삭제|지워|없애|취소|수정|변경|바꿔|옮겨|미뤄|당겨|보여|알려)\s*(?:해?\s*줘|주세요|해|줄래|줘)?/g," ")
    .replace(/(?:^|\s)(?:에|에서|를|을|으로|로|은|는|이|가|도|좀)(?=\s|$)/g," ")
-   .replace(/\s+/g," ").trim();
+   .replace(/\s+/g," ").trim());
 }
 // '내일 3시 상담을 5시로 바꿔줘' → 고칠 일정 설명 / 바뀔 값
 function parseEdit(t){
   let m=t.match(/^(.*?)(?:을|를)\s+(.+?)\s*(?:으로|로)\s*(?:바꿔|변경|옮겨|미뤄|당겨|수정)/)||t.match(/^(.*?)\s+(\S+)\s*(?:으로|로)\s*(?:바꿔|변경|옮겨|미뤄|당겨|수정)/);
   if(!m)return null;
-  const target=m[1].trim(),np=m[2].trim(),nf=extractFields(np);
+  const target=m[1].trim(),np=m[2].trim(),nf=extractFields(np,"next");
   const ch={};
-  if(nf.date)ch.date=nf.date;if(nf.time)ch.time=nf.time;
+  if(nf.badDate)return{bad:true};
+  if(nf.date)ch.date=nf.date;if(nf.time)ch.time=nf.time;if(nf.end)ch.end=nf.end;if(nf.nextDay)ch.nextDay=true;
   if(!nf.date&&!nf.time){const nt=calTitle(np);if(nt)ch.title=nt}
-  return{target,ch,tf:extractFields(target)};
+  return{target,ch,tf:extractFields(target,"near")};
 }
-async function findEvents(cals,desc,f){
+async function findEvents(cals,desc,f){ // → {evs, exact}. exact: 말한 낱말(과 시각)이 모두 맞는 일정만 찾았을 때 true
   const base=f.date?ymdDate(f.date):dayS(new Date());
   const a=base,b=f.date?addD(base,1):addD(base,60);
-  const kws=calTitle(desc).split(" ").filter(w=>w.length>=2);
+  const kws=calTitle(desc).split(" ").map(w=>w.replace(/^고객님?$|^님$/,"")).filter(w=>w.length>=2);
   let out=[];
   for(const c of viewCals(cals).filter(c=>c.write))out=out.concat(await CalApi().list(c,a,b));
-  const strip=s=>s.replace(/^[^\s)]{1,10}\)\s*/,"");
-  let hit=out.filter(e=>!kws.length||kws.some(k=>strip(e.title).includes(k)||e.title.includes(k)));
-  if(f.time){const h=hit.filter(e=>!e.allDay&&pad(e.start.getHours())+":"+pad(e.start.getMinutes())===f.time);if(h.length)hit=h}
-  return hit.sort((x,y)=>x.start-y.start).slice(0,6);
+  const has=(e,k)=>{const x=e.title.replace(/\s/g,"");return x.includes(k)||k.length>2&&x.includes(k.replace(/(?:을|를|은|는|이|가|님|과|와|의|랑)$/,""))};
+  const n=e=>kws.filter(k=>has(e,k)).length,at=e=>!f.time||!e.allDay&&pad(e.start.getHours())+":"+pad(e.start.getMinutes())===f.time;
+  out=out.map(e=>({e,n:n(e),t:at(e)})).sort((x,y)=>x.e.start-y.e.start);
+  const full=out.filter(x=>x.n===kws.length&&x.t);
+  if(full.length)return{evs:full.map(x=>x.e).slice(0,6),exact:kws.length>0||!!(f.date&&f.time)};
+  return{evs:out.filter(x=>x.n>0||(!kws.length&&(f.date||f.time))).sort((x,y)=>(y.n-x.n)||(y.t-x.t)||(x.e.start-y.e.start)).map(x=>x.e).slice(0,6),exact:false};
 }
 function calFail(e){
+  if(!pending||!db)return; // 그사이 로그아웃했거나 계정이 바뀜
   const scope=e.message==="CAL_SCOPE"||e.message==="GOOGLE_AUTH";
   pending={...pending,stage:"done",canUndo:false,reauth:scope,
     note:scope?"구글 일정 권한이 아직 없어요. 아래 버튼으로 다시 로그인하면서 ‘캘린더’ 항목을 허용해 주세요.":"일정을 처리하지 못했어요.\n"+String(e.message).slice(0,80)};
   pending.rec.status="fail";save();render();
 }
+const BADDATE="달력에 없는 날짜예요. 날짜를 다시 말해 주세요.";
 async function calFlow(kind,rec){
+  const g=gen;
   try{
-    const cals=await CalApi().calendars(),f=rec.fields;
-    let t=rec.text;
+    if(!cfgOk){await loadCfg();if(gen!==g)return} // 기본 캘린더·제목 앞 글자를 알아야 함
+    const cals=await CalApi().calendars();if(gen!==g)return;
+    let t=rec.text,f=rec.fields;
+    if(!f.ai){const x=extractFields(t,kind==="add"?"next":"near");f=rec.fields={...f,date:x.date||"",time:x.time||"",end:x.end||"",nextDay:!!x.nextDay,badDate:!!x.badDate}}
+    if(f.badDate||f.ai&&f.ai.badDate){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:BADDATE};render();return}
     if(kind==="list"){ // 질문: 답을 앱 안에서 정리해 바로 보여 줌 (일정 내용은 AI로 보내지 않음)
       const today=dayS(new Date());let a,b,label,next=false;
       const R=f.ai?f.ai.range:"";
       if(R==="month"){const d=f.date?ymdDate(f.date):today;a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,1);label=(d.getMonth()+1)+"월"}
       else if(R==="next"||(!R&&/다음\s?(일정|약속)|언제/.test(t)&&!f.date)){next=true;a=new Date();b=addD(today,90);label="다음 일정"}
       else if(R==="week"||(!R&&/이번\s?주/.test(t))){a=today;b=addD(today,(7-today.getDay())%7+1);label="이번 주(오늘~일요일)"}
-      else if(R==="nextweek"||(!R&&/다음\s?주(?!\s?[일월화수목금토]요일)/.test(t))){const d=(8-today.getDay())%7||7;a=addD(today,d);b=addD(a,7);label="다음 주"}
+      else if(R==="nextweek"||(!R&&/다음\s?주(?!\s?[일월화수목금토]요일)/.test(t))){const d=(8-today.getDay())%7||7;const far=/다다음\s?주/.test(t);a=addD(today,d+(far?7:0));b=addD(a,7);label=far?"다다음 주":"다음 주"}
       else{const day=f.date?ymdDate(f.date):today;a=day;b=addD(day,1);label=(day.getMonth()+1)+"월 "+day.getDate()+"일("+DAYN[day.getDay()]+")"}
       let evs=[];
       for(const c of viewCals(cals))evs=evs.concat((await CalApi().list(c,a,b)).map(e=>({...e,writeOk:c.write})));
+      if(gen!==g)return;
       evs.sort((x,y)=>x.start-y.start);
       if(next)evs=evs.filter(e=>e.end>new Date()).slice(0,3);
       rec.status="done";rec.target={app:"gcal",kind};save();
@@ -1514,25 +1715,28 @@ async function calFlow(kind,rec){
       for(const c of writable(cals)){const re=new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*캘린더\\s*(?:에다가|에다|에서|에)?");if(re.test(t)){cal=c;t=t.replace(re," ");break}}
       const ai=f.ai;
       if(!cal&&ai&&ai.calendar){const w=writable(cals);cal=w.find(c=>c.name===ai.calendar)||w.find(c=>c.name.includes(ai.calendar)||ai.calendar.includes(c.name))||null}
-      if(!cal)cal=mine?await myCal(cals):defaultCal(cals);
+      if(!cal)cal=mine?await myCal(cals):defaultCal(cals);if(gen!==g)return;
       if(!cal){pending={...pending,stage:"done",note:"쓸 수 있는 캘린더를 찾지 못했어요. 설정에서 확인해 주세요."};rec.status="fail";save();render();return}
       let title=ai&&ai.title?ai.title:calTitle(t);
       if(!title){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"무슨 일정인지 알려 주세요.\n예: “내일 오후 3시 김OO 고객 상담 일정 추가”"};render();return}
-      const pre=(!mine&&cal.name===TEAM_CAL)?await myPrefix():"";
+      const pre=(!mine&&cal.name===TEAM_CAL)?await myPrefix():"";if(gen!==g)return;
       title=pre+title;
-      const date=f.date?ymdDate(f.date):dayS(new Date());
+      const date=f.date?ymdDate(f.date):addD(dayS(new Date()),f.nextDay?1:0),endT=ai?ai.end:f.end;
       let s=date,e=addD(date,1),allDay=true;
       if(f.time&&!(ai&&ai.allDay)){const[h,m]=f.time.split(":").map(Number);s=new Date(date.getFullYear(),date.getMonth(),date.getDate(),h,m);e=new Date(s.getTime()+3600000);allDay=false;
-        if(ai&&ai.end){const[eh,em]=ai.end.split(":").map(Number);let e2=new Date(s.getFullYear(),s.getMonth(),s.getDate(),eh,em);if(e2<=s)e2=new Date(e2.getTime()+86400000);e=e2}}
-      const body={summary:title,...timesBody(s,e,allDay)};
+        if(endT){const[eh,em]=endT.split(":").map(Number);let e2=new Date(s.getFullYear(),s.getMonth(),s.getDate(),eh,em);if(e2<=s)e2=new Date(e2.getTime()+86400000);e=e2}}
+      const body={id:"ot"+[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join(""),summary:title,...timesBody(s,e,allDay)}; // 번호를 미리 정해 두면 다시 시도해도 두 번 들어가지 않음
       const extra=[];
+      if(!cfgOk)extra.push("⚠ 내 설정을 못 불러와 기본 캘린더로 했어요");
+      if((allDay?addD(s,1):e)<=new Date())extra.push("⚠ 이미 지난 때예요");
+      try{const same=(await CalApi().list(cal,s,e)).some(x=>x.title.trim()===title.trim()&&x.start.getTime()===s.getTime());if(gen!==g)return;if(same)extra.push("⚠ 같은 때에 같은 제목의 일정이 이미 있어요")}catch(x){if(/GOOGLE_AUTH|CAL_SCOPE/.test(x.message))throw x}
       if(ai){
         if(ai.loc){body.location=ai.loc;extra.push("장소: "+ai.loc)}
         if(ai.memo){body.description=ai.memo;extra.push("메모: "+ai.memo)}
         if(ai.repeat){const fr={daily:"DAILY",weekly:"WEEKLY",monthly:"MONTHLY",yearly:"YEARLY"}[ai.repeat];body.recurrence=["RRULE:FREQ="+fr+(ai.count?";COUNT="+ai.count:"")];extra.push("반복: "+{daily:"매일",weekly:"매주",monthly:"매달",yearly:"매년"}[ai.repeat]+(ai.count?" "+ai.count+"번":""))}
         if(ai.remind!=null){body.reminders={useDefault:false,overrides:[{method:"popup",minutes:ai.remind}]};extra.push("알림: "+(ai.remind?(ai.remind>=60&&ai.remind%60===0?(ai.remind/60)+"시간":ai.remind+"분")+" 전":"시작할 때"))}
       }
-      pending={...pending,stage:"confirm",cal:{op:"add",opLabel:"일정 등록",calObj:cal,body},lines:[title,(date.getMonth()+1)+"월 "+date.getDate()+"일("+DAYN[date.getDay()]+") "+(allDay?"종일":pad(s.getHours())+":"+pad(s.getMinutes())+" ~ "+pad(e.getHours())+":"+pad(e.getMinutes())),"캘린더: "+cal.name+(f.date?"":"  (날짜를 말하지 않아 오늘로 했어요)"),...extra]};
+      pending={...pending,stage:"confirm",cal:{op:"add",opLabel:"일정 등록",calObj:cal,body},lines:[title,yOf(date)+(date.getMonth()+1)+"월 "+date.getDate()+"일("+DAYN[date.getDay()]+") "+(allDay?"종일":pad(s.getHours())+":"+pad(s.getMinutes())+" ~ "+pad(e.getHours())+":"+pad(e.getMinutes())),"캘린더: "+cal.name+(f.date?"":"  (날짜를 말하지 않아 오늘로 했어요)"),...extra]};
       render();return;
     }
     // 수정·삭제: 대상 일정을 찾아서 확인 카드
@@ -1541,56 +1745,77 @@ async function calFlow(kind,rec){
       if(kind==="edit"){ch={};const c0=f.ai.change;if(c0.title)ch.title=c0.title;if(c0.date)ch.date=c0.date;if(c0.time)ch.time=c0.time;if(c0.end)ch.end=c0.end;if(c0.loc)ch.loc=c0.loc;
         if(!Object.keys(ch).length){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"무엇을 어떻게 바꿀지 알려 주세요.\n예: “내일 3시 김OO 상담을 5시로 바꿔줘”"};render();return}}
     }else
-    if(kind==="edit"){const pe=parseEdit(t);if(!pe){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"무엇을 어떻게 바꿀지 알려 주세요.\n예: “내일 3시 김OO 상담을 5시로 바꿔줘”"};render();return}desc=pe.target;ch=pe.ch;tf=pe.tf}
-    const evs=await findEvents(cals,desc,tf);
+    if(kind==="edit"){const pe=parseEdit(t);if(pe&&pe.bad){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:BADDATE};render();return}if(!pe){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"무엇을 어떻게 바꿀지 알려 주세요.\n예: “내일 3시 김OO 상담을 5시로 바꿔줘”"};render();return}desc=pe.target;ch=pe.ch;tf=pe.tf}
+    const{evs,exact}=await findEvents(cals,desc,tf);if(gen!==g)return;
     if(!evs.length){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"찾는 일정이 없어요. 날짜나 제목을 더 알려 주세요.\n(찾는 캘린더: "+viewCals(cals).map(c=>c.name).join(", ")+")"};render();return}
     pending={...pending,cal:{op:kind,change:ch}};
-    if(evs.length===1)return calConfirm(evs[0]);
-    pending={...pending,stage:"pick",events:evs};render();
-  }catch(e){calFail(e)}
+    if(evs.length===1&&exact)return calConfirm(evs[0]);
+    pending={...pending,stage:"pick",events:evs,loose:!exact};render();
+  }catch(e){if(gen===g)calFail(e)}
 }
 async function calPick(i){const e=pending.events[i];if(e)await calConfirm(e)}
 async function calConfirm(ev){
   const op=pending.cal.op,ch=pending.cal.change||{};
-  const lines=[ev.title,fmtEv(ev)+" · "+ev.calName];
+  const lines=[ev.title,(ev.start.getFullYear()===new Date().getFullYear()?yOf(ev.start):"")+fmtEv(ev)+" · "+ev.calName];
+  if(ev.rep)lines.push("반복 일정 중 이날 하나만 "+(op==="delete"?"지워요":"바꿔요"));
   let body=null;
   if(op==="edit"){
     body={};
     if(ch.title){let nt=ch.title;const m=ev.title.match(/^([^\s)]{1,10}\))\s*/);if(m&&!nt.startsWith(m[1]))nt=m[1]+nt;body.summary=nt;lines.push("→ 제목: "+nt)}
     if(ch.loc){body.location=ch.loc;lines.push("→ 장소: "+ch.loc)}
     if(ch.date||ch.time||ch.end){
-      const d=ch.date?ymdDate(ch.date):dayS(ev.start),dur=ev.end-ev.start;
+      const d=ch.date?ymdDate(ch.date):addD(dayS(ev.start),ch.nextDay?1:0),dur=ev.end-ev.start;
       let s,e,allDay=ev.allDay&&!ch.time;
       if(allDay){s=d;e=new Date(d.getTime()+dur)}
       else{const[h,m]=ch.time?ch.time.split(":").map(Number):[ev.start.getHours(),ev.start.getMinutes()];s=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m);e=ev.allDay?new Date(s.getTime()+3600000):new Date(s.getTime()+dur);
         if(ch.end){const[eh,em]=ch.end.split(":").map(Number);let e2=new Date(s.getFullYear(),s.getMonth(),s.getDate(),eh,em);if(e2<=s)e2=new Date(e2.getTime()+86400000);e=e2}}
       Object.assign(body,timesBody(s,e,allDay));
-      lines.push("→ "+(s.getMonth()+1)+"/"+s.getDate()+"("+DAYN[s.getDay()]+") "+(allDay?"종일":pad(s.getHours())+":"+pad(s.getMinutes())+(ch.end?" ~ "+pad(e.getHours())+":"+pad(e.getMinutes()):"")));
+      lines.push("→ "+yOf(s)+(s.getMonth()+1)+"/"+s.getDate()+"("+DAYN[s.getDay()]+") "+(allDay?"종일":pad(s.getHours())+":"+pad(s.getMinutes())+(ch.end?" ~ "+pad(e.getHours())+":"+pad(e.getMinutes()):"")));
     }
     if(!Object.keys(body).length){pending.rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"바꿀 내용을 못 알아들었어요. 예: “5시로”, “다음주 월요일로”"};render();return}
   }
   pending={...pending,stage:"confirm",lines,cal:{...pending.cal,opLabel:op==="edit"?"일정 수정":"일정 삭제",ev,body}};render();
 }
+const calUnsure=e=>!/GOOGLE_AUTH|CAL_SCOPE|Google 4(?!08|09|29)/.test(e.message); // 구글이 거절한 것이 아니라 응답을 못 받은 경우
+async function calInsert(c){ // 등록. 응답이 끊겨도 같은 번호로 확인하므로 두 번 들어가지 않음
+  try{return await CalApi().insert(c.calObj,c.body)}
+  catch(e){
+    if(!calUnsure(e))throw e;
+    let had;try{had=await CalApi().exists(c.calObj,c.body.id)}catch(x){throw new Error("ADD_UNSURE")}
+    if(had)return had;
+    if(/Google 409/.test(e.message)){c.body.id+="0";return await CalApi().insert(c.calObj,c.body)} // 지운 일정의 번호와 겹침
+    throw new Error("ADD_RETRY");
+  }
+}
 async function calRun(){
   if(!pending||!pending.cal)return;
-  const c=pending.cal,rec=pending.rec;
+  const g=gen,c=pending.cal,rec=pending.rec;
   pending.stage="work";pending.note="처리 중…";render();
   try{
     let note,undoFn;
     if(c.op==="add"){
-      const ev=await CalApi().insert(c.calObj,c.body);rec.result={calId:ev.calId,eventId:ev.id};
+      const ev=await calInsert(c);if(gen!==g)return;rec.result={calId:ev.calId,eventId:ev.id};
       note="‘"+ev.calName+"’ 캘린더에 등록했어요.\n"+ev.title+" · "+fmtEv(ev);undoFn=()=>CalApi().remove(ev);
     }else if(c.op==="delete"){
-      await CalApi().remove(c.ev);rec.result={calId:c.ev.calId,eventId:c.ev.id};
+      await CalApi().remove(c.ev);if(gen!==g)return;rec.result={calId:c.ev.calId,eventId:c.ev.id};
       note="삭제했어요.\n"+c.ev.title+" · "+fmtEv(c.ev);undoFn=()=>CalApi().restore(c.ev);
     }else{
-      const old=c.ev,back={summary:old.title,...timesBody(old.start,old.end,old.allDay)};
-      const ev=await CalApi().patch(old,c.body);rec.result={calId:ev.calId,eventId:ev.id};
+      const old=c.ev,b=c.body,back={}; // 바꾼 칸만 원래대로
+      if("summary"in b)back.summary=old.title;if("location"in b)back.location=old.loc||"";if(b.start)Object.assign(back,timesBody(old.start,old.end,old.allDay));
+      const ev=await CalApi().patch(old,b);if(gen!==g)return;rec.result={calId:ev.calId,eventId:ev.id};
       note="수정했어요.\n"+ev.title+" · "+fmtEv(ev);undoFn=()=>CalApi().patch(old,back);
     }
     rec.status="done";rec.target={app:"gcal",kind:c.op};save();
-    pending={...pending,stage:"done",canUndo:true,undoFn,note};
-  }catch(e){return calFail(e)}
+    pending={...pending,stage:"done",canUndo:true,retry:false,undoFn,note};
+  }catch(e){
+    if(gen!==g)return;
+    if(e.message==="ADD_UNSURE"||e.message==="ADD_RETRY"){
+      rec.status="fail";save();
+      pending={...pending,stage:"done",canUndo:false,retry:true,note:(e.message==="ADD_UNSURE"?"인터넷이 끊겨 등록됐는지 확인하지 못했어요.":"아직 등록되지 않았어요.")+"\n‘다시 시도’를 눌러 주세요. 이미 등록됐어도 두 번 들어가지 않아요."};
+      render();return;
+    }
+    return calFail(e);
+  }
   render();
 }
 async function fillCalSettings(){
@@ -1602,7 +1827,7 @@ async function fillCalSettings(){
       <label for="calPfx">1팀 캘린더에 등록할 때 제목 앞 글자 (비워 두면 신한FC 설정에서 가져와요)</label><input id="calPfx" autocomplete="off" value="${esc(cfg.calPrefix||"")}" maxlength="10" placeholder="예: 최">
       <div class="acts"><button class="btn pri" id="calsave">저장</button></div>
       <p class="k">쓸 수 있는 캘린더만 보여요. 다른 사람 캘린더는 내가 쓰기 권한이 있을 때만 등록·수정·삭제할 수 있어요.</p>`;
-    $("#calsave").onclick=async()=>{cfg.calName=$("#calDef").value;cfg.viewNames=[...box.querySelectorAll("[data-vc]")].filter(x=>x.checked).map(x=>x.dataset.vc);cfg.calPrefix=$("#calPfx").value.trim();await saveCfg();$("#calsave").textContent="저장됨"};
+    $("#calsave").onclick=async()=>{if(await saveCfg({calName:$("#calDef").value,viewNames:[...box.querySelectorAll("[data-vc]")].filter(x=>x.checked).map(x=>x.dataset.vc),calPrefix:$("#calPfx").value.trim()})&&$("#calsave"))$("#calsave").textContent="저장됨"};
   }catch(e){
     box.innerHTML=e.message==="CAL_SCOPE"||e.message==="GOOGLE_AUTH"?`<p class="k">구글 일정 권한이 아직 없어요.</p><div class="acts"><button class="btn pri" id="reauth2">일정 권한 연결(다시 로그인)</button></div>`:`<p class="k">캘린더 목록을 못 불러왔어요. (${esc(String(e.message).slice(0,60))})</p>`;
     const r=$("#reauth2");if(r)r.onclick=()=>doLogin(false);
