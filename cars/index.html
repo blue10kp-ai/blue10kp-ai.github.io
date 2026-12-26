@@ -966,18 +966,18 @@ function form(title,fields,onSave,extra){
 
 /* ---------- 충전소: 저장한 위치 중 지금 위치에서 가까운 3곳을 지도(오픈스트리트맵, 키 없음)에 번호로, GO를 누르면 주소를 테슬라 앱으로 공유(2026-12-08 사용자 지시) ---------- */
 let chgPos=null,chgPosErr="",chgMap=null,chgAll=false,chgLocating=false,chgMode=0; // 충전소를 다시 누를 때마다 0 일반 → 1 고속도로 휴게소 → 2 수퍼차저 → 0 (2026-12-10 사용자 지시)
-/* 수퍼차저: Drive 설정/슈퍼차저.json (supercharge.info 한국 운영 중 목록, 매달 1일 도구/supercharger_update.py로 갱신)
+/* 수퍼차저: 같은 사이트의 테슬라고 목록 ../teslago/supercharger.json 을 같이 씀 (supercharge.info 한국 운영 중 목록, 테슬라고를 배포할 때 바뀜)
    이 기기에 받아 둔 것을 먼저 쓰고, 뒤에서 새로 받아 바뀌었으면 다시 그림 */
-const SC_FILE="슈퍼차저.json",SC_KEY="chacha.sc";let scDoc=null,scBusy=null,scErr="";
-try{scDoc=JSON.parse(localStorage.getItem(SC_KEY)||"null")}catch(e){}
+const SC_URL="../teslago/supercharger.json",SC_KEY="chacha.sc";let scDoc=null,scBusy=null,scErr="";
+const scOK=d=>!!d&&typeof d.updated==="string"&&!!d.updated&&Array.isArray(d.sites)&&d.sites.length>0&&d.sites.every(x=>x&&x.id!=null&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)); // 형식이 이상하면 쓰지 않음
+try{const d=JSON.parse(localStorage.getItem(SC_KEY)||"null");if(scOK(d))scDoc=d}catch(e){}
 function scLoad(){
   if(scBusy)return scBusy;
   return scBusy=(async()=>{try{
-    const fo=await dFolder(false);const f=fo&&await dFind(fo,SC_FILE,false);
-    if(!f){scErr="수퍼차저 목록 파일이 아직 없어요.";return}
-    const d=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));scErr="";
+    const r=await fetch(SC_URL,{cache:"no-cache"});if(!r.ok)throw new Error("sc "+r.status); // no-cache: 저장본이 옛것인지 서버에 꼭 확인
+    const d=await r.json();if(!scOK(d))throw new Error("sc format");scErr="";
     if(!scDoc||scDoc.updated!==d.updated){scDoc=d;try{localStorage.setItem(SC_KEY,JSON.stringify(d))}catch(e){}if(view==="chg"&&chgMode===2)render()}
-  }catch(e){scErr="수퍼차저 목록을 불러오지 못했어요."}finally{scBusy=null}})();
+  }catch(e){scErr="수퍼차저 목록을 불러오지 못했어요.";if(!scDoc&&view==="chg"&&chgMode===2)render()}finally{scBusy=null}})();
 }
 const scAddr=a=>{const t=String(a||"").split(" ");if(/전남광주/.test(t[0])&&t[1]==="광주")t.shift();else if(t.length>1)t[0]=shortRegion(t[0],t[1]);return t.join(" ")}; // 지역은 예전 짧은 이름으로
 const scItems=()=>((scDoc&&scDoc.sites)||[]).map(x=>{const pl=x.place||String(x.en||"").split(" - ")[1]||"";return{id:"sc"+x.id,name:/수퍼차저|슈퍼차저|supercharger|tesla|테슬라/i.test(pl)?pl:"테슬라 수퍼차저"+(pl?" · "+pl:""),addr:scAddr(x.addr),lat:x.lat,lng:x.lng,memo:[x.stalls?x.stalls+"기":"",x.kw?x.kw+"kW":"",x.hw?"고속도로":""].filter(Boolean).join(" · "),sc:1}});
@@ -996,7 +996,7 @@ function vChg(){
   h+=`<div class="chd"><div class="here">${st}</div>${chgMode===2?"":`<button class="btn sm" data-act="chgSave">＋ 현 위치 저장</button>`}</div>`;
   const row=(x,i,edit)=>`<div class="ar">${i!=null?`<span class="pin">${i+1}</span>`:""}<div class="st"><div class="t">${esc(x.name)}</div>${x.addr?`<div class="addr">${esc(x.addr)}</div>`:""}${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}</div><div class="sr">${x.km!=null?`<div class="km">${kmTxt(x.km)}<small> km</small></div>`:""}${edit?`<span><button class="btn sm" data-act="chgEdit" data-id="${x.id}">수정</button> <button class="btn sm dng" data-act="chgDel" data-id="${x.id}">삭제</button></span>`:`<button class="gob" data-act="chgShare" data-id="${x.id}" aria-label="GO">${GO_SVG}</button>`}</div></div>`;
   if(top.length)h+=`<div class="card" style="padding:4px 16px">${top.map((x,i)=>row(x,i)).join("")}</div><div class="note" style="text-align:center;margin-top:4px">GO를 누르고 공유 목록에서 Tesla를 고르면 차 내비로 바로 보내져요</div>`;
-  if(chgMode===2){if(scDoc)h+=`<div class="note" style="text-align:center;margin-top:10px">수퍼차저 ${n}곳 · ${esc(String(scDoc.updated||"").slice(0,10))} 기준 · 매달 1일 갱신</div>`;return h}
+  if(chgMode===2){if(scDoc)h+=`<div class="note" style="text-align:center;margin-top:10px">수퍼차저 ${n}곳 · ${esc(String(scDoc.updated||"").slice(0,10))} 기준</div>`;return h}
   if(n)h+=`<button class="lnk" data-act="chgAll">${chgAll?"전체 목록 닫기":`${MN} 충전소 전체 ${n}곳 · 수정·삭제`}</button>`;
   if(n&&chgAll)h+=`<div class="card" style="padding:4px 16px;margin-top:8px">${all.map(x=>row(x,null,true)).join("")}</div>`;
   return h;
