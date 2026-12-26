@@ -294,21 +294,49 @@ let cur = "home";
 function show(id, push) {
   for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === id);
   cur = id;
-  $("#pick").classList.remove("on");
+  closePick();
   if (id !== "game") G = null;
   if (push) { try { history.pushState({ s: id }, ""); } catch (e) {} }
   if (id === "setup") renderSetup();
   if (id === "game") { tryLock(); layoutGame(); } else unlock();
   checkRotate();
+  fabLift();
   if (EMBED) try { parent.postMessage({ type: "blue10kp-where", app: "minigames", go: id, canBack: id !== "home" }, location.origin); } catch (e) {}
 }
 addEventListener("popstate", (e) => show((e.state && e.state.s) || "home", false));
-function goBack() { if (cur === "home") return; history.back(); }
+function goBack() { if ($("#pick").classList.contains("on")) { closePick(); return; } if (cur === "home") return; history.back(); }
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.type === "blue10kp-back") goBack();
+  else if (e.data.type === "blue10kp-go") goTo(e.data.go);
   else if (e.data.type === "blue10kp-theme" && (e.data.theme === "dark" || e.data.theme === "light")) setTheme(e.data.theme);
 });
+// 바깥 앱이 부른 화면으로. 게임은 판이 있어야 하므로 세팅을 엶
+function goTo(go) {
+  const id = go === "game" && G ? "game" : go === "setup" || go === "game" ? "setup" : "home";
+  if (id === cur) { closePick(); show(id, false); return; }
+  show(id, id !== "home");
+  if (id === "home") try { history.replaceState({ s: "home" }, ""); } catch (e) {}
+}
+function hashGo() {
+  const m = location.hash.match(/[#&]go=([a-z]+)/);
+  if (location.hash) try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {}
+  return m ? m[1] : "";
+}
+addEventListener("hashchange", () => { const g = hashGo(); if (g) goTo(g); });
+// 오른쪽 아래(바깥 앱 버튼 자리)를 가리는 것이 있으면 그 높이를 알림
+let lastLift = -1;
+function fabLift() {
+  if (!EMBED) return;
+  let el = null;
+  if ($("#pick").classList.contains("on")) el = $("#pick .sh");
+  else if (cur === "setup") { const b = $("#setup .foot .btn"); if (b.getBoundingClientRect().right > innerWidth - 88) el = b; }
+  const lift = el ? Math.max(0, Math.round(innerHeight - el.getBoundingClientRect().top)) : 0;
+  if (lift === lastLift) return;
+  lastLift = lift;
+  try { parent.postMessage({ type: "blue10kp-fab", lift }, location.origin); } catch (e) {}
+}
+function closePick() { $("#pick").classList.remove("on"); fabLift(); }
 function tryLock() { try { screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} }
 function unlock() { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} }
 
@@ -347,7 +375,7 @@ function openPick(i) {
     h += `<button class="cell${who === i ? " me" : ""}" data-act="pick-a" data-a="${k}"><svg viewBox="-24 -30 48 54">${animalSvg(k)}</svg><b>${a.n}</b><small>${who >= 0 && who !== i ? esc(nameOf(who)) : ""}</small></button>`;
   });
   $("#pgrid").innerHTML = h;
-  $("#pick").classList.add("on");
+  $("#pick").classList.add("on"); fabLift();
 }
 function renderSetup(force) {
   fixAni();
@@ -596,14 +624,14 @@ document.addEventListener("click", (e) => {
     setTheme(t); try { localStorage.setItem("minigames.theme", t); } catch (e) {}
   }
   else if (a === "pick") openPick(+b.dataset.i);
-  else if (a === "pick-close") { if (e.target === b) $("#pick").classList.remove("on"); }
+  else if (a === "pick-close") { if (e.target === b) closePick(); }
   else if (a === "pick-a") {
     const k = +b.dataset.a, arr = G && G.ani ? G.ani : cfg.ani, j = arr.indexOf(k);
     if (j >= 0) arr[j] = arr[pickFor];
     arr[pickFor] = k;
     if (G) for (let i = 0; i < G.n; i++) cfg.ani[i] = G.ani[i];
     fixAni(); save();
-    $("#pick").classList.remove("on");
+    closePick();
     if (G) { drawBoard(); updateBar(); } else renderSetup(true);
   }
   else if (a === "reset") { cfg = Object.assign({}, DEF, { names: [], ani: [] }); save(); $("#plist").innerHTML = ""; renderSetup(); }
@@ -626,7 +654,7 @@ function checkRotate() {
   $("#rotate").classList.toggle("on", need);
 }
 let rz = 0;
-addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { checkRotate(); layoutGame(); }); });
+addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { checkRotate(); layoutGame(); fabLift(); }); });
 
 /* ---------- 자동 업데이트 때 보던 자리 ---------- */
 const KEEP = "minigames.keep";
@@ -658,9 +686,10 @@ function takeKept() {
 addEventListener("pagehide", () => { if (updating) keep(); });
 
 /* ---------- 시작 ---------- */
-const first = takeKept();
+const first = takeKept(), asked = hashGo();
 try { history.replaceState({ s: first }, ""); } catch (e) {}
 show(first, false);
+if (asked) goTo(asked);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 try { AutoUpdate.start({ isBusy: () => !!(G && (G.flight || G.shuffling)), save: () => { updating = true; keep(); } }); } catch (e) {}
 </script>
