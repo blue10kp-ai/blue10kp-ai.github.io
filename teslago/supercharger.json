@@ -1,7 +1,7 @@
 {
-"updated": "2026-12-10 12:22",
+"updated": "2026-12-26 17:24",
 "source": "supercharge.info",
-"count": 187,
+"count": 189,
 "sites": [
 {
 "id": "1396",
@@ -111,6 +111,17 @@
 "lng": 128.609508,
 "stalls": 6,
 "kw": 250,
+"hw": false
+},
+{
+"id": "12573",
+"en": "Yangyang, South Korea - Naksansa-ro",
+"place": "",
+"addr": "강원특별자치도 양양군 강현면 주청리 낙산사로",
+"lat": 38.121099,
+"lng": 128.630201,
+"stalls": 8,
+"kw": 500,
 "hw": false
 },
 {
@@ -1685,6 +1696,17 @@
 "stalls": 3,
 "kw": 250,
 "hw": false
+},
+{
+"id": "12240",
+"en": "Gokseong-gun, South Korea - Gajeong-ri",
+"place": "",
+"addr": "전남광주통합특별시 곡성군 보정리 호남고속도로 49",
+"lat": 35.258697,
+"lng": 127.15022,
+"stalls": 4,
+"kw": 500,
+"hw": true
 },
 {
 "id": "4291",
