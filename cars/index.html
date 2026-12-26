@@ -261,6 +261,8 @@ function seed(){ // 처음 쓰는 계정의 빈 시작 상태 (개인 정보 없
   return norm({cars:[{id:uid(),nick:"내 차",model:"Tesla Model 3",trim:"",year:new Date().getFullYear(),color:"흰색",colorHex:"#f1f1f1",wheel:"",delivered:"",tireSpec:"",tireAlt:""}]});
 }
 let db=null,dirty=false; // db는 로그인 뒤에야 채워짐
+let rev=0,savedRev=0; // 고칠 때마다 rev가 1 오름, savedRev = 드라이브에 들어간 마지막 rev
+const touch=()=>{dirty=true;rev++};
 function applyTheme(dark){const t=dark?"dark":"light";document.documentElement.setAttribute("data-theme",t);const m=document.getElementById("tcolor");if(m)m.setAttribute("content",dark?"#171B22":"#ffffff");if(!window.__forceTheme){try{localStorage.setItem("chacha.theme",t)}catch(e){}}}
 const legacyRaw=()=>{try{for(const k of [KEY,...OLDKEYS]){const r=localStorage.getItem(k);if(r)return r}}catch(e){}return null};
 
@@ -369,7 +371,7 @@ function setSync(st){
   el.textContent=st==="saving"?"저장 중…":st==="ok"?"☁ 저장됨 "+hm:st==="fail"?"⚠ 저장 안 됨 (다시 시도 중)":"";
 }
 function save(){ // 기록이 바뀔 때마다 부름 → 잠시 뒤 드라이브에 저장
-  dirty=true;setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500);
+  touch();setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500);
 }
 async function driveSave(force){
   if(!db||!dirty&&!force)return;
@@ -377,7 +379,7 @@ async function driveSave(force){
   saving=true;clearTimeout(retryT);
   try{
     if(!fileId){const fo0=await dFolder(true),f=await dFind(fo0,DRIVE_FILE,false);if(f){fileId=f.id;lastMod=f.modifiedTime;cacheFid()}}
-    const body=JSON.stringify(db);let meta;
+    const at=rev,body=JSON.stringify(db);let meta;
     if(fileId){
       if(!force){
         const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
@@ -392,7 +394,8 @@ async function driveSave(force){
       meta=await gfetch(DUP+"/files?uploadType=multipart&fields=id,modifiedTime",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp});
       fileId=meta.id;cacheFid();
     }
-    lastMod=meta.modifiedTime;dirty=false;setSync("ok");
+    lastMod=meta.modifiedTime;savedRev=Math.max(savedRev,at);
+    if(rev===at){dirty=false;setSync("ok")}else again=true; // 저장하는 동안 새로 고친 것이 있으면 이어서 한 번 더 저장
     syncIndex().catch(()=>{});
   }catch(e){
     setSync("fail");
@@ -445,7 +448,7 @@ async function startApp(pre){
     else{ // 드라이브에 아직 파일이 없음 → 이 기기의 옛 기록을 한 번 가져오고, 없으면 빈 시작
       let mig=null;const raw=legacyRaw();
       if(raw){try{mig=norm(JSON.parse(raw))}catch(e){}}
-      db=mig||seed();dirty=true;await driveSave(true);
+      db=mig||seed();touch();await driveSave(true);
     }
   }
   applyTheme(window.__forceTheme?window.__forceTheme==="dark":db.prefs.dark);setShell(true);setSync("ok");render();scrollTo(0,0);
@@ -515,7 +518,7 @@ async function markInboxDone(ids){
 }
 async function addFromParent(m){ // 말만해요 창구: 편지를 거치지 않고 바로 기록
   let ok=false;
-  try{if(m.id!=null){const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok'){dirty=true;await driveSave(true);render()}ok=r==='ok'||r==='dup';if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
+  try{if(m.id!=null){const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok'){touch();await driveSave(true);render()}ok=r==='ok'||r==='dup';if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
   try{window.parent.postMessage({type:"blue10kp-added",id:m.id,ok},location.origin)}catch(e){}
 }
 let pendingAdds=[];
@@ -534,7 +537,7 @@ async function importInbox(){
     if(r==='dup'||r==='ok')done.push(String(it.id));
   }
   if(!done.length)return;
-  dirty=true;await driveSave(true);render(); // 기록을 먼저 저장한 뒤에 편지를 done으로
+  touch();await driveSave(true);render(); // 기록을 먼저 저장한 뒤에 편지를 done으로
   await markInboxDone(done); // 다시 읽고 해당 id만 done으로
 }
 async function doLogin(other){
