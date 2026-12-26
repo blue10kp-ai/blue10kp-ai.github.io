@@ -434,7 +434,7 @@ function showLogin(msg,isErr){ // 로그인 전·만료 때: 화면에서 기록
 async function denyAccount(em){
   // 공통 출입증은 지우지 않고(다른 앱이 쓰는 중일 수 있음) 계정만 표시, revoke 안 함
   setAuthEmail(em);try{localStorage.removeItem(GAC);localStorage.removeItem(FID_KEY)}catch(e){}
-  db=null;dirty=false;fileId=null;folderId=null;lastMod=null;
+  favClear();db=null;dirty=false;fileId=null;folderId=null;lastMod=null;
   showLogin("권한이 없습니다. 이 앱은 허용된 계정만 쓸 수 있어요. 허용된 계정으로 다시 로그인해 주세요.");
 }
 async function checkAccount(){ // 구글 계정 이메일 확인 (허용 목록)
@@ -450,7 +450,7 @@ async function afterToken(){ // 토큰을 받은 뒤: 계정 확인과 기록 �
   setAuthEmail(a.em);
   const changed=gAcct()&&gAcct()!==a.em;
   try{localStorage.setItem(GAC,a.em)}catch(e){}
-  if(changed){db=null;dirty=false;fileId=null;folderId=null;lastMod=null}
+  if(changed){favClear();db=null;dirty=false;fileId=null;folderId=null;lastMod=null}
   await startApp(changed?null:await pre);
 }
 async function startApp(pre){
@@ -572,7 +572,7 @@ async function boot(){ // 열자마자: 공통 출입증이 맞으면 로그인 
       await startApp();return;
     }catch(e){showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요. ("+e.message.slice(0,60)+")");return}
   }
-  const a=readAuth();
+  const a=readAuth();if(!a)favClear(); // 다른 앱에서 로그아웃했으면 여기 남은 목록도 지움
   showLogin("");
   // 계정은 허용인데 권한만 모자라면 버튼으로 알려 줌
   if(a&&a.exp>Date.now()&&ALLOWED.map(x=>x.toLowerCase()).includes(String(a.email||"").toLowerCase())&&!scopesCover(a.scopes,GSCOPE.split(" ")))$("#loginBtn").textContent="구글 연결 (권한 추가)";
@@ -583,9 +583,10 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)recheckAut
 window.addEventListener("focus",recheckAuth);
 async function logout(){
   await driveSave();
+  await Promise.allSettled([...favSaving]); // 자주 목록을 저장하는 중이면 끝난 뒤에
   if(dirty&&!confirm("저장되지 않은 기록이 있습니다. 그래도 로그아웃할까요?"))return;
   if(!confirm("모든 앱에서 로그아웃됩니다. 로그아웃할까요?"))return;
-  clearTok();db=null;dirty=false;fileId=null;folderId=null;lastMod=null;
+  clearTok();favClear();db=null;dirty=false;fileId=null;folderId=null;lastMod=null;
   showLogin("로그아웃했습니다.",false);
 }
 /* ---------- 홈 화면에 설치 ---------- */
@@ -1032,7 +1033,12 @@ const favKey=t=>"chacha.fav."+t;
 FAV_TABS.forEach(t=>{try{const d=JSON.parse(localStorage.getItem(favKey(t))||"null");if(d)favDocs[t]=d}catch(e){}});
 const nowStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const favName=t=>"자주_"+t+".json";
-function favKeep(t,d){favDocs[t]=d;try{localStorage.setItem(favKey(t),JSON.stringify(d))}catch(e){}}
+let favGen=0,favSaving=new Set(); // favGen: 지울 때마다 1 오름 → 그 전에 시작한 읽기·쓰기가 늦게 끝나도 다시 남기지 않음
+function favClear(){ // 기기에 받아 둔 자주 목록만 지움 (드라이브의 원본과 저장 못 한 기록은 그대로)
+  favGen++;FAV_TABS.forEach(t=>{delete favDocs[t];delete favIds[t];delete favErr[t];delete favBusy[t];try{localStorage.removeItem(favKey(t))}catch(e){}});
+  favQ="";favOpen=null;favReg.clear();favTagSel.clear();
+}
+function favKeep(t,d,gen){if(gen!==favGen)return;favDocs[t]=d;try{localStorage.setItem(favKey(t),JSON.stringify(d))}catch(e){}}
 async function favRead(t){ // Drive에서 새로 읽음 (없으면 빈 문서)
   const fo=await dFolder(true);
   if(!favIds[t]){const f=await dFind(fo,favName(t),false);if(f)favIds[t]=f.id}
@@ -1042,10 +1048,12 @@ async function favRead(t){ // Drive에서 새로 읽음 (없으면 빈 문서)
 }
 function favLoad(t){
   if(favBusy[t])return favBusy[t];
-  return favBusy[t]=favRead(t).then(d=>{favErr[t]="";const ch=JSON.stringify(d)!==JSON.stringify(favDocs[t]);favKeep(t,d);if(ch&&view==="fav"&&favTab===t)favRender()})
-    .catch(e=>{favErr[t]="불러오지 못했어요";if(view==="fav"&&favTab===t)favRender()}).finally(()=>{favBusy[t]=null});
+  const gen=favGen,p=favRead(t).then(d=>{favErr[t]="";const ch=JSON.stringify(d)!==JSON.stringify(favDocs[t]);favKeep(t,d,gen);if(gen===favGen&&ch&&view==="fav"&&favTab===t)favRender()})
+    .catch(e=>{if(gen!==favGen)return;favErr[t]="불러오지 못했어요";if(view==="fav"&&favTab===t)favRender()}).finally(()=>{if(favBusy[t]===p)favBusy[t]=null});
+  return favBusy[t]=p;
 }
-async function favWrite(t,fn){ // 다시 읽고 → 고치고 → 저장 (다른 앱이 쓴 것과 합침)
+function favWrite(t,fn){const p=favWriteRun(t,fn);favSaving.add(p);const f=()=>favSaving.delete(p);p.then(f,f);return p}
+async function favWriteRun(t,fn){const gen=favGen; // 다시 읽고 → 고치고 → 저장 (다른 앱이 쓴 것과 합침)
   setSync("saving");
   try{
     const d=await favRead(t);fn(d);d.v=1;d.updated=nowStr();
@@ -1053,7 +1061,7 @@ async function favWrite(t,fn){ // 다시 읽고 → 고치고 → 저장 (다른
     if(favIds[t])await gfetch(DUP+"/files/"+favIds[t]+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
     else{const bd="cha"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:favName(t),parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
       favIds[t]=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
-    favKeep(t,d);setSync("ok");
+    favKeep(t,d,gen);if(!dirty)setSync("ok");
   }catch(e){setSync("fail");alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");throw e}
   finally{if(view==="fav"&&favTab===t)favRender()}
 }
@@ -1470,7 +1478,7 @@ function restoreSpot(){let s=null;try{s=JSON.parse(sessionStorage.getItem(SPOT_K
   if(s.view&&s.view!==view&&(s.view in GO_VIEW||Object.values(GO_VIEW).includes(s.view)))view=s.view;
   render();requestAnimationFrame(()=>scrollTo(0,s.y||0))}
 function upToast(m){const e=$("#sync");if(e)e.textContent=m}
-try{AutoUpdate.start({isBusy:()=>dirty||saving||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
+try{AutoUpdate.start({isBusy:()=>dirty||saving||favSaving.size>0||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
 /* 자주 개인·회사: 고정한 줄의 왼쪽 손잡이(⋮⋮)를 눌러 위아래로 끌면 자리 바뀜 → 놓으면 저장 */
 document.addEventListener("pointerdown",e=>{
   const h=e.target.closest&&e.target.closest(".dragh");if(!h||view!=="fav")return;
