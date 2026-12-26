@@ -329,7 +329,7 @@ async function gfetch(url,opt,asText){
 
 /* ---------- 내 Google Drive 저장 (Claude/app/차차차/설정/차차차_기록.json) ---------- */
 const DAPI="https://www.googleapis.com/drive/v3",DUP="https://www.googleapis.com/upload/drive/v3";
-let fileId=null,folderId=null,lastMod=null,saving=false,again=false,retryT=null,saveT=null;
+let saveP=null,fileId=null,folderId=null,lastMod=null,saving=false,again=false,retryT=null,saveT=null;
 const qv=x=>String(x).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 async function dFind(parent,name,folder){
   const q="'"+qv(parent)+"' in parents and name='"+qv(name)+"' and trashed=false"+(folder?" and mimeType='application/vnd.google-apps.folder'":"");
@@ -373,9 +373,25 @@ function setSync(st){
 function save(){ // 기록이 바뀔 때마다 부름 → 잠시 뒤 드라이브에 저장
   touch();setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500);
 }
-async function driveSave(){
-  if(!db||!dirty)return;
-  if(saving){again=true;return}
+function driveSave(){
+  if(!db||!dirty)return Promise.resolve();
+  if(saving){again=true;return saveP}
+  return saveP=driveSaveRun();
+}
+async function saveNow(){ // 지금까지 고친 것을 저장하고, 드라이브에 들어갔으면 true
+  const at=rev;clearTimeout(saveT);
+  while(saving)await saveP;
+  if(savedRev<at)await driveSave();
+  return savedRev>=at;
+}
+async function pullIfClean(){ // 다른 기기에서 바뀌었으면 새로 읽음 (저장 안 한 기록이 있으면 그대로 둠)
+  if(!db||dirty||saving||!fileId)return;
+  const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
+  if(cur.modifiedTime===lastMod||dirty||saving)return;
+  const at=rev,old=lastMod,d=await loadDrive();
+  if(d&&db&&rev===at&&!dirty)db=norm(d);else lastMod=old;
+}
+async function driveSaveRun(){
   saving=true;clearTimeout(retryT);
   try{
     if(!fileId){const fo0=await dFolder(true),f=await dFind(fo0,DRIVE_FILE,false);if(f){fileId=f.id;lastMod=f.modifiedTime;cacheFid()}}
@@ -518,7 +534,7 @@ async function markInboxDone(ids){
 }
 async function addFromParent(m){ // 말만해요 창구: 편지를 거치지 않고 바로 기록
   let ok=false;
-  try{if(m.id!=null){const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok'){touch();await driveSave();render()}ok=r==='ok'||r==='dup';if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
+  try{if(m.id!=null){await pullIfClean();const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok')touch();if(r!=='skip')ok=await saveNow()&&!!db&&db.inboxDone.includes(String(m.id));render();if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
   try{window.parent.postMessage({type:"blue10kp-added",id:m.id,ok},location.origin)}catch(e){}
 }
 let pendingAdds=[];
@@ -531,14 +547,16 @@ async function importInbox(){
   const items=Array.isArray(box.items)?box.items:[];
   const todo=items.filter(x=>x&&x.status==="new"&&x.id!=null);
   if(!todo.length)return;
-  const done=[];
+  await pullIfClean();if(!db)return;
+  let done=[];
   for(const it of todo){
-    const r=applyInboxItem(it);
+    const r=applyInboxItem(it);if(r==='ok')touch();
     if(r==='dup'||r==='ok')done.push(String(it.id));
   }
   if(!done.length)return;
-  touch();await driveSave();render(); // 기록을 먼저 저장한 뒤에 편지를 done으로
-  await markInboxDone(done); // 다시 읽고 해당 id만 done으로
+  const saved=await saveNow();render(); // 기록을 먼저 저장한 뒤에 편지를 done으로. 저장이 안 됐으면 new로 두고 다음에 다시 확인(inboxDone이 있어 두 번 들어가지 않음)
+  if(!saved||!db)return;
+  done=done.filter(i=>db.inboxDone.includes(i));if(done.length)await markInboxDone(done); // 다시 읽고 해당 id만 done으로
 }
 async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
