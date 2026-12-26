@@ -260,6 +260,9 @@ function norm(d){ // 옛 파일·새 파일 모두 같은 모양으로 맞춤
 function seed(){ // 처음 쓰는 계정의 빈 시작 상태 (개인 정보 없음)
   return norm({cars:[{id:uid(),nick:"내 차",model:"Tesla Model 3",trim:"",year:new Date().getFullYear(),color:"흰색",colorHex:"#f1f1f1",wheel:"",delivered:"",tireSpec:"",tireAlt:""}]});
 }
+const SEL_KEY="chacha.sel"; // 고른 차는 이 기기에만 기억 (보기만 해도 기록 파일이 바뀌지 않게)
+const keepSel=id=>{try{localStorage.setItem(SEL_KEY,id)}catch(e){}};
+function withSel(d){try{const s=localStorage.getItem(SEL_KEY);if(s&&d.cars.some(c=>c.id===s))d.sel=s}catch(e){}return d}
 let db=null,dirty=false; // db는 로그인 뒤에야 채워짐
 let rev=0,savedRev=0; // 고칠 때마다 rev가 1 오름, savedRev = 드라이브에 들어간 마지막 rev
 const touch=()=>{dirty=true;rev++};
@@ -389,7 +392,7 @@ async function pullIfClean(){ // 다른 기기에서 바뀌었으면 새로 읽�
   const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
   if(cur.modifiedTime===lastMod||dirty||saving)return;
   const at=rev,old=lastMod,d=await loadDrive();
-  if(d&&db&&rev===at&&!dirty)db=norm(d);else lastMod=old;
+  if(d&&db&&rev===at&&!dirty)db=withSel(norm(d));else lastMod=old;
 }
 async function driveSaveRun(){
   saving=true;clearTimeout(retryT);
@@ -401,7 +404,7 @@ async function driveSaveRun(){
       if(lastMod&&cur.modifiedTime!==lastMod&&!confirm("다른 기기에서 기록이 바뀌었어요.\n확인 = 지금 화면의 기록으로 덮어쓰기\n취소 = 드라이브에 있는 기록 불러오기")){
         const old=lastMod,d=await loadDrive();
         if(rev!==at){lastMod=old;again=true;return} // 불러오는 사이 또 고쳤으면 지우지 않고 다시 물음
-        if(d){db=norm(d);dirty=false;savedRev=rev;setSync("ok");render()}return;
+        if(d){db=withSel(norm(d));dirty=false;savedRev=rev;setSync("ok");render()}return;
       }
       meta=await gfetch(DUP+"/files/"+fileId+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
     }else{
@@ -460,7 +463,7 @@ async function startApp(pre){
   else{
     const r=pre||await loadDrive().then(d=>({d}),e=>({e}));
     if(r.e)throw r.e;
-    if(r.d)db=norm(r.d);
+    if(r.d)db=withSel(norm(r.d));
     else{ // 드라이브에 아직 파일이 없음 → 이 기기의 옛 기록을 한 번 가져오고, 없으면 빈 시작
       let mig=null;const raw=legacyRaw();
       if(raw){try{mig=norm(JSON.parse(raw))}catch(e){}}
@@ -1309,7 +1312,7 @@ const noMotion=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").ma
 function slideCar(toId,dir,dx0,P){
   const el=$("#main"),html=document.documentElement;
   if(!db||toId===db.sel){if(P)P.p.remove();return}
-  let did=false;const commit=()=>{if(did)return;did=true;db.sel=toId;save();render();scrollTo(0,P?Math.max(P.sy+P.r.top-P.top,0):0);el.getAnimations().forEach(a=>a.cancel());el.style.transform="";if(P)P.p.remove();turning=false;html.classList.remove("turning")};
+  let did=false;const commit=()=>{if(did)return;did=true;db.sel=toId;keepSel(toId);render();scrollTo(0,P?Math.max(P.sy+P.r.top-P.top,0):0);el.getAnimations().forEach(a=>a.cancel());el.style.transform="";if(P)P.p.remove();turning=false;html.classList.remove("turning")};
   if(noMotion()||!el.animate||el.hidden){P=P||null;commit();return}
   P=P||mkPreview(toId);turning=true;html.classList.add("turning");
   const W=P.W,left=Math.abs(-dir*W-dx0)/W,d=Math.round(160+180*left);
