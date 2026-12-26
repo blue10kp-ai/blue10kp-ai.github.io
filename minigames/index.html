@@ -64,10 +64,10 @@ body.embed .screen{padding-top:56px}
 .sec{padding:16px 16px 0}
 .sec h2{font-size:13px;font-weight:500;color:var(--t2);margin-bottom:8px;display:flex;justify-content:space-between}
 .sec h2 span{color:var(--t3);font-variant-numeric:tabular-nums}
-.num3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.st{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.num3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .st .lb{font-size:12px;color:var(--t2)}
-.st .v{display:flex;align-items:center;gap:8px}
+.st .v{display:flex;align-items:center;gap:4px}
 .st b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;min-width:24px;text-align:center}
 .pm{width:32px;height:32px;border-radius:8px;background:var(--s2);color:var(--t2);display:grid;place-items:center;font-size:18px;line-height:1;transition:background-color .15s,opacity .15s}
 .pm:disabled{opacity:.35}
@@ -115,8 +115,8 @@ body.embed .screen{padding-top:56px}
 .gbar{height:44px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px 0 6px;border-bottom:1px solid var(--line);padding-left:max(6px,env(safe-area-inset-left))}
 .gbar .t{font-size:15px;font-weight:600;white-space:nowrap}
 .gbar .m{font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums;white-space:nowrap}
-.gbar .w{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--t2);overflow:hidden;white-space:nowrap}
-.gbar .w b{font-weight:500;height:24px;padding:0 8px;border-radius:6px;background:var(--acc-soft);color:var(--acc);display:flex;align-items:center;gap:4px}
+.gbar .w{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--t2);min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.gbar .w b{flex:none;font-weight:500;height:24px;padding:0 8px;border-radius:6px;background:var(--acc-soft);color:var(--acc);display:flex;align-items:center;gap:4px}
 .gbar .w b span{color:var(--t3);font-variant-numeric:tabular-nums}
 .gmain{flex:1;display:flex;min-height:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 #board{flex:1;min-width:0;position:relative}
@@ -280,6 +280,7 @@ let cur = "home";
 function show(id, push) {
   for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === id);
   cur = id;
+  $("#pick").classList.remove("on");
   if (id !== "game") G = null;
   if (push) { try { history.pushState({ s: id }, ""); } catch (e) {} }
   if (id === "setup") renderSetup();
@@ -403,16 +404,19 @@ function startGame(push = true) {
 
 function shuffle(times) {
   if (!G || G.shuffling || G.used.length) return;
+  const g = G; // 나갔다가 새로 시작하면 이전 판의 예약은 멈춤
   G.shuffling = true; G.sel = -1;
   let k = 0;
   const step = () => {
+    if (G !== g) return;
     const rg = $("#bsvg .rungs");
     if (rg) rg.classList.add("fade");
     setTimeout(() => {
+      if (G !== g) return;
       G.cols = newLadder(G.n); k++; G.shufDone++;
       drawBoard(); updateBar(k < times ? `섞는 중 ${k} / ${times}` : null);
       if (k < times) setTimeout(step, 260);
-      else { G.shuffling = false; updateBar(); }
+      else { G.shuffling = false; drawBoard(); updateBar(); }
     }, 180);
   };
   updateBar(`섞는 중 0 / ${times}`);
@@ -422,13 +426,18 @@ function shuffle(times) {
 /* 그리기 */
 let geo = null;
 function layoutGame() { if (cur === "game" && G) { drawBoard(); updateBar(); } }
+const meas = document.createElement("canvas").getContext("2d");
+function textW(s) { meas.font = "14px " + getComputedStyle(document.body).fontFamily; return meas.measureText(s).width; }
 function calcGeo() {
   const el = $("#board"), W = el.clientWidth, H = el.clientHeight;
   const n = G.n, top = Math.min(20, H * .05), sp = (H - top - 6) / n;
   const sc = Math.max(.55, Math.min(1.2, sp / 54));
   const ax = 22 + 18 * sc;
   const nameX = ax + 26 * sc;
-  const left = Math.min(W * .32, nameX + 78);
+  // 가장 긴 이름과 "N번째" 자리를 비우고 사다리 시작
+  let nw = 0;
+  for (let i = 0; i < n; i++) nw = Math.max(nw, textW(nameOf(i)));
+  const left = Math.min(W * .42, nameX + Math.max(78, nw + 52));
   const slotX = W - 20, right = W - 44;
   const C = G.cols.length;
   const cx = (c) => left + (c + .5 + (G.cols.jit ? G.cols.jit[c] : 0)) * (right - left) / C;
@@ -514,9 +523,10 @@ function shoot() {
   drawBoard(); updateBar();
   const len = pathLen(pathPts(lane).pts);
   G.flight.dur = Math.max(2200, Math.min(5200, len / (geo.W * .42) * 1000));
+  const g = G;
   let last = performance.now();
   const tick = (now) => {
-    if (!G || !G.flight) return;
+    if (G !== g || !G.flight) return;
     const dt = now - last; last = now;
     if (!$("#rotate").classList.contains("on") && cur === "game") G.flight.p = Math.min(1, G.flight.p + dt / G.flight.dur);
     placeFlight(ease(G.flight.p));
@@ -542,7 +552,7 @@ function placeFlight(p) {
   if (ar) { ar.style.display = ""; ar.setAttribute("transform", `translate(${pos[0].toFixed(1)} ${pos[1].toFixed(1)}) rotate(${ang.toFixed(0)}) scale(${Math.max(1, geo.sc * 1.35).toFixed(2)})`); }
 }
 function hit(lane) {
-  const end = trace(G.cols, lane).end;
+  const g = G, end = trace(G.cols, lane).end;
   G.wins.push(end);
   const ar = $("#arrow"); if (ar) ar.style.display = "none";
   const el = $("#ani" + end);
@@ -554,7 +564,7 @@ function hit(lane) {
     requestAnimationFrame(f);
   }
   try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
-  setTimeout(() => { G.flight = null; G.sel = -1; drawBoard(); updateBar(); }, 900);
+  setTimeout(() => { if (G !== g) return; G.flight = null; G.sel = -1; drawBoard(); updateBar(); }, 900);
 }
 
 /* ---------- 버튼 ---------- */
