@@ -373,19 +373,19 @@ function setSync(st){
 function save(){ // 기록이 바뀔 때마다 부름 → 잠시 뒤 드라이브에 저장
   touch();setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500);
 }
-async function driveSave(force){
-  if(!db||!dirty&&!force)return;
+async function driveSave(){
+  if(!db||!dirty)return;
   if(saving){again=true;return}
   saving=true;clearTimeout(retryT);
   try{
     if(!fileId){const fo0=await dFolder(true),f=await dFind(fo0,DRIVE_FILE,false);if(f){fileId=f.id;lastMod=f.modifiedTime;cacheFid()}}
     const at=rev,body=JSON.stringify(db);let meta;
     if(fileId){
-      if(!force){
-        const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
-        if(lastMod&&cur.modifiedTime!==lastMod&&!confirm("다른 기기에서 기록이 바뀌었어요.\n확인 = 지금 화면의 기록으로 덮어쓰기\n취소 = 드라이브에 있는 기록 불러오기")){
-          const d=await loadDrive();if(d){db=norm(d);dirty=false;setSync("ok");render()}return;
-        }
+      const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
+      if(lastMod&&cur.modifiedTime!==lastMod&&!confirm("다른 기기에서 기록이 바뀌었어요.\n확인 = 지금 화면의 기록으로 덮어쓰기\n취소 = 드라이브에 있는 기록 불러오기")){
+        const old=lastMod,d=await loadDrive();
+        if(rev!==at){lastMod=old;again=true;return} // 불러오는 사이 또 고쳤으면 지우지 않고 다시 물음
+        if(d){db=norm(d);dirty=false;savedRev=rev;setSync("ok");render()}return;
       }
       meta=await gfetch(DUP+"/files/"+fileId+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
     }else{
@@ -428,7 +428,7 @@ async function checkAccount(){ // 구글 계정 이메일 확인 (허용 목록)
   return{em,ok:ALLOWED.map(x=>x.toLowerCase()).includes(em)&&u.email_verified!==false};
 }
 async function afterToken(){ // 토큰을 받은 뒤: 계정 확인과 기록 읽기를 동시에 시작 (시간 단축)
-  const pre=loadDrive().then(d=>({d}),e=>({e}));
+  const pre=db&&dirty?null:loadDrive().then(d=>({d}),e=>({e})); // 저장 못 한 기록이 있으면 미리 읽지 않음(읽으면 다른 기기에서 바뀐 것을 알아챌 수 없음)
   const a=await checkAccount();
   if(!a.ok){await denyAccount(a.em);return}
   setAuthEmail(a.em);
@@ -440,7 +440,7 @@ async function afterToken(){ // 토큰을 받은 뒤: 계정 확인과 기록 �
 async function startApp(pre){
   $("#lmsg").className="lm";$("#lmsg").textContent="기록을 불러오는 중…";
   $("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true;
-  if(db&&dirty){await driveSave(true)} // 만료 동안 저장 못 한 기록이 있으면 먼저 저장
+  if(db&&dirty){await driveSave();if(!storedTok())return} // 만료 동안 저장 못 한 기록이 있으면 먼저 저장 (다른 기기에서 바뀌었으면 물음)
   else{
     const r=pre||await loadDrive().then(d=>({d}),e=>({e}));
     if(r.e)throw r.e;
@@ -448,10 +448,10 @@ async function startApp(pre){
     else{ // 드라이브에 아직 파일이 없음 → 이 기기의 옛 기록을 한 번 가져오고, 없으면 빈 시작
       let mig=null;const raw=legacyRaw();
       if(raw){try{mig=norm(JSON.parse(raw))}catch(e){}}
-      db=mig||seed();touch();await driveSave(true);
+      db=mig||seed();touch();await driveSave();
     }
   }
-  applyTheme(window.__forceTheme?window.__forceTheme==="dark":db.prefs.dark);setShell(true);setSync("ok");render();scrollTo(0,0);
+  applyTheme(window.__forceTheme?window.__forceTheme==="dark":db.prefs.dark);setShell(true);if(!dirty)setSync("ok");render();scrollTo(0,0);
   if(pendingAdds.length){const q=pendingAdds;pendingAdds=[];q.forEach(addFromParent)}
   if(tiresMigrated){tiresMigrated=false;save()} // 옛 모양에서 공용 타이어로 옮긴 결과를 저장
   if(!pendingGo)restoreSpot(); // 자동 업데이트로 새로 열린 경우 보던 화면·위치로
@@ -518,7 +518,7 @@ async function markInboxDone(ids){
 }
 async function addFromParent(m){ // 말만해요 창구: 편지를 거치지 않고 바로 기록
   let ok=false;
-  try{if(m.id!=null){const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok'){touch();await driveSave(true);render()}ok=r==='ok'||r==='dup';if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
+  try{if(m.id!=null){const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok'){touch();await driveSave();render()}ok=r==='ok'||r==='dup';if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
   try{window.parent.postMessage({type:"blue10kp-added",id:m.id,ok},location.origin)}catch(e){}
 }
 let pendingAdds=[];
@@ -537,7 +537,7 @@ async function importInbox(){
     if(r==='dup'||r==='ok')done.push(String(it.id));
   }
   if(!done.length)return;
-  touch();await driveSave(true);render(); // 기록을 먼저 저장한 뒤에 편지를 done으로
+  touch();await driveSave();render(); // 기록을 먼저 저장한 뒤에 편지를 done으로
   await markInboxDone(done); // 다시 읽고 해당 id만 done으로
 }
 async function doLogin(other){
