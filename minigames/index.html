@@ -288,7 +288,6 @@ function show(id, push) {
   checkRotate();
   if (EMBED) try { parent.postMessage({ type: "blue10kp-where", app: "minigames", go: id, canBack: id !== "home" }, location.origin); } catch (e) {}
 }
-try { history.replaceState({ s: "home" }, ""); } catch (e) {}
 addEventListener("popstate", (e) => show((e.state && e.state.s) || "home", false));
 function goBack() { if (cur === "home") return; history.back(); }
 addEventListener("message", (e) => {
@@ -610,10 +609,41 @@ function checkRotate() {
 let rz = 0;
 addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { checkRotate(); layoutGame(); }); });
 
+/* ---------- 자동 업데이트 때 보던 자리 ---------- */
+const KEEP = "minigames.keep";
+let updating = false;
+function keep() {
+  try {
+    let g = null;
+    if (G) {
+      const wins = G.wins.slice();
+      if (wins.length < G.used.length) wins.push(trace(G.cols, G.used[G.used.length - 1]).end); // 날아가던 화살은 맞은 것으로
+      g = Object.assign({}, G, { cols: G.cols.map((s) => [...s]), jit: G.cols.jit, wins, sel: -1, flight: null, shuffling: false });
+    }
+    sessionStorage.setItem(KEEP, JSON.stringify({ v: 1, s: cur, g }));
+  } catch (e) {}
+}
+function takeKept() {
+  try {
+    const o = JSON.parse(sessionStorage.getItem(KEEP) || "null");
+    sessionStorage.removeItem(KEEP);
+    if (!o || o.v !== 1) return "home";
+    if (o.s === "game" && o.g) {
+      const g = o.g, cols = g.cols.map((a) => new Set(a));
+      cols.jit = g.jit; delete g.jit; g.cols = cols; G = g;
+      return "game";
+    }
+    return o.s === "setup" ? "setup" : "home";
+  } catch (e) { G = null; return "home"; }
+}
+addEventListener("pagehide", () => { if (updating) keep(); });
+
 /* ---------- 시작 ---------- */
-show("home", false);
+const first = takeKept();
+try { history.replaceState({ s: first }, ""); } catch (e) {}
+show(first, false);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-try { AutoUpdate.start({ isBusy: () => !!(G && (G.flight || G.shuffling)) }); } catch (e) {}
+try { AutoUpdate.start({ isBusy: () => !!(G && (G.flight || G.shuffling)), save: () => { updating = true; keep(); } }); } catch (e) {}
 </script>
 </body>
 </html>
