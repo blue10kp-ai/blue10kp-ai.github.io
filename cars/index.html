@@ -420,7 +420,7 @@ async function driveSaveRun(){
   }finally{saving=false;if(again){again=false;driveSave()}}
 }
 window.addEventListener("online",()=>{if(dirty&&db)driveSave()});
-window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(dirty||favTodo.length){e.preventDefault();e.returnValue=""}});
 
 /* ---------- 로그인 화면 · 허용 계정 ---------- */
 function setShell(on){["title","cars","main","nav"].forEach(i=>{$("#"+i).hidden=!on});$("#login").hidden=on}
@@ -468,6 +468,7 @@ async function startApp(pre){
     }
   }
   applyTheme(window.__forceTheme?window.__forceTheme==="dark":db.prefs.dark);setShell(true);if(!dirty)setSync("ok");render();scrollTo(0,0);
+  if(favTodo.length){const q=favTodo;favTodo=[];(async()=>{for(const [t,fn] of q)await favWrite(t,fn).catch(()=>{})})()} // 만료로 못 한 자주 저장을 이어서
   if(pendingAdds.length){const q=pendingAdds;pendingAdds=[];q.forEach(addFromParent)}
   if(tiresMigrated){tiresMigrated=false;save()} // 옛 모양에서 공용 타이어로 옮긴 결과를 저장
   if(!pendingGo)restoreSpot(); // 자동 업데이트로 새로 열린 경우 보던 화면·위치로
@@ -537,7 +538,7 @@ async function addFromParent(m){ // 말만해요 창구: 편지를 거치지 않
   try{if(m.id!=null){await pullIfClean();const r=applyInboxItem({id:m.id,kind:m.kind,fields:m.fields||{},text:m.text,at:m.at});if(r==='ok')touch();if(r!=='skip')ok=await saveNow()&&!!db&&db.inboxDone.includes(String(m.id));render();if(ok)markInboxDone([String(m.id)]).catch(()=>{})}}catch(e){ok=false}
   try{window.parent.postMessage({type:"blue10kp-added",id:m.id,ok},location.origin)}catch(e){}
 }
-let pendingAdds=[];
+let pendingAdds=[],loggingIn=false;
 async function importInbox(){
   if(!db)return;
   let id="root";
@@ -559,18 +560,22 @@ async function importInbox(){
   done=done.filter(i=>db.inboxDone.includes(i));if(done.length)await markInboxDone(done); // 다시 읽고 해당 id만 done으로
 }
 async function doLogin(other){
+  if(loggingIn)return;loggingIn=true;
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{await requestTok(other?"select_account":undefined,other);await afterToken()}
   catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
+  finally{loggingIn=false}
 }
 $("#loginBtn").addEventListener("click",()=>doLogin(false));
 $("#loginOtherBtn").addEventListener("click",()=>{clearTok();doLogin(true)}); // 다른 계정: 공통 출입증을 지우고 새로 로그인
 async function boot(){ // 열자마자: 공통 출입증이 맞으면 로그인 화면 없이 시작(계정 확인은 뒤에서), 아니면 로그인 화면
   if(authOK()){
+    loggingIn=true;
     try{
       checkAccount().then(a=>{if(!a.ok)denyAccount(a.em)},()=>{});
       await startApp();return;
     }catch(e){showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요. ("+e.message.slice(0,60)+")");return}
+    finally{loggingIn=false}
   }
   const a=readAuth();if(!a)favClear(); // 다른 앱에서 로그아웃했으면 여기 남은 목록도 지움
   showLogin("");
@@ -578,7 +583,7 @@ async function boot(){ // 열자마자: 공통 출입증이 맞으면 로그인 
   if(a&&a.exp>Date.now()&&ALLOWED.map(x=>x.toLowerCase()).includes(String(a.email||"").toLowerCase())&&!scopesCover(a.scopes,GSCOPE.split(" ")))$("#loginBtn").textContent="구글 연결 (권한 추가)";
 }
 // 화면으로 돌아왔을 때: 로그인 화면이면 다른 앱에서 로그인했는지 다시 확인
-function recheckAuth(){if(!db&&authOK()&&!$("#login").hidden)boot()}
+function recheckAuth(){if(!loggingIn&&authOK()&&!$("#login").hidden)boot()}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)recheckAuth()});
 window.addEventListener("focus",recheckAuth);
 async function logout(){
@@ -776,7 +781,7 @@ function nextCard(c,btn){ // 보험 페이지의 '다음 갱신' 카드 (대시�
 
 /* ---------- 화면 ---------- */
 function render(){
-  if(!db)return;
+  if(!db||$("#main").hidden)return; // 로그인 화면일 때는 뒤에 그리지 않음
   $("#cars").innerHTML=db.cars.map(c=>`<button class="chip ${c.id===db.sel?"on":""}" data-act="sel" data-id="${c.id}">${esc(c.nick)}</button>`).join(""); // 차는 하양이·빨강이 둘뿐이라 추가 버튼 없음 (2026-12-06 사용자 지시)
   $("#ttlMode").textContent=view==="chg"&&chgMode?["","(고속도로)","(수퍼차저)"][chgMode]:"";
   $("#cars").classList.toggle("off",view==="chg"||view==="fav"); // 충전소는 두 차 공용이라 차 고르기 숨김
@@ -1033,9 +1038,11 @@ const favKey=t=>"chacha.fav."+t;
 FAV_TABS.forEach(t=>{try{const d=JSON.parse(localStorage.getItem(favKey(t))||"null");if(d)favDocs[t]=d}catch(e){}});
 const nowStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const favName=t=>"자주_"+t+".json";
+let favTodo=[]; // 로그인 만료로 못 한 자주 저장 → 다시 로그인하면 이어서
+const favExpired=()=>showLogin("로그인이 만료되었습니다. 다시 로그인하면 이어서 할 수 있어요.");
 let favGen=0,favSaving=new Set(); // favGen: 지울 때마다 1 오름 → 그 전에 시작한 읽기·쓰기가 늦게 끝나도 다시 남기지 않음
 function favClear(){ // 기기에 받아 둔 자주 목록만 지움 (드라이브의 원본과 저장 못 한 기록은 그대로)
-  favGen++;FAV_TABS.forEach(t=>{delete favDocs[t];delete favIds[t];delete favErr[t];delete favBusy[t];try{localStorage.removeItem(favKey(t))}catch(e){}});
+  favGen++;favTodo=[];FAV_TABS.forEach(t=>{delete favDocs[t];delete favIds[t];delete favErr[t];delete favBusy[t];try{localStorage.removeItem(favKey(t))}catch(e){}});
   favQ="";favOpen=null;favReg.clear();favTagSel.clear();
 }
 function favKeep(t,d,gen){if(gen!==favGen)return;favDocs[t]=d;try{localStorage.setItem(favKey(t),JSON.stringify(d))}catch(e){}}
@@ -1049,7 +1056,7 @@ async function favRead(t){ // Drive에서 새로 읽음 (없으면 빈 문서)
 function favLoad(t){
   if(favBusy[t])return favBusy[t];
   const gen=favGen,p=favRead(t).then(d=>{favErr[t]="";const ch=JSON.stringify(d)!==JSON.stringify(favDocs[t]);favKeep(t,d,gen);if(gen===favGen&&ch&&view==="fav"&&favTab===t)favRender()})
-    .catch(e=>{if(gen!==favGen)return;favErr[t]="불러오지 못했어요";if(view==="fav"&&favTab===t)favRender()}).finally(()=>{if(favBusy[t]===p)favBusy[t]=null});
+    .catch(e=>{if(gen!==favGen)return;if(e.message==="GOOGLE_AUTH"){if(!$("#main").hidden)favExpired();return}favErr[t]="불러오지 못했어요";if(view==="fav"&&favTab===t)favRender()}).finally(()=>{if(favBusy[t]===p)favBusy[t]=null});
   return favBusy[t]=p;
 }
 function favWrite(t,fn){const p=favWriteRun(t,fn);favSaving.add(p);const f=()=>favSaving.delete(p);p.then(f,f);return p}
@@ -1062,7 +1069,9 @@ async function favWriteRun(t,fn){const gen=favGen; // 다시 읽고 → 고치�
     else{const bd="cha"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:favName(t),parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
       favIds[t]=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
     favKeep(t,d,gen);if(!dirty)setSync("ok");
-  }catch(e){setSync("fail");alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");throw e}
+  }catch(e){if(gen!==favGen)return;
+    if(e.message==="GOOGLE_AUTH"){favTodo.push([t,fn]);favExpired();return}
+    setSync("fail");alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.");throw e}
   finally{if(view==="fav"&&favTab===t)favRender()}
 }
 function favRegion(a){ // 주소 → 광주·순천·서울… (예전 짧은 이름)
@@ -1157,7 +1166,7 @@ function getKakaoKey(){
   if(kakaoKey!==null)return Promise.resolve(kakaoKey);
   return kakaoKeyP||(kakaoKeyP=(async()=>{ // 1) 차차차 전용 설정 파일 설정/차차차_설정.json (2026-12-10 사용자 지시) 2) 없으면 신한FC 관리자 설정
     try{const fo=await dFolder(false),f=fo&&await dFind(fo,"차차차_설정.json",false);
-      if(f){const d=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));if(d.kakaoRestKey){kakaoKey=String(d.kakaoRestKey);kakaoKeyP=null;return kakaoKey}}}catch(e){}
+      if(f){const d=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));if(d.kakaoRestKey){kakaoKey=String(d.kakaoRestKey);kakaoKeyP=null;return kakaoKey}}}catch(e){if(e.message==="GOOGLE_AUTH"){kakaoKeyP=null;favExpired();return""}} // 만료면 빈 키를 기억하지 않음
     try{let id="root";for(const n of ["Claude","app","신한FC","설정"]){const f=await dFind(id,n,true);if(!f)throw 0;id=f.id}
     const f=await dFind(id,"shlife-설정.json",false);if(!f)throw 0;const d=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));kakaoKey=String(d.kakaoRestKey||"")}catch(e){kakaoKey=""}finally{kakaoKeyP=null}return kakaoKey})());
 }
