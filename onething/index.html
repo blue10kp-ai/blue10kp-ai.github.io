@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="6"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="7"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -515,14 +515,24 @@ function showMod(app){
   $("#mod").hidden=false;document.documentElement.classList.add("modopen");updateFab();
 }
 const ADDACK={};
-function sendAdd(app,item){ // 앱 화면에 "이 기록을 바로 넣어 줘"(blue10kp-add)를 보냄. 편지는 이미 받은편지함에 있어 앱이 못 받아도 열 때 반영됨(같은 id는 앱이 한 번만 넣음)
-  let n=0;
+function sendAdd(app,item,once){ // 앱 화면에 "이 기록을 바로 넣어 줘"(blue10kp-add)를 보냄. 편지는 이미 받은편지함에 있어 앱이 못 받아도 열 때 반영됨(같은 id는 앱이 한 번만 넣음)
+  // 답이 오면(못 넣었다는 답이라도) 멈춤: 편지가 남아 있으니 앱이 다음에 열릴 때 다시 처리함. once: 앱이 사용자에게 물어볼 기록이라 한 번만 보냄
+  let n=0;const g=gen,id=String(item.id);
   const tick=()=>{
-    const m=MODS[app];if(ADDACK[String(item.id)]||++n>12)return;
-    if(m&&m.ready){try{m.frame.contentWindow.postMessage({type:"blue10kp-add",id:item.id,kind:item.kind,fields:item.fields,text:item.text,at:item.at},location.origin)}catch(e){}}
+    const m=MODS[app];if(gen!==g||id in ADDACK||++n>12)return;
+    if(m&&m.ready){try{m.frame.contentWindow.postMessage({type:"blue10kp-add",id:item.id,kind:item.kind,fields:item.fields,text:item.text,at:item.at},location.origin)}catch(e){}if(once)return}
     setTimeout(tick,1500);
   };
   setTimeout(tick,600);
+}
+const CAR_SAID=/하양|흰|화이트|빨강|빨간|레드/; // 차차차가 어느 차인지 알아듣는 말
+function maintItem(t){ // "하양이 엔진오일 교체 8만원 기록해줘" → "엔진오일 교체" (차차차의 정비 항목 이름)
+  return calTitle(String(t).replace(/(?:하양이|빨강이|차차차|차계부)(?:의|에|를|는|가)?/g," ")
+    .replace(/(?:주행거리|계기판|누적|오도미터)?\s?\d[\d,.]*\s?(?:만\s?\d*\s?)?(?:km|킬로(?:미터)?)(?:에서|에)?/gi," ")
+    .replace(/(?:주행거리|계기판|누적|오도미터)\s?\d[\d,]*/g," ")
+    .replace(/\d[\d,]*\s?(?:만\s?(?:\d[\d,]*\s?)?천?|천)?\s?원(?:에|으로|을|이)?/g," ")
+    .replace(/(?:기록|저장|입력|메모)\s?(?:해\s?줘|해\s?주세요|해)|(?:적어|남겨)\s?(?:줘|주세요)?/g," "))
+    .replace(/(?:했어요?|했습니다|했다|했음|하고 왔어요?|받았어요?|들었어요?|나왔어요?|냈어요?)(?=\s|$)/g," ").replace(/[.,!~]+(?=\s|$)/g," ").replace(/\s+/g," ").trim().slice(0,30);
 }
 function openModule(n){
   const dir=APPDIR[n.app];if(!dir)return false;
@@ -1529,14 +1539,16 @@ async function apply(pick,how){
     pending=null;render();return;
   }
   pending.stage="work";pending.note="보내는 중…";render();
+  if(pick.app==="chachacha"&&pick.kind==="maint"){const it=maintItem(rec.text);if(it)rec.fields.item=it}
   const item={id:rec.id,at:rec.at,from:"onething",kind:pick.kind,text:rec.text,fields:rec.fields,status:"new"};
   const g=gen;
   try{
     await inboxPut(pick.app,item);if(gen!==g)return;
     rec.status="done";rec.target={app:pick.app,kind:pick.kind};delete rec.options;save();
     if(pick.app==="chachacha"&&["odo","fuel","maint"].includes(pick.kind)&&activeApps().some(x=>x.id==="chachacha")){ // 입력 뒤 그 화면만 보여 줌(위·아래 메뉴 없이)
+      const known=CAR_SAID.test(rec.text),wasOpen=!!MODS.chachacha;
       openModule({app:"chachacha",go:pick.kind==="odo"?"records":"maint",q:"",kind:"",car:rec.fields.car||""});
-      sendAdd("chachacha",item);
+      if(known||wasOpen)sendAdd("chachacha",item,!known); // 어느 차인지 모르면 차차차가 물어봄: 새로 여는 중이면 편지함을 읽으며 한 번 물으므로 따로 보내지 않음
       pending=null;render();return;
     }
     const f=rec.fields,bits=[f.car&&"차 "+f.car,f.date&&"날짜 "+f.date,f.time&&"시간 "+f.time,f.km&&f.km.toLocaleString("ko-KR")+"km",f.cost&&f.cost.toLocaleString("ko-KR")+"원"].filter(Boolean);
