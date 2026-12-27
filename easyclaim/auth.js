@@ -49,7 +49,7 @@
   $("who").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 보험사가 사라집니다. 모든 앱에서 로그아웃할까요?")) return; } else if (!confirm("모든 앱에서 로그아웃됩니다")) return; window.__leave = true; put(G, null); shut(); });
   // 사용 기록: 시작은 바로 적혀야 진행하고, 결과는 못 보내면 이 PC에 잠깐 두었다가 다시 보냄
   const Q = "easyclaim.queue"; let sending = false;
-  let run = null; const flush = () => (run = (run || Promise.resolve()).then(flush1));
+  let run = null; const flush = () => (run = (run || Promise.resolve()).then(() => (navigator.locks ? navigator.locks.request(Q, flush1) : flush1())).catch((e) => console.warn("기록 보내기", e))); // 두 탭이 같은 줄을 함께 보내지 않게 한 번에 한 탭만
   // 줄마다 만든 사람(who)을 적어 그 사람이 로그인했을 때만 보냄. 서버가 잠깐 오류면 버리지 않고 남겨 둠. 30일 넘은 것은 지움
   const same = (a, b) => a.k === b.k, keepQ = (l) => put(Q, l.length ? l.slice(-100) : null), newK = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   { const old = get(ME), l = get(Q) || []; if (l.length) keepQ(l.map((x) => (x.k ? x : { ...x, k: newK(), t: Date.now(), who: (old && old.email) || "" })).filter((x) => x.t > Date.now() - 30 * 864e5)); }
@@ -57,7 +57,7 @@
     if (sending || !session) return; sending = true;
     try {
       for (const x of (get(Q) || []).filter((v) => session && v.who === session.email)) {
-        const { k, t, who, ...o } = x, r = await send(o); if (!r.ok && r.why !== "error") { stop(r.why); break; }
+        const { t, who, ...o } = x, r = await call({ ...o, key: session.key }); if (!r.ok && r.why === "login" && window.__busy && window.__busy()) break; /* 일하는 중이면 남겨 두고, 다시 로그인한 뒤에 보냄 */ if (!r.ok && r.why !== "error") { stop(r.why); break; }
         if (r.ok) keepQ((get(Q) || []).filter((v) => !same(v, x)));
       }
     } catch (e) { /* 다음에 다시 */ } sending = false;
