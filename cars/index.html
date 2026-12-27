@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="68">
+<meta name="app-version" content="69">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -263,6 +263,16 @@ function seed(){ // 처음 쓰는 계정의 빈 시작 상태 (개인 정보 없
 const SEL_KEY="chacha.sel"; // 고른 차는 이 기기에만 기억 (보기만 해도 기록 파일이 바뀌지 않게)
 const keepSel=id=>{try{localStorage.setItem(SEL_KEY,id)}catch(e){}};
 function withSel(d){try{const s=localStorage.getItem(SEL_KEY);if(s&&d.cars.some(c=>c.id===s))d.sel=s}catch(e){}return d}
+/* 드라이브에서 새로 읽은 기록으로 바꿀 때, 번호(id)가 같은 기록은 쓰던 객체를 그대로 두고 내용만 새것으로 바꿈
+   → 열려 있는 입력 창이 가리키는 차·기록이 끊기지 않음 */
+function adopt(d){
+  if(!db)return d;
+  const mix=(olds,news)=>{const m=new Map();(olds||[]).forEach(o=>{if(o&&o.id!=null&&!m.has(o.id))m.set(o.id,o)});
+    return(news||[]).map(n=>{const o=n&&n.id!=null&&m.get(n.id);if(!o)return n;m.delete(n.id);Object.keys(o).forEach(k=>{if(!(k in n))delete o[k]});return Object.assign(o,n)})};
+  d.cars.forEach(n=>{const o=db.cars.find(x=>x.id===n.id);if(o)["odo","maint","ins","plans"].forEach(k=>{n[k]=mix(o[k],n[k])})});
+  ["cars","tires","mounts","events","stations"].forEach(k=>{d[k]=mix(db[k],d[k])});
+  return d;
+}
 let db=null,dirty=false; // db는 로그인 뒤에야 채워짐
 let rev=0,savedRev=0; // 고칠 때마다 rev가 1 오름, savedRev = 드라이브에 들어간 마지막 rev
 const touch=()=>{dirty=true;rev++};
@@ -275,6 +285,7 @@ const legacyRaw=()=>{try{for(const k of [KEY,...OLDKEYS]){const r=localStorage.g
 const EMBED=(()=>{try{return new URLSearchParams(location.search).get('embed')==='1'}catch(e){return false}})(); // 말만해요 안에 모듈로 뜬 모드
 const GAUTH="blue10kp.gauth",GTK="chacha.gtoken",GAC="chacha.gaccount"; // GTK = 예전 전용 저장값(한 번 옮기고 지움)
 let gTok=null,lsBad=false;
+let owner="",lastAuth=null,authing=false; // owner: 지금 화면 자료의 계정, lastAuth: 마지막으로 본 공통 출입증, authing: 새 로그인의 계정을 확인하는 중(저장하지 않음)
 const normScope=s=>({email:"https://www.googleapis.com/auth/userinfo.email",profile:"https://www.googleapis.com/auth/userinfo.profile"})[s]||s;
 const SCOPE_UP={"https://www.googleapis.com/auth/drive.file":["https://www.googleapis.com/auth/drive"],"https://www.googleapis.com/auth/drive.readonly":["https://www.googleapis.com/auth/drive"],"https://www.googleapis.com/auth/calendar.events":["https://www.googleapis.com/auth/calendar"],"https://www.googleapis.com/auth/calendar.readonly":["https://www.googleapis.com/auth/calendar"],"https://www.googleapis.com/auth/calendar.events.readonly":["https://www.googleapis.com/auth/calendar.events","https://www.googleapis.com/auth/calendar"]};
 function scopesCover(have,need){have=(have||[]).map(normScope);return need.map(normScope).every(n=>have.includes(n)||(SCOPE_UP[n]||[]).some(u=>have.includes(u)))}
@@ -291,13 +302,15 @@ function readAuth(){ // 공통 출입증 읽기 (없거나 깨졌으면 null) + 
   }catch(e){return null}
 }
 function writeAuth(a){try{localStorage.setItem(GAUTH,JSON.stringify(a));lsBad=false}catch(e){lsBad=true}}
-function storedTok(){const a=readAuth();return a&&a.exp>Date.now()+60000?a.token:(lsBad?gTok:null)}
+function ownAuth(){const a=readAuth();return a&&owner&&a.email&&String(a.email).toLowerCase()!==owner?null:a} // 다른 계정의 로그인으로 지금 자료를 읽거나 저장하지 않음
+function storedTok(){const a=ownAuth();return a&&a.exp>Date.now()+60000?a.token:(lsBad?gTok:null)}
 function authOK(){const a=readAuth(); // 열 때: 만료 2분 이상 + 필요한 권한 + 허용 계정
   return!!(a&&a.exp>Date.now()+120000&&scopesCover(a.scopes,GSCOPE.split(" "))&&ALLOWED.map(x=>x.toLowerCase()).includes(String(a.email||"").toLowerCase()))}
 function setAuthEmail(em){const a=readAuth();if(a){a.email=em;writeAuth(a)}}
 function clearTok(onlyIf){ // 공통 출입증 삭제 (onlyIf가 있으면 그 토큰일 때만)
   try{const a=readAuth();if(!onlyIf||(a&&a.token===onlyIf))localStorage.removeItem(GAUTH)}catch(e){}
   if(!onlyIf||gTok===onlyIf)gTok=null;
+  if(!onlyIf)lastAuth=null;
 }
 const gAcct=()=>{try{return localStorage.getItem(GAC)||""}catch(e){return""}};
 function requestTok(prompt,noHint){
@@ -322,7 +335,7 @@ async function gfetch(url,opt,asText){
   const t=storedTok()||gTok;if(!t)throw new Error("GOOGLE_AUTH");
   const o=opt||{};let r=await fetch(url,{...o,headers:{Authorization:"Bearer "+t,...(o.headers||{})},cache:"no-store"});
   if(r.status===401){ // 다른 앱에서 새로 로그인했으면 공통 출입증을 다시 읽어 이어서 씀
-    const a=readAuth();
+    const a=ownAuth();
     if(a&&a.token!==t&&a.exp>Date.now()+60000)r=await fetch(url,{...o,headers:{Authorization:"Bearer "+a.token,...(o.headers||{})},cache:"no-store"});
     if(r.status===401){clearTok(t);if(a)clearTok(a.token);throw new Error("GOOGLE_AUTH")}
   }
@@ -377,7 +390,7 @@ function save(){ // 기록이 바뀔 때마다 부름 → 잠시 뒤 드라이�
   touch();setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),500);
 }
 function driveSave(){
-  if(!db||!dirty)return Promise.resolve();
+  if(!db||!dirty||authing)return Promise.resolve();
   if(saving){again=true;return saveP}
   return saveP=driveSaveRun();
 }
@@ -392,7 +405,7 @@ async function pullIfClean(){ // 다른 기기에서 바뀌었으면 새로 읽�
   const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
   if(cur.modifiedTime===lastMod||dirty||saving)return;
   const at=rev,old=lastMod,d=await loadDrive();
-  if(d&&db&&rev===at&&!dirty)db=withSel(norm(d));else lastMod=old;
+  if(d&&db&&rev===at&&!dirty)db=withSel(adopt(norm(d)));else lastMod=old;
 }
 async function driveSaveRun(){
   saving=true;clearTimeout(retryT);
@@ -404,7 +417,7 @@ async function driveSaveRun(){
       if(lastMod&&cur.modifiedTime!==lastMod&&!confirm("다른 기기에서 기록이 바뀌었어요.\n확인 = 지금 화면의 기록으로 덮어쓰기\n취소 = 드라이브에 있는 기록 불러오기")){
         const old=lastMod,d=await loadDrive();
         if(rev!==at){lastMod=old;again=true;return} // 불러오는 사이 또 고쳤으면 지우지 않고 다시 물음
-        if(d){db=withSel(norm(d));dirty=false;savedRev=rev;setSync("ok");render()}return;
+        if(d){db=withSel(adopt(norm(d)));dirty=false;savedRev=rev;setSync("ok");render()}return;
       }
       meta=await gfetch(DUP+"/files/"+fileId+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
     }else{
@@ -423,11 +436,44 @@ async function driveSaveRun(){
   }finally{saving=false;if(again){again=false;driveSave()}}
 }
 window.addEventListener("online",()=>{if(dirty&&db)driveSave()});
-window.addEventListener("beforeunload",e=>{if(dirty||favTodo.length){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(dirty||favTodo.length||odoDraft||grabOdo()||typedIn(held?held.f:$("#modal"))){e.preventDefault();e.returnValue=""}});
 
 /* ---------- 로그인 화면 · 허용 계정 ---------- */
 function setShell(on){["title","cars","main","nav"].forEach(i=>{$("#"+i).hidden=!on});$("#login").hidden=on}
+/* 만료로 로그인 화면이 떠도 쓰던 내용을 지킴: 입력 창을 통째로 화면에서 떼어 메모리에만 두었다가(기기에 저장하지 않음),
+   같은 계정으로 다시 로그인하면 되돌림. 로그아웃하거나 다른 계정이면 지움(wipe) */
+let held=null,odoDraft=null,openWait=[];
+const closeCal=()=>{try{window.DatePick&&DatePick.close()}catch(e){}};
+function grabOdo(){ // 주행 화면 입력칸에 쓰던 것
+  const k=$("#odoKm"),d=$("#odoDate");if(!k||!d)return null;
+  return k.value||d.value!==d.defaultValue?{car:k.dataset.car,km:k.value,date:d.value,def:d.defaultValue}:null;
+}
+function putOdo(o){const k=$("#odoKm"),d=$("#odoDate");if(k&&d){k.value=o.km;if(o.date!==o.def)d.value=o.date}}
+function typedIn(root){ // 입력 창에 손댄 내용이 있는지
+  if(!root||!root.querySelectorAll)return false;
+  if(root.querySelector("#cv"))return true;
+  const g=root.querySelector("#tgSel");if(g&&g.dataset.n0!==[...g.querySelectorAll(".tg")].map(b=>b.dataset.t).join())return true;
+  return[...root.querySelectorAll("input,textarea,select")].some(e=>e.classList.contains("dp-face")||e.type==="color"||e.type==="range"?false:e.tagName==="SELECT"?[...e.options].some(o=>o.defaultSelected&&!o.selected):e.value!==e.defaultValue);
+}
+function holdInput(){
+  closeCal();
+  if($("#main").hidden)return;
+  odoDraft=grabOdo()||odoDraft;
+  const m=$("#modal");if(m.innerHTML.trim()){const sh=m.querySelector(".sheet"),f=document.createDocumentFragment(),h={f,y:sh?sh.scrollTop:0,top:scrollY};f.append(...m.childNodes);held=h}
+}
+function giveBack(){ // 로그인한 뒤: 쓰던 입력 창을 되돌림 (저장은 사용자가 누름)
+  const h=held;held=null;
+  if(h){$("#modal").replaceChildren(h.f);const sh=$("#modal .sheet");if(sh)sh.scrollTop=h.y;scrollTo(0,h.top)}
+  const w=openWait;openWait=[];w.forEach(f=>f(true));
+}
+const whenOpen=()=>$("#main").hidden?new Promise(ok=>openWait.push(ok)):Promise.resolve(true); // 로그인 화면이면 앱이 다시 열릴 때까지 기다림. 지워졌으면 false
+function dropInput(){closeCal();held=null;odoDraft=null;$("#modal").innerHTML="";$("#main").innerHTML="";const w=openWait;openWait=[];w.forEach(f=>f(false))}
+function wipe(){ // 로그아웃·다른 계정: 앞 사람의 자료와 쓰던 내용을 모두 지움
+  clearTimeout(saveT);clearTimeout(retryT);favClear();dropInput();
+  db=null;dirty=false;fileId=null;folderId=null;lastMod=null;idxId=null;idxLast=null;pendingAdds=[];owner="";lastAuth=null;
+}
 function showLogin(msg,isErr){ // 로그인 전·만료 때: 화면에서 기록을 모두 치움
+  holdInput();
   $("#modal").innerHTML="";$("#cars").innerHTML="";$("#main").innerHTML="";$("#nav").innerHTML="";
   setShell(false);
   const m=$("#lmsg");m.textContent=msg||"";m.className="lm"+(msg&&isErr!==false&&/권한|실패|만료|못|않|닫혔|허용/.test(msg)?" err":"");
@@ -437,7 +483,7 @@ function showLogin(msg,isErr){ // 로그인 전·만료 때: 화면에서 기록
 async function denyAccount(em){
   // 공통 출입증은 지우지 않고(다른 앱이 쓰는 중일 수 있음) 계정만 표시, revoke 안 함
   setAuthEmail(em);try{localStorage.removeItem(GAC);localStorage.removeItem(FID_KEY)}catch(e){}
-  favClear();db=null;dirty=false;fileId=null;folderId=null;lastMod=null;
+  wipe();
   showLogin("권한이 없습니다. 이 앱은 허용된 계정만 쓸 수 있어요. 허용된 계정으로 다시 로그인해 주세요.");
 }
 async function checkAccount(){ // 구글 계정 이메일 확인 (허용 목록)
@@ -447,23 +493,26 @@ async function checkAccount(){ // 구글 계정 이메일 확인 (허용 목록)
   return{em,ok:ALLOWED.map(x=>x.toLowerCase()).includes(em)&&u.email_verified!==false};
 }
 async function afterToken(){ // 토큰을 받은 뒤: 계정 확인과 기록 읽기를 동시에 시작 (시간 단축)
-  const pre=db&&dirty?null:loadDrive().then(d=>({d}),e=>({e})); // 저장 못 한 기록이 있으면 미리 읽지 않음(읽으면 다른 기기에서 바뀐 것을 알아챌 수 없음)
+  authing=true;
+  const pre=db?null:loadDrive().then(d=>({d}),e=>({e})); // 쓰던 자료가 있으면 계정부터 확인(미리 읽으면 다른 기기에서 바뀐 것을 알아챌 수 없음)
   const a=await checkAccount();
   if(!a.ok){await denyAccount(a.em);return}
   setAuthEmail(a.em);
-  const changed=gAcct()&&gAcct()!==a.em;
+  const was=owner||gAcct(),changed=!!was&&was!==a.em;
   try{localStorage.setItem(GAC,a.em)}catch(e){}
-  if(changed){favClear();db=null;dirty=false;fileId=null;folderId=null;lastMod=null}
-  await startApp(changed?null:await pre);
+  if(changed)wipe();
+  authing=false;
+  await startApp(changed?null:await pre,a.em);
 }
-async function startApp(pre){
+async function startApp(pre,em){
+  owner=em;lastAuth=readAuth()||lastAuth;
   $("#lmsg").className="lm";$("#lmsg").textContent="기록을 불러오는 중…";
   $("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true;
   if(db&&dirty){await driveSave();if(!storedTok())return} // 만료 동안 저장 못 한 기록이 있으면 먼저 저장 (다른 기기에서 바뀌었으면 물음)
   else{
     const r=pre||await loadDrive().then(d=>({d}),e=>({e}));
     if(r.e)throw r.e;
-    if(r.d)db=withSel(norm(r.d));
+    if(r.d)db=withSel(adopt(norm(r.d)));
     else{ // 드라이브에 아직 파일이 없음 → 이 기기의 옛 기록을 한 번 가져오고, 없으면 빈 시작
       let mig=null;const raw=legacyRaw();
       if(raw){try{mig=norm(JSON.parse(raw))}catch(e){}}
@@ -476,6 +525,7 @@ async function startApp(pre){
   if(tiresMigrated){tiresMigrated=false;save()} // 옛 모양에서 공용 타이어로 옮긴 결과를 저장
   if(!pendingGo)restoreSpot(); // 자동 업데이트로 새로 열린 경우 보던 화면·위치로
   applyGo();
+  giveBack();
   importInbox().catch(()=>{}); // 말만해요 받은편지함 (실패해도 앱은 그대로)
   syncIndex().catch(()=>{});
 }
@@ -567,7 +617,7 @@ async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{await requestTok(other?"select_account":undefined,other);await afterToken()}
   catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
-  finally{loggingIn=false}
+  finally{loggingIn=false;authing=false}
 }
 $("#loginBtn").addEventListener("click",()=>doLogin(false));
 $("#loginOtherBtn").addEventListener("click",()=>{clearTok();doLogin(true)}); // 다른 계정: 공통 출입증을 지우고 새로 로그인
@@ -575,10 +625,17 @@ async function boot(){ // 열자마자: 공통 출입증이 맞으면 로그인 
   if(authOK()){
     loggingIn=true;
     try{
+      const em=String(readAuth().email).toLowerCase();
+      if(owner){ // 쓰던 자료가 있으면 실제 계정을 먼저 확인한 뒤에 되돌림
+        authing=true;const a=await checkAccount();
+        if(!a.ok){await denyAccount(a.em);return}
+        if(a.em!==owner)wipe();
+        authing=false;await startApp(null,a.em);return;
+      }
       checkAccount().then(a=>{if(!a.ok)denyAccount(a.em)},()=>{});
-      await startApp();return;
+      await startApp(null,em);return;
     }catch(e){showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요. ("+e.message.slice(0,60)+")");return}
-    finally{loggingIn=false}
+    finally{loggingIn=false;authing=false}
   }
   const a=readAuth();if(!a)favClear(); // 다른 앱에서 로그아웃했으면 여기 남은 목록도 지움
   showLogin("");
@@ -587,15 +644,41 @@ async function boot(){ // 열자마자: 공통 출입증이 맞으면 로그인 
 }
 // 화면으로 돌아왔을 때: 로그인 화면이면 다른 앱에서 로그인했는지 다시 확인
 function recheckAuth(){if(!loggingIn&&authOK()&&!$("#login").hidden)boot()}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)recheckAuth()});
-window.addEventListener("focus",recheckAuth);
+/* 다른 앱에서 로그아웃하거나 다른 계정으로 바꿨으면 따라감: 여기 화면의 자료와 쓰던 내용을 지움. 만료된 로그인을 치운 것이면 남겨 둠 */
+async function syncAuth(){
+  if(!owner||loggingIn||lsBad)return;
+  try{localStorage.getItem(GAUTH)}catch(e){return}
+  const a=readAuth();
+  const leave=msg=>{ // 저장 못 한 기록이 있으면 가리기만 하고 남겨 둠(같은 계정이 로그인하면 저장)
+    if(dirty||favTodo.length){const q=favTodo;favClear();favTodo=q;dropInput();showLogin(msg+" 쓰던 계정으로 다시 로그인하면 저장되지 않은 기록이 저장됩니다.",false);return false}
+    wipe();showLogin(msg+" 다시 로그인해 주세요.",false);return true};
+  if(a){
+    if(!a.email||String(a.email).toLowerCase()===owner){lastAuth=a;return}
+    if(leave("다른 계정으로 바뀌었어요."))boot();
+    return;
+  }
+  if(!lastAuth)return;
+  const old=lastAuth,me=owner;lastAuth=null;
+  let dead=old.exp<Date.now()+60000;
+  if(!dead)try{dead=(await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+old.token},cache:"no-store"})).status===401}catch(e){lastAuth=lastAuth||old;return} // 인터넷이 끊겼으면 다음에 다시 확인
+  if(readAuth()||owner!==me||loggingIn)return;
+  if(dead){if(!$("#main").hidden)showLogin("로그인이 만료되었습니다. 다시 로그인하면 이어서 할 수 있어요.");return}
+  gTok=old.token;try{await driveSave();await Promise.allSettled([...favSaving])}catch(e){}
+  if(gTok===old.token)gTok=null;
+  if(readAuth()||owner!==me||loggingIn)return;
+  leave("다른 앱에서 로그아웃했어요.");
+}
+const authLook=()=>{syncAuth();recheckAuth()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)authLook()});
+window.addEventListener("focus",authLook);
+window.addEventListener("storage",e=>{if(e.key===GAUTH)authLook()});
 async function logout(){
   await driveSave();
   await Promise.allSettled([...favSaving]); // 자주 목록을 저장하는 중이면 끝난 뒤에
   if($("#main").hidden)return; // 그사이 로그인이 만료됐으면 멈춤 (못 한 저장을 버리지 않게)
   if(dirty&&!confirm("저장되지 않은 기록이 있습니다. 그래도 로그아웃할까요?"))return;
   if(!confirm("모든 앱에서 로그아웃됩니다. 로그아웃할까요?"))return;
-  clearTok();favClear();db=null;dirty=false;fileId=null;folderId=null;lastMod=null;
+  clearTok();wipe();
   showLogin("로그아웃했습니다.",false);
 }
 /* ---------- 홈 화면에 설치 ---------- */
@@ -793,8 +876,9 @@ function render(){
   {const pg=T.find(x=>x[0]===view);$("#ttlName").textContent=pg?pg[1]:"차차차"} // 머리글 왼쪽 = 지금 페이지 이름 (2026-12-10 사용자 지시, 모든 앱 공통)
   const IC={fav:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 6.8l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z"/>',chg:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h14"/><path d="M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M10.5 7 8 11.5h3L8.5 16"/>',home:'<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/>',trip:'<path d="M3.3 17a9 9 0 1 1 17.4 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',maint:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',ins:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
   $("#nav").innerHTML=T.map(([k,l])=>`<button class="${view===k?"on":""}" data-act="view" data-id="${k}"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span>${l}</button>`).join("");
-  const c=car();
+  const c=car(),od=grabOdo()||odoDraft,foc=document.activeElement&&document.activeElement.id==="odoKm";odoDraft=null;
   $("#main").innerHTML=({home:vHome,trip:vTrip,maint:vMaint,tire:vTire,ins:vIns,summary:vSummary,chg:vChg,fav:vFav}[view])(c);
+  if(od&&view==="trip"&&od.car===c.id){putOdo(od);if(foc)$("#odoKm").focus()} // 다시 그려도 쓰던 주행 입력은 그대로
   if(view==="chg")chgAfter();if(view==="fav")favAfter();
   notifyWhere();
 }
@@ -854,7 +938,7 @@ function vHome(c){
 function vTrip(c){
   const k=lastKm(c),fc=fuelCalc(c),f=c.fuel;
   const asc=[...c.odo].sort((a,b)=>a.date.localeCompare(b.date)||a.km-b.km),desc=[...asc].reverse();
-  let h=hero(c)+`<div class="card"><h3>날짜와 현재 누적 km 입력</h3><div class="inl"><div><label>날짜</label><input type="text" data-dp="date" id="odoDate" value="${today()}"></div><div><label>누적 km</label><input type="number" inputmode="numeric" id="odoKm" placeholder="예: 123456"></div></div><div class="acts"><button class="btn pri" data-act="addOdo">기록 추가</button></div></div>`;
+  let h=hero(c)+`<div class="card"><h3>날짜와 현재 누적 km 입력</h3><div class="inl"><div><label>날짜</label><input type="text" data-dp="date" id="odoDate" value="${today()}"></div><div><label>누적 km</label><input type="number" inputmode="numeric" id="odoKm" data-car="${esc(c.id)}" placeholder="예: 123456"></div></div><div class="acts"><button class="btn pri" data-act="addOdo">기록 추가</button></div></div>`;
   h+=evCard(c);
   h+=totalCard();
   h+=fuelTotalCard();
@@ -956,13 +1040,20 @@ function vIns(c){
 }
 
 /* ---------- 입력 창(모달) ---------- */
-function form(title,fields,onSave,extra){
+/* get: 이 창이 고치거나 붙이는 기록을 지금 자료에서 찾는 함수. 저장할 때 없으면 알리고, 창을 연 뒤 다른 기기에서 바뀐 칸이 있으면 물음.
+   keys: 바뀌었는지 볼 칸(빼면 입력칸 전부, 새 기록을 붙이는 창은 []) */
+const snap=(o,ks)=>ks.map(k=>JSON.stringify(o&&o[k])).join("\n");
+const GONE="다른 기기에서 지워진 기록이에요. 저장하지 않았어요.\n필요하면 쓴 내용을 복사한 뒤 취소를 눌러 주세요.",CHANGED="이 기록이 다른 기기에서 먼저 바뀌었어요.\n확인 = 지금 쓴 내용으로 저장\n취소 = 저장하지 않고 창으로 돌아가기";
+function form(title,fields,onSave,extra,get,keys){
+  const ks=keys||fields.map(x=>x.k),base=get?snap(get(),ks):"";
   const f=fields.map(x=>{const v=x.v??"";
     if(x.t==="select")return`<label>${x.l}</label><select data-k="${x.k}">${x.o.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
     if(x.t==="area")return`<label>${x.l}</label><textarea rows="2" data-k="${x.k}">${esc(v)}</textarea>`;
     return`<label>${x.l}</label><input data-k="${x.k}" type="${x.t==="date"?"text":(x.t||"text")}" ${x.t==="date"?'data-dp="date"':""} ${x.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(v)}" ${x.p?`placeholder="${esc(x.p)}"`:""}>`}).join("");
   $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet"><h3>${title}</h3>${extra||""}${f}<div class="acts"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="mok">저장</button></div></div></div>`;
-  $("#mok").onclick=()=>{const o={};document.querySelectorAll("#modal [data-k]").forEach(e=>o[e.dataset.k]=e.value.trim());if(onSave(o)!==false){$("#modal").innerHTML="";render()}};
+  $("#mok").onclick=()=>{const o={};document.querySelectorAll("#modal [data-k]").forEach(e=>o[e.dataset.k]=e.value.trim());
+    if(get){const cur=get();if(!cur){alert(GONE);return}if(snap(cur,ks)!==base&&!confirm(CHANGED))return}
+    if(onSave(o)!==false){$("#modal").innerHTML="";render()}};
 }
 
 /* ---------- 충전소: 저장한 위치 중 지금 위치에서 가까운 3곳을 지도(오픈스트리트맵, 키 없음)에 번호로, GO를 누르면 주소를 테슬라 앱으로 공유(2026-12-08 사용자 지시) ---------- */
@@ -1215,6 +1306,7 @@ function tagSuggest(cat){ // 기록된 태그(많이 쓴 순) → 이 가게 종
 function tagBoxHtml(){return`<label>해시태그</label><div class="tgb"><div id="tgSel" class="tgs"></div><input id="tgIn" class="srch" placeholder="#태그 입력 후 엔터 (예: 국밥)" autocomplete="off"><div id="tgSug" class="tgs sug"></div></div>`}
 function tagBoxWire(tags,cat){ // tags 배열을 그 자리에서 고침
   const sel=$("#tgSel"),sug=$("#tgSug"),inp=$("#tgIn");if(!sel)return;
+  sel.dataset.n0=tags.join();
   const draw=()=>{sel.innerHTML=tags.length?tags.map(t=>`<button type="button" class="tg on" data-t="${esc(t)}">#${esc(t)} ✕</button>`).join(""):'<span class="sub">아래에서 고르거나 직접 넣어 주세요</span>';
     sug.innerHTML=tagSuggest(cat).filter(x=>!tags.includes(x.t)).map(x=>`<button type="button" class="tg" data-t="${esc(x.t)}">#${esc(x.t)}${x.n?`<small>${x.n}</small>`:""}</button>`).join("");
     sel.querySelectorAll(".tg").forEach(b=>b.onclick=()=>{tags.splice(tags.indexOf(b.dataset.t),1);draw()});
@@ -1229,7 +1321,7 @@ function favMatAdd(t){ // 개인·맛집·회사 추가 = 카카오 지도 검�
   const q=$("#psQ"),out=$("#psR");setTimeout(()=>{try{q.focus()}catch(e){}},50);
   const run=async()=>{const v=q.value.trim();if(!v)return;out.innerHTML='<div class="sub">찾는 중…</div>';
     const key=await getKakaoKey();
-    if(!key){out.innerHTML='<div class="sub">카카오 키를 읽지 못했어요(신한FC 관리자 설정). 잠시 뒤 다시 해 주세요.</div>';return}
+    if(!key){out.innerHTML=$("#main").hidden?'<div class="sub">[찾기]를 다시 눌러 주세요.</div>':'<div class="sub">카카오 키를 읽지 못했어요(신한FC 관리자 설정). 잠시 뒤 다시 해 주세요.</div>';return}
     let rs=[];try{rs=(await kakaoSearch(v,key)).filter(x=>isM?x.kid:x.addr)}catch(e){out.innerHTML='<div class="sub">카카오 검색이 안 돼요. 잠시 뒤 다시 해 주세요.</div>';return}
     show(rs)};
   const show=rs=>{
@@ -1266,9 +1358,22 @@ function favForm(x){
     if(!o.name&&!o.addr){alert("이름이나 주소를 넣어 주세요.");return false}
     if(tags){if(flush)flush();o.tags=tags.slice()}
     if(o.birth)o.birth=String(o.birth).replace(/\D/g,"").slice(-2);
-    favWrite(t,d=>{const it=x&&d.items.find(i=>i.id===x.id);
-      if(it)Object.assign(it,o);else d.items.push({id:"f"+uid(),cid:"",count:0,first:"",last:"",created:nowStr(),src:"차차차",birth:"",...o})}).catch(()=>{});
+    if(x){editSave(o);return false}
+    favWrite(t,d=>{d.items.push({id:"f"+uid(),cid:"",count:0,first:"",last:"",created:nowStr(),src:"차차차",birth:"",...o})}).catch(()=>{});
   },info);
+  const ks=fields.map(f=>f.k).concat(tags?["tags"]:[]),base=x?snap(x,ks):"",mok=$("#mok");
+  async function editSave(o){ // 고치기: 드라이브의 지금 내용을 먼저 확인한 뒤 저장. 막히면 쓰던 창을 그대로 둠
+    if(mok.disabled)return;mok.disabled=true;
+    try{
+      const it=(await favRead(t)).items.find(i=>i.id===x.id);
+      if(!mok.isConnected)return;
+      if(!it){alert(GONE);return}
+      if(snap(it,ks)!==base&&!confirm(CHANGED))return;
+      $("#modal").innerHTML="";
+      favWrite(t,d=>{const i=d.items.find(i=>i.id===x.id);if(i)Object.assign(i,o)}).catch(()=>{});
+    }catch(e){if(e.message==="GOOGLE_AUTH")favExpired();else alert("저장하지 못했어요. 잠시 뒤 다시 해 주세요.")}
+    finally{mok.disabled=false}
+  }
   if(tags){const a=document.querySelector("#modal .acts");if(a){a.insertAdjacentHTML("beforebegin",tagBoxHtml());flush=tagBoxWire(tags,x&&x.cat)}}
 }
 function shortRegion(s,gu){ // 지역은 화면에 예전 짧은 이름으로 (2026-11-28 규칙)
@@ -1286,9 +1391,10 @@ async function revAddr(lat,lng){ // 오픈스트리트맵 무료 주소 변환(�
 }
 async function chgSaveStart(){
   $("#modal").innerHTML=`<div class="modal"><div class="sheet"><h3>현 위치를 찾는 중…</h3><div class="sub">위치 권한을 물으면 허용을 눌러 주세요.</div></div></div>`;
-  let c;try{c=await getPos(true)}catch(e){$("#modal").innerHTML="";return alert(posMsg(e))}
+  let c;try{c=await getPos(true)}catch(e){if(!await whenOpen())return;$("#modal").innerHTML="";return alert(posMsg(e))}
   chgPos=[c.latitude,c.longitude];chgPosErr="";
   const addr=await revAddr(c.latitude,c.longitude);
+  if(!await whenOpen())return;
   form("현 위치를 충전소로 저장",[{k:"name",l:"충전소 이름",p:"예: 상무지구 수퍼차저"},{k:"addr",l:"주소",v:addr,p:"주소를 못 찾았으면 직접 적어 주세요"},{k:"memo",l:"메모 (급속·완속, 층, 요금 등)",p:"예: 급속 · B2 엘리베이터 옆"}],o=>{
     if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}
     db.stations.push({id:uid(),name:o.name,addr:o.addr,memo:o.memo,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy),saved:today()});save()},
@@ -1354,13 +1460,13 @@ function resizeImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new 
 /* ---------- 사진 자르기: 끌어서 위치, 막대·두 손가락으로 크기 ---------- */
 function openCrop(file,c){
   const url=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{URL.revokeObjectURL(url);showCrop(im,c)};
+  im.onload=()=>{URL.revokeObjectURL(url);whenOpen().then(ok=>{if(ok)showCrop(im,c)})};
   im.onerror=()=>{URL.revokeObjectURL(url);alert("사진을 열 수 없어요. 다른 사진을 골라 주세요.")};
   im.src=url;
 }
 function showCrop(im,c){
   const W=Math.min(360,innerWidth-64),H=Math.round(W*2/5),iw=im.naturalWidth,ih=im.naturalHeight,base=Math.max(W/iw,H/ih);
-  let z=1,ox=0,oy=0;
+  let z=1,ox=0,oy=0;const photo0=c.photo;
   $("#modal").innerHTML=`<div class="modal" data-act="mclose"><div class="sheet crop"><h3>사진 자르기</h3><div class="sub">손가락으로 끌어 위치를 맞추고, 아래 막대(또는 두 손가락)로 크기를 조절하세요. 보이는 그대로 앱에 나와요.</div><div style="display:flex;justify-content:center;margin:12px 0 4px"><canvas id="cv" width="${W*2}" height="${H*2}" style="width:${W}px;height:${H}px;border-radius:10px;background:#000;touch-action:none;cursor:grab"></canvas></div><input type="range" id="zm" min="100" max="400" value="100" aria-label="크기"><div class="acts"><button class="btn" data-act="mclose">취소</button><button class="btn pri" id="cropOk">이 사진으로 저장</button></div></div></div>`;
   const cv=$("#cv"),ctx=cv.getContext("2d"),zm=$("#zm");
   const clamp=()=>{const dw=iw*base*z,dh=ih*base*z,mx=Math.max((dw-W)/2,0),my=Math.max((dh-H)/2,0);ox=Math.min(Math.max(ox,-mx),mx);oy=Math.min(Math.max(oy,-my),my)};
@@ -1380,6 +1486,8 @@ function showCrop(im,c){
   cv.addEventListener("wheel",e=>{e.preventDefault();z=Math.min(4,Math.max(1,z*(e.deltaY<0?1.08:1/1.08)));zm.value=Math.round(z*100);draw()},{passive:false});
   zm.addEventListener("input",()=>{z=zm.value/100;draw()});
   $("#cropOk").onclick=()=>{
+    if(!db.cars.includes(c)){alert(GONE);return}
+    if(c.photo!==photo0&&!confirm("차 사진이 다른 기기에서 먼저 바뀌었어요.\n확인 = 이 사진으로 저장\n취소 = 저장하지 않기"))return;
     const OW=1000,OH=400,k=OW/W,o=document.createElement("canvas");o.width=OW;o.height=OH;
     const x=o.getContext("2d"),dw=iw*base*z*k,dh=ih*base*z*k;
     x.fillStyle="#000";x.fillRect(0,0,OW,OH);x.drawImage(im,OW/2+ox*k-dw/2,OH/2+oy*k-dh/2,dw,dh);
@@ -1397,6 +1505,7 @@ $("#logoutBtn").onclick=e=>{e.stopPropagation();logout()};
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;
   const a=b.dataset.act,id=b.dataset.id,c=car();
+  const cc=()=>db.cars.find(x=>x.id===c.id),inCar=k=>()=>{const x=cc();return x&&x[k].find(i=>i.id===id)},inDb=k=>()=>db[k].find(i=>i.id===id); // 저장할 때 지금 자료에서 다시 찾기
   if(a==="sel"){if(id!==db.sel){const ci=db.cars.findIndex(x=>x.id===db.sel),ni=db.cars.findIndex(x=>x.id===id);turnCar(id,ni>ci?1:-1)}}
   else if(a==="logout")logout();
   else if(a==="install"){const d=deferredInstall;if(d){deferredInstall=null;d.prompt();Promise.resolve(d.userChoice).catch(()=>{}).then(()=>render())}}
@@ -1416,7 +1525,7 @@ document.addEventListener("click",e=>{
   else if(a==="favGo"){e.stopPropagation&&e.stopPropagation();const t=favTab,x=favItems(t).find(i=>i.id===id);if(x)teslaShare(t==="고객"?{name:"",addr:x.addr||x.name}:{name:x.name,addr:x.addr}).then(ok=>{if(ok)favWrite(t,d=>{const it=d.items.find(i=>i.id===id);if(it){it.count=(it.count||0)+1;it.last=nowStr();if(!it.first)it.first=it.last}}).catch(()=>{})})}
   else if(a==="chgShare"){const x=chgList().find(s=>s.id===id);if(x)teslaShare(x)}
   else if(a==="chgAll"){chgAll=!chgAll;render()}
-  else if(a==="chgEdit"){const x=db.stations.find(s=>s.id===id);if(x)form("충전소 수정",[{k:"name",l:"충전소 이름",v:x.name},{k:"addr",l:"주소",v:x.addr},{k:"memo",l:"메모",v:x.memo}],o=>{if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}Object.assign(x,o);save()})}
+  else if(a==="chgEdit"){const x=db.stations.find(s=>s.id===id);if(x)form("충전소 수정",[{k:"name",l:"충전소 이름",v:x.name},{k:"addr",l:"주소",v:x.addr},{k:"memo",l:"메모",v:x.memo}],o=>{if(!o.name){alert("충전소 이름을 입력해 주세요.");return false}Object.assign(x,o);save()},"",inDb("stations"))}
   else if(a==="chgDel"){const x=db.stations.find(s=>s.id===id);if(x&&confirm(`"${x.name}" 충전소를 삭제할까요?`)){db.stations=db.stations.filter(s=>s.id!==id);save();render()}}
   else if(a==="view"){
     if(id==="chg"){chgMode=view==="chg"?(chgMode+1)%3:0;chgAll=false;if(chgMode===2)scLoad()} // 충전소에서 다시 누르면 일반 → 고속도로 휴게소 → 수퍼차저 → 일반
@@ -1426,38 +1535,39 @@ document.addEventListener("click",e=>{
   else if(a==="sumMonth"){sumYm=id;render();scrollTo(0,0)}
   else if(a==="mclose"){if(e.target===b||b.classList.contains("btn"))$("#modal").innerHTML=""}
   else if(a==="addOdoForm")form("주행거리 입력",[{k:"date",l:"날짜",t:"date",v:today()},{k:"km",l:"현재 누적 km",t:"number",p:"예: 123456"}],o=>{if(!+o.km||!o.date){alert("날짜와 누적 km를 입력해 주세요.");return false}const mx=lastKm(c);if(mx!=null&&+o.km<mx&&!confirm("직전 기록("+num(mx)+"km)보다 작습니다. 그래도 저장할까요?"))return false;c.odo.push({id:uid(),date:o.date,km:+o.km});save()});
-  else if(a==="addOdo"){const km=+$("#odoKm").value,d=$("#odoDate").value;if(!km||!d)return alert("날짜와 누적 km를 입력해 주세요.");const mx=lastKm(c);if(mx!=null&&km<mx&&!confirm("직전 기록("+num(mx)+"km)보다 작습니다. 그래도 저장할까요?"))return;c.odo.push({id:uid(),date:d,km});save();render()}
+  else if(a==="addOdo"){const km=+$("#odoKm").value,d=$("#odoDate").value;if(!km||!d)return alert("날짜와 누적 km를 입력해 주세요.");const mx=lastKm(c);if(mx!=null&&km<mx&&!confirm("직전 기록("+num(mx)+"km)보다 작습니다. 그래도 저장할까요?"))return;c.odo.push({id:uid(),date:d,km});$("#odoKm").value="";$("#odoDate").value=$("#odoDate").defaultValue;save();render()}
   else if(a==="delOdo"){if(confirm("이 주행 기록을 삭제할까요?")){c.odo=c.odo.filter(o=>o.id!==id);save();render()}}
   else if(a==="editFuel"){
-    form("계산 기준",[{k:"comp",l:"비교할 BMW 가솔린",t:"select",o:COMPS.map(x=>x[0]),v:c.fuel.comp},{k:"kmL",l:"휘발유 연비(km/L)",t:"number",v:c.fuel.kmL},{k:"price",l:"휘발유 가격(원/L)",t:"number",v:c.fuel.price},{k:"kmkWh",l:"테슬라 전비(km/kWh)",t:"number",v:c.fuel.kmkWh},{k:"kwh",l:"전기 단가(원/kWh)",t:"number",v:c.fuel.kwh}],o=>{c.fuel={comp:o.comp,kmL:+o.kmL||11,price:+o.price||1840,kmkWh:+o.kmkWh||5,kwh:+o.kwh||319};save()});
+    form("계산 기준",[{k:"comp",l:"비교할 BMW 가솔린",t:"select",o:COMPS.map(x=>x[0]),v:c.fuel.comp},{k:"kmL",l:"휘발유 연비(km/L)",t:"number",v:c.fuel.kmL},{k:"price",l:"휘발유 가격(원/L)",t:"number",v:c.fuel.price},{k:"kmkWh",l:"테슬라 전비(km/kWh)",t:"number",v:c.fuel.kmkWh},{k:"kwh",l:"전기 단가(원/kWh)",t:"number",v:c.fuel.kwh}],o=>{c.fuel={comp:o.comp,kmL:+o.kmL||11,price:+o.price||1840,kmkWh:+o.kmkWh||5,kwh:+o.kwh||319};save()},"",()=>{const x=cc();return x&&x.fuel});
     const sel=document.querySelector('#modal [data-k="comp"]');sel.onchange=()=>{const x=COMPS.find(y=>y[0]===sel.value);if(x&&x[0]!=="직접 입력")document.querySelector('#modal [data-k="kmL"]').value=x[1]};
   }
   else if(a==="addMaint"||a==="editMaint"){const m=a==="editMaint"?c.maint.find(x=>x.id===id):{date:today(),item:"",amount:"",shop:"",km:"",memo:""};
     form(a==="addMaint"?"정비 기록 추가":"정비 기록 수정",[{k:"date",l:"날짜",t:"date",v:m.date},{k:"item",l:"정비 내용",v:m.item,p:"예: 에어컨 필터 교체"},{k:"amount",l:"금액(원)",t:"number",v:m.amount},{k:"shop",l:"정비소",v:m.shop},{k:"km",l:"그때 누적 km (선택)",t:"number",v:m.km},{k:"memo",l:"메모",t:"area",v:m.memo}],o=>{
       if(!o.item||!o.date){alert("날짜와 정비 내용을 입력해 주세요.");return false}
-      if(a==="addMaint")c.maint.push({id:uid(),...o,amount:+o.amount||0});else Object.assign(m,o,{amount:+o.amount||0});save()})}
+      if(a==="addMaint")c.maint.push({id:uid(),...o,amount:+o.amount||0});else Object.assign(m,o,{amount:+o.amount||0});save()},"",a==="addMaint"?cc:inCar("maint"),a==="addMaint"?[]:null)}
   else if(a==="delMaint"){if(confirm("이 정비 기록을 삭제할까요?")){c.maint=c.maint.filter(x=>x.id!==id);save();render()}}
   else if(a==="addTire"||a==="editTire"){const t=a==="editTire"?db.tires.find(x=>x.id===id):{brand:"",type:"올시즌",size:c.tireSpec,bought:"",price:"",note:"",baseKm:0,lifeKm:0,newDepth:0};
     form(a==="addTire"?"타이어 세트 추가":"타이어 세트 수정",[{k:"brand",l:"타이어 (브랜드·모델)",v:t.brand},{k:"type",l:"종류",t:"select",o:["올시즌","사계절","썸머","윈터","기본"],v:t.type},{k:"size",l:"규격",v:t.size},{k:"bought",l:"구입일",t:"date",v:t.bought},{k:"price",l:"구입가 (예: 90달러, 6,760원)",v:t.price},{k:"baseKm",l:"이전 누적 km (이 앱에 기록하기 전에 탄 거리)",t:"number",v:t.baseKm},{k:"lifeKm",l:"예상 수명 km (선택)",t:"number",v:t.lifeKm},{k:"newDepth",l:"신품 트레드 깊이 mm (선택, 모르면 비워 두세요)",t:"number",v:t.newDepth},{k:"note",l:"메모",t:"area",v:t.note}],o=>{
       if(!o.brand){alert("타이어 이름을 입력해 주세요.");return false}
-      const nb={baseKm:+o.baseKm||0,lifeKm:+o.lifeKm||0,newDepth:+o.newDepth||0};if(a==="addTire")db.tires.push({id:uid(),...o,...nb});else Object.assign(t,o,nb);save()})}
+      const nb={baseKm:+o.baseKm||0,lifeKm:+o.lifeKm||0,newDepth:+o.newDepth||0};if(a==="addTire")db.tires.push({id:uid(),...o,...nb});else Object.assign(t,o,nb);save()},"",a==="addTire"?null:inDb("tires"))}
   else if(a==="delTire"){if(confirm("이 타이어 세트와 장착 이력을 삭제할까요?")){db.tires=db.tires.filter(x=>x.id!==id);db.mounts=db.mounts.filter(m=>m.tireId!==id);save();render()}}
   else if(a==="mount"){const k=lastKm(c),tt=db.tires.find(x=>x.id===id),st=tireStats(id),cu=mountedTire(c),cs=cu&&cu.id!==id?tireStats(cu.id):null;
     if(st.on.some(i=>i!==c.id))return alert("이 타이어는 다른 차에 끼워져 있어요. 그 차에서 다른 타이어를 장착하면 보관으로 바뀌어요.");
     if(cu&&cu.id===id)return alert("이미 끼워져 있는 타이어입니다.");
     const info=`<div class="sub"><b>${esc(tt.brand)}</b>를 <b>${esc(c.nick)}</b>에 장착해요. 지금까지 ${st.unknown?"(일부 구간 km 입력 필요)":num(st.dist)+" km"} 탔어요. 장착하면 거기서부터 이어서 쌓여요.${cs?`<br>지금 끼워진 <b>${esc(cu.brand)}</b>는 보관으로 바뀌고, 지금까지 ${cs.unknown?"(일부 구간 km 입력 필요)":num(cs.dist)+" km"} 탄 것으로 기록돼요.`:""}</div>`;
     form("타이어 장착",[{k:"date",l:"장착 날짜",t:"date",v:today()},{k:"km",l:"장착 시 누적 km (계기판)",t:"number",v:k??"",p:"그때 계기판 km"}],o=>{
+      if(tireStats(id).on.length){alert("그사이 다른 기기에서 이 타이어를 장착했어요. 저장하지 않았어요.");return false}
       if(o.km===""&&!confirm("km를 비워두면 누적 주행거리를 계산할 수 없습니다. 그래도 저장할까요?"))return false;
       db.mounts.push({id:uid(),tireId:id,carId:c.id,date:o.date,km:o.km===""?null:+o.km});save()},
-      info)}
-  else if(a==="editMount"){const m=db.mounts.find(x=>x.id===id);form("장착 이력 수정",[{k:"date",l:"장착 날짜",t:"date",v:m.date},{k:"km",l:"장착 시 누적 km",t:"number",v:m.km??""}],o=>{m.date=o.date;m.km=o.km===""?null:+o.km;save()})}
+      info,()=>cc()&&inDb("tires")(),[])}
+  else if(a==="editMount"){const m=db.mounts.find(x=>x.id===id);form("장착 이력 수정",[{k:"date",l:"장착 날짜",t:"date",v:m.date},{k:"km",l:"장착 시 누적 km",t:"number",v:m.km??""}],o=>{m.date=o.date;m.km=o.km===""?null:+o.km;save()},"",inDb("mounts"))}
   else if(a==="delMount"){if(confirm("이 장착 이력을 삭제할까요?")){db.mounts=db.mounts.filter(x=>x.id!==id);save();render()}}
   else if(a==="addEvent"||a==="editEvent"){const ev=a==="editEvent"?db.events.find(x=>x.id===id):{name:"",date:today(),memo:""};
     form(a==="addEvent"?"이벤트 추가":"이벤트 수정",[{k:"name",l:"이벤트 이름",v:ev.name,p:"예: 차징카드 구입"},{k:"date",l:"날짜",t:"date",v:ev.date},{k:"yearCost",l:"1년 정액 비용(원, 선택 · 차징카드처럼 정액이면 절약액 계산에 씀)",t:"number",v:ev.yearCost||""},{k:"memo",l:"메모",t:"area",v:ev.memo}],o=>{
       if(!o.name||!o.date){alert("이름과 날짜를 입력해 주세요.");return false}
       o.yearCost=+o.yearCost||0;
       if(a==="addEvent")db.events.push({id:uid(),...o});else Object.assign(ev,o);save()},
-      `<div class="sub">그날부터 모든 차가 얼마나 탔는지 계산해요. 그날 기록이 없으면 앞뒤 기록으로 나눠 추정해요.</div>`)}
+      `<div class="sub">그날부터 모든 차가 얼마나 탔는지 계산해요. 그날 기록이 없으면 앞뒤 기록으로 나눠 추정해요.</div>`,a==="addEvent"?null:inDb("events"))}
   else if(a==="delEvent"){if(confirm("이 이벤트를 삭제할까요? (주행 기록은 그대로 남아요)")){db.events=db.events.filter(x=>x.id!==id);save();render()}}
   else if(a==="addTread"){const tt=db.tires.find(x=>x.id===id);
     form("트레드 깊이 측정",[{k:"date",l:"측정 날짜",t:"date",v:today()},{k:"km",l:"그때 계기판 km",t:"number",v:lastKm(c)??""},{k:"front",l:"앞 타이어 남은 깊이 (mm)",t:"number",p:"예: 6.85"},{k:"rear",l:"뒤 타이어 남은 깊이 (mm)",t:"number",p:"예: 6.75"}],o=>{
@@ -1466,16 +1576,16 @@ document.addEventListener("click",e=>{
       const st=tireStats(id),top=lastKm(c);
       const dist=Math.max(Math.round(st.dist-(st.on.includes(c.id)&&top!=null&&k&&k<top?top-k:0)),0);
       (tt.treads=tt.treads||[]).push({id:uid(),date:o.date,km:k||top||0,front:f,rear:r,avg:Math.round((f+r)/2*100)/100,dist});save()},
-      `<div class="sub">${esc(tt.brand)} · 지금까지 ${num(tireStats(id).dist)} km 탔어요. 앞·뒤 깊이를 적으면 <b>평균</b>으로 기록하고 남은 거리를 추정해요.</div><div class="sub" id="avgv" style="margin-top:6px;font-weight:600">평균: –</div>`);
+      `<div class="sub">${esc(tt.brand)} · 지금까지 ${num(tireStats(id).dist)} km 탔어요. 앞·뒤 깊이를 적으면 <b>평균</b>으로 기록하고 남은 거리를 추정해요.</div><div class="sub" id="avgv" style="margin-top:6px;font-weight:600">평균: –</div>`,inDb("tires"),[]);
     const upd=()=>{const f=+document.querySelector('#modal [data-k="front"]').value,r=+document.querySelector('#modal [data-k="rear"]').value;$("#avgv").textContent=f>0&&r>0?"평균: "+(Math.round((f+r)/2*100)/100)+" mm":"평균: –"};
     document.querySelectorAll('#modal [data-k="front"],#modal [data-k="rear"]').forEach(e=>e.addEventListener("input",upd))}
   else if(a==="delTread"){if(confirm("이 측정 기록을 삭제할까요?")){const tt=db.tires.find(x=>x.id===b.dataset.tire);if(tt){tt.treads=tt.treads.filter(x=>x.id!==id);save();render()}}}
   else if(a==="addIns"||a==="editIns"){const i=a==="editIns"?c.ins.find(x=>x.id===id):{date:today(),insurer:"",premium:"",memo:""};
     form(a==="addIns"?"보험 기록 추가":"보험 기록 수정",[{k:"date",l:"가입·갱신일",t:"date",v:i.date},{k:"insurer",l:"보험사",v:i.insurer,p:"예: 삼성화재"},{k:"premium",l:"보험료(원)",t:"number",v:i.premium},{k:"memo",l:"메모",t:"area",v:i.memo}],o=>{
       if(!o.date||!o.insurer){alert("날짜와 보험사를 입력해 주세요.");return false}
-      if(a==="addIns")c.ins.push({id:uid(),...o,premium:+o.premium||0});else Object.assign(i,o,{premium:+o.premium||0});save()})}
+      if(a==="addIns")c.ins.push({id:uid(),...o,premium:+o.premium||0});else Object.assign(i,o,{premium:+o.premium||0});save()},"",a==="addIns"?cc:inCar("ins"),a==="addIns"?[]:null)}
   else if(a==="delIns"){if(confirm("이 보험 기록을 삭제할까요?")){c.ins=c.ins.filter(x=>x.id!==id);save();render()}}
-  else if(a==="editCar")form("차량 정보 수정",carFields(c),o=>{applyCar(c,o);save()});
+  else if(a==="editCar")form("차량 정보 수정",carFields(c),o=>{applyCar(c,o);save()},"",cc);
   else if(a==="photo"){const f=$("#photoIn");f.onchange=()=>{if(f.files[0])openCrop(f.files[0],c);f.value=""};f.click()}
   else if(a==="photoReset"){if(confirm("올린 사진을 지우고 기본 사진으로 돌아갈까요?")){c.photo="";c.photoCredit="";save();render()}}
   else if(a==="export"){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=today().replace(/-/g,"")+"_차차차_백업.json";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
@@ -1491,7 +1601,8 @@ function restoreSpot(){let s=null;try{s=JSON.parse(sessionStorage.getItem(SPOT_K
   if(s.view&&s.view!==view&&(s.view in GO_VIEW||Object.values(GO_VIEW).includes(s.view)))view=s.view;
   render();requestAnimationFrame(()=>scrollTo(0,s.y||0))}
 function upToast(m){const e=$("#sync");if(e)e.textContent=m}
-try{AutoUpdate.start({isBusy:()=>dirty||saving||favSaving.size>0||turning||!!$("#modal").innerHTML.trim(),save:saveSpot,toast:upToast})}catch(e){}
+const upBusy=()=>!!(dirty||saving||favSaving.size||favTodo.length||turning||$("#modal").innerHTML.trim()||held||odoDraft||grabOdo()); // 쓰던 내용이 있으면(만료로 가려 둔 것도) 기다림
+try{AutoUpdate.start({isBusy:upBusy,save:saveSpot,toast:upToast})}catch(e){}
 /* 자주 개인·회사: 고정한 줄의 왼쪽 손잡이(⋮⋮)를 눌러 위아래로 끌면 자리 바뀜 → 놓으면 저장 */
 document.addEventListener("pointerdown",e=>{
   const h=e.target.closest&&e.target.closest(".dragh");if(!h||view!=="fav")return;
