@@ -11,7 +11,7 @@ var q=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]theme=(dark|light)(&|$)/.ex
 document.documentElement.setAttribute("data-theme",d?"dark":"light");
 var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"#171B22":"#ffffff")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="6">
+<meta name="app-version" content="7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -366,7 +366,7 @@ const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (차차차와 같은 값, 공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만 접근 (Drive 전체 권한 아님)
 const DRIVE_PATH=["goodday"],DRIVE_FILE="goodday_기록.json",PHOTO_DIR="사진"; // 각자의 내 드라이브 안 저장 위치
-const VER="2단계 · 찾고 골라 저장 (2026-11-19)";
+const VER="v"+(document.querySelector('meta[name="app-version"]')||{content:"?"}).content; // 배포할 때 올리는 app-version을 그대로 보임
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -404,9 +404,10 @@ function oldTheme(r){
   return"";
 }
 const TMDB_IMG="https://image.tmdb.org/t/p/";
-function norm(d){
+function norm(d,quiet){ // quiet: 합치려고 읽은 자료(사진 정리를 하지 않음)
   d=d&&typeof d==="object"?d:{};
   d.records=Array.isArray(d.records)?d.records:[];
+  d.inboxDone=Array.isArray(d.inboxDone)?d.inboxDone.map(String):[]; // 이미 처리한 말만해요 편지 번호(두 번 넣지 않게)
   const s=d.settings=d.settings&&typeof d.settings==="object"?d.settings:{};
   s.dark=typeof s.dark==="boolean"?s.dark:s.theme!=="light"; // 기본 다크
   if(d.v!==2){ // 예전(1단계) 기록 옮기기
@@ -435,7 +436,7 @@ function norm(d){
   });
   const lim=Date.now()-30*864e5,gone=d.records.filter(r=>r.del&&r.del<lim); // 휴지통은 30일 뒤 자동 정리
   d.records=d.records.filter(r=>!(r.del&&r.del<lim));
-  if(gone.length)setTimeout(()=>gone.forEach(dropPhoto),3000);
+  if(!quiet)gone.forEach(dropPhoto); // 사진 파일은 기록이 저장된 뒤에 지움
   return d;
 }
 const live=()=>db.records.filter(r=>!r.del);
@@ -505,7 +506,8 @@ window.addEventListener("message",e=>{ // 말만해요가 보낸 요청만 받�
   if(d.type==="blue10kp-theme"){if(d.theme==="dark"||d.theme==="light"){embTheme=d.theme;applyTheme()}return}
   if(d.type!=="blue10kp-go")return;
   window.blue10kpGo({go:String(d.go||""),q:String(d.q||""),kind:String(d.kind||""),id:String(d.id||"")});
-  if(!db)boot();
+  if(!db&&!startP&&!authing)boot();
+  inboxCheck();
 });
 window.addEventListener("hashchange",()=>{const o=hashGo();if(o)window.blue10kpGo(o)});
 
@@ -553,31 +555,44 @@ async function gfetch(url,opt,as,retry){ // as: undefined=json, true=text, "blob
   if(r.status===204)return null;
   return as==="blob"?r.blob():as?r.text():r.json();
 }
+const unsaved=()=>dirty||PEND.size>0; // 드라이브에 아직 없는 기록이나 사진이 있음
+let authing=false; // 새로 로그인한 계정을 확인하는 중(이때는 저장하지 않음)
+const startErr=e=>showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요. ("+String(e.message).slice(0,60)+")");
 function gaSync(){
-  if(DEMO||!db)return;
-  const g=readGa();
+  if(DEMO||authing||startP)return;
+  const g=readGa(),atLogin=!$("#login").hidden;
   if(g){
     gaSeen=true;
-    if(g.token!==gTok&&gaFresh(g)&&gaScopeOk(g)&&allowedEm(g.email)){
-      if(me&&g.email.toLowerCase()!==me.toLowerCase()){
-        if(dirty)return;
-        lsSet(GAC,g.email.toLowerCase());lsDel(FID_KEY);resetData();me=g.email.toLowerCase();gTok=g.token;
-        startApp().catch(e=>showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. ("+String(e.message).slice(0,60)+")"));
-        return;
-      }
-      gTok=g.token;
+    if(gaFresh(g)&&gaScopeOk(g)&&allowedEm(g.email)&&(g.token!==gTok||atLogin)){
+      const em=g.email.toLowerCase();
+      if(me&&em!==me.toLowerCase()){
+        if(unsaved())return;
+        stashDraft();lsDel(FID_KEY);resetData();
+      }else if(!db&&!atLogin)return;
+      gTok=g.token;lsSet(GAC,em);
+      if(atLogin||!db){me=em;startApp().catch(startErr)} // 다른 앱에서 다시 로그인했으면 이어서 시작
     }
     return;
   }
-  if(gaSeen&&!dirty){gaSeen=false;gTok=null;resetData();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)}
+  if(db&&gaSeen&&!unsaved()){gaSeen=false;gTok=null;stashDraft();resetData();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)gaSync()});
-window.addEventListener("focus",gaSync);
+window.addEventListener("storage",e=>{if(e.key===GA)gaSync()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(dirty)driveSave()}else{gaSync();inboxCheck()}});
+window.addEventListener("focus",()=>{gaSync();inboxCheck()});
 
 /* ---------- 내 Google Drive 저장 (내 드라이브/goodday/goodday_기록.json, 사진은 goodday/사진) ---------- */
 const DAPI="https://www.googleapis.com/drive/v3",DUP="https://www.googleapis.com/upload/drive/v3";
-let fileId=null,folderId=null,photoDir=null,lastMod=null,saving=false,again=false,retryT=null,saveT=null;
-function resetData(){db=null;dirty=false;fileId=null;folderId=null;photoDir=null;lastMod=null;me="";THUMBS.clear();appCfg={acct:"",tmdbKey:"",geminiKey:""};gcfg=null}
+let fileId=null,folderId=null,folderP=null,lastMod=null,saving=false,saveP=null,retryT=null,saveT=null,syncFail=false;
+let base=null; // 드라이브에 있는 것으로 확인한 마지막 기록(다른 기기에서 바뀐 것과 합칠 때 기준)
+let rev=0,gen=0; // rev: 고칠 때마다 +1(저장하는 동안 또 바뀌었는지) / gen: 자료를 비울 때마다 +1(앞 계정에서 시작한 일을 멈춤)
+let DIRS=new Map(),DROPQ=[]; // 하위 폴더 번호 / 기록이 저장된 뒤에 지울 사진 파일
+function resetData(){
+  gen++;clearTimeout(saveT);clearTimeout(retryT);saveT=retryT=null;
+  db=null;base=null;dirty=false;saving=false;saveP=null;syncFail=false;fileId=null;folderId=null;folderP=null;lastMod=null;me="";DIRS=new Map();DROPQ=[];
+  THUMBS.forEach(u=>{if(typeof u==="string")URL.revokeObjectURL(u)});THUMBS.clear();PEND.forEach(p=>{if(p.prev)URL.revokeObjectURL(p.prev)});PEND.clear();BUSY.clear();
+  CF.list=[];CF.els.clear();F.q="";F.th="";inbox={id:null,at:0,busy:null,wait:[]};
+  appCfg={acct:"",tmdbKey:"",geminiKey:""};cfgId=null;cfgLoading=null;gcfg=null;lsDel(IDX_KEY);
+}
 const qv=x=>String(x).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 async function dFind(parent,name,folder){
   const q="'"+qv(parent)+"' in parents and name='"+qv(name)+"' and trashed=false"+(folder?" and mimeType='application/vnd.google-apps.folder'":"");
@@ -585,74 +600,127 @@ async function dFind(parent,name,folder){
   return(d.files||[])[0]||null;
 }
 async function mkFolder(name,parent){return gfetch(DAPI+"/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parent]})})}
-async function dFolder(create){
-  if(folderId)return folderId;
-  let id="root";
-  for(const n of DRIVE_PATH){let f=await dFind(id,n,true);if(!f){if(!create)return null;f=await mkFolder(n,id)}id=f.id}
-  return folderId=id;
+function dFolder(create){ // 한꺼번에 불러도 폴더를 두 번 만들지 않음
+  if(folderId)return Promise.resolve(folderId);
+  if(folderP)return folderP.then(id=>id||(create?dFolder(true):null));
+  const g=gen,p=folderP=(async()=>{
+    let id="root";
+    for(const n of DRIVE_PATH){let f=await dFind(id,n,true);if(!f){if(!create)return null;f=await mkFolder(n,id)}id=f.id}
+    if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요");
+    return folderId=id;
+  })();
+  const end=()=>{if(folderP===p)folderP=null};p.then(end,end);
+  return p;
 }
-async function subDir(name){const fo=await dFolder(true);let d=await dFind(fo,name,true);if(!d)d=await mkFolder(name,fo);return d.id}
+function subDir(name){
+  if(DIRS.has(name))return DIRS.get(name);
+  const M=DIRS,p=(async()=>{const fo=await dFolder(true);let d=await dFind(fo,name,true);if(!d)d=await mkFolder(name,fo);return d.id})();
+  M.set(name,p);p.catch(()=>M.delete(name));return p;
+}
 const cachedFid=()=>{try{return JSON.parse(lsGet(FID_KEY)||"null")}catch(e){return null}};
 const cacheFid=()=>lsSet(FID_KEY,JSON.stringify({file:fileId,folder:folderId,acct:gAcct()}));
 const parseDoc=t=>JSON.parse(t.replace(/^\uFEFF/,""));
+function parseDb(t){ // 기록 파일이 아닌 내용이면 빈 기록으로 보지 않고 멈춤(덮어쓰지 않게)
+  const d=parseDoc(t);if(!d||typeof d!=="object"||!Array.isArray(d.records)||+d.v>2)throw new Error("기록 파일의 형식을 알아볼 수 없어요");return d;
+}
 async function loadDrive(){
   const c=cachedFid();
   if(c&&c.file&&c.acct===gAcct()){
     try{
       const [meta,txt]=await Promise.all([gfetch(DAPI+"/files/"+c.file+"?fields=modifiedTime,trashed"),gfetch(DAPI+"/files/"+c.file+"?alt=media",null,true)]);
-      if(!meta.trashed){fileId=c.file;folderId=c.folder||null;lastMod=meta.modifiedTime;return parseDoc(txt)}
+      if(!meta.trashed){const d=parseDb(txt);fileId=c.file;folderId=c.folder||null;lastMod=meta.modifiedTime;return d}
     }catch(e){if(e.message==="GOOGLE_AUTH")throw e}
   }
   const fo=await dFolder(false);if(!fo)return null;
   const f=await dFind(fo,DRIVE_FILE,false);if(!f)return null;
-  fileId=f.id;lastMod=f.modifiedTime;cacheFid();
-  return parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
+  const d=parseDb(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
+  fileId=f.id;lastMod=f.modifiedTime;cacheFid();return d;
 }
 function setSync(st){
   const el=$("#sync");if(!el)return;
-  el.className=st==="fail"?"fail":"";
+  syncFail=st==="fail";el.className=syncFail?"fail":"";
   el.textContent=st==="saving"?"저장 중":st==="fail"?"저장 안 됨":"";
   el.title=st==="ok"?"저장됨 "+hm(new Date()):"";
 }
-function save(){if(DEMO){return}dirty=true;setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>driveSave(),600)}
-async function driveSave(force){
-  if(DEMO||!db||!dirty&&!force)return;
-  if(saving){again=true;return}
-  saving=true;clearTimeout(retryT);
-  try{
-    if(!fileId){const fo0=await dFolder(true),f=await dFind(fo0,DRIVE_FILE,false);if(f){fileId=f.id;lastMod=f.modifiedTime;cacheFid()}}
-    const body=JSON.stringify(db);let meta;
-    if(fileId){
-      if(!force){
-        const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime");
-        if(lastMod&&cur.modifiedTime!==lastMod&&!confirm("다른 기기에서 기록이 바뀌었어요.\n확인 = 지금 화면의 기록으로 덮어쓰기\n취소 = 드라이브에 있는 기록 불러오기")){
-          const d=await loadDrive();if(d){db=norm(d);dirty=false;setSync("ok");applyTheme();closeAll();render()}return;
-        }
-      }
-      meta=await gfetch(DUP+"/files/"+fileId+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
-    }else{
-      const fo=await dFolder(true),bd="gd"+uid();
-      const mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:DRIVE_FILE,parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
-      meta=await gfetch(DUP+"/files?uploadType=multipart&fields=id,modifiedTime",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp});
-      fileId=meta.id;cacheFid();
+function save(){if(DEMO||!db)return;dirty=true;rev++;setSync("saving");clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;driveSave()},600)}
+const sameJ=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function merge3(m,t,b,theirs){ // 칸마다 합침: 한쪽만 바꾼 칸은 바꾼 쪽, 둘 다 바꾼 칸은 theirs면 드라이브 쪽
+  b=b||{};
+  for(const k of new Set([...Object.keys(m),...Object.keys(t)])){
+    if(sameJ(m[k],t[k])||sameJ(t[k],b[k]))continue;
+    if(sameJ(m[k],b[k])||theirs){if(t[k]===undefined)delete m[k];else m[k]=clone(t[k])}
+  }
+}
+function mergeDb(t){ // 드라이브의 지금 기록(t)을 화면의 기록(db)에 합침. 다른 코드가 들고 있는 기록 객체는 바꿔 끼우지 않고 고침
+  const by=a=>new Map(a.map(r=>[r.id,r])),B=by(base?base.records:[]),T=by(t.records),M=by(db.records),out=[];
+  for(const r of db.records){
+    const b=B.get(r.id),x=T.get(r.id);
+    if(x)merge3(r,x,b,(+x.upd||0)>(+r.upd||0));
+    else if(b&&sameJ(r,b)&&!PEND.has(r.id)&&!BUSY.has(r.id))continue; // 다른 기기에서 완전히 지움
+    out.push(r);
+  }
+  for(const x of t.records)if(!M.has(x.id)&&!(B.has(x.id)&&sameJ(x,B.get(x.id))))out.push(x); // 여기서 완전히 지운 것은 다시 넣지 않음
+  const done=[...new Set([...t.inboxDone,...db.inboxDone])],keep=o=>{const{records,settings,inboxDone,...x}=o||{};return x};
+  const top=keep(db);merge3(top,keep(t),keep(base));merge3(db.settings,t.settings,base&&base.settings);
+  Object.assign(db,top);db.records=out;db.inboxDone=done;
+}
+function driveSave(){ // 드라이브에 다 저장되면 true. 저장하는 동안 바뀐 것은 이어서 한 번 더 저장
+  if(DEMO||!db)return Promise.resolve(true);
+  if(saveP)return saveP;
+  if(!dirty)return Promise.resolve(true);
+  if(authing)return Promise.resolve(false);
+  clearTimeout(saveT);clearTimeout(retryT);saveT=retryT=null;saving=true;
+  const g=gen,p=saveP=(async()=>{
+    try{
+      while(gen===g&&dirty)await saveOnce(g);
+      if(gen!==g)return false;
+      setSync("ok");dropFlush();idxSync();return true;
+    }catch(e){
+      if(gen!==g)return false;
+      setSync("fail");
+      if(e.message==="GOOGLE_AUTH")showLogin("로그인이 만료되었습니다. 다시 로그인하면 저장되지 않은 기록이 자동으로 저장됩니다.");
+      else retryT=setTimeout(()=>driveSave(),15000);
+      return false;
     }
-    lastMod=meta.modifiedTime;dirty=false;setSync("ok");idxSync();
-  }catch(e){
-    setSync("fail");
-    if(e.message==="GOOGLE_AUTH")showLogin("로그인이 만료되었습니다. 다시 로그인하면 저장되지 않은 기록이 자동으로 저장됩니다.");
-    else retryT=setTimeout(()=>driveSave(),15000);
-  }finally{saving=false;if(again){again=false;driveSave()}}
+  })();
+  p.then(()=>{if(saveP===p){saveP=null;saving=false;if(dirty&&!syncFail)driveSave()}});
+  return p;
+}
+async function saveOnce(g){
+  const chk=()=>{if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요")};
+  if(fileId){const cur=await gfetch(DAPI+"/files/"+fileId+"?fields=modifiedTime,trashed");chk();
+    if(cur.trashed){fileId=null;lastMod=null}else if(cur.modifiedTime!==lastMod)await pullMerge(cur.modifiedTime)}
+  if(!fileId){const fo=await dFolder(true),f=await dFind(fo,DRIVE_FILE,false);chk();if(f){fileId=f.id;await pullMerge(f.modifiedTime);cacheFid()}}
+  async function pullMerge(mod){ // 다른 기기에서 바뀐 것을 먼저 합침
+    const t=norm(parseDb(await gfetch(DAPI+"/files/"+fileId+"?alt=media",null,true)),true);chk();
+    mergeDb(t);base=clone(t);lastMod=mod;applyTheme();render();drawDetail();drawTrash();
+  }
+  const r=rev,body=JSON.stringify(db);let meta;
+  if(fileId)meta=await gfetch(DUP+"/files/"+fileId+"?uploadType=media&fields=id,modifiedTime",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+  else{
+    const fo=await dFolder(true),bd="gd"+uid();chk();
+    const mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:DRIVE_FILE,parents:[fo],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
+    meta=await gfetch(DUP+"/files?uploadType=multipart&fields=id,modifiedTime",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp});
+    chk();fileId=meta.id;cacheFid();
+  }
+  chk();lastMod=meta.modifiedTime;base=JSON.parse(body);if(rev===r)dirty=false;
 }
 /* 사진 올리기: 큰 사진(긴 변 1600)과 작은 사진(480) 두 장. 이 앱이 만든 파일이라 drive.file 권한으로 충분 */
 async function upPhoto(blob,name){
-  if(!photoDir)photoDir=await subDir(PHOTO_DIR);
+  const g=gen,photoDir=await subDir(PHOTO_DIR);if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요");
   const bd="gp"+uid(),head="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name,parents:[photoDir],mimeType:"image/jpeg"})+"\r\n--"+bd+"\r\nContent-Type: image/jpeg\r\n\r\n";
   const m=await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:new Blob([head,blob,"\r\n--"+bd+"--"])});
   return m.id;
 }
-function dropPhoto(r){ // 영구 삭제한 기록의 사진 파일도 지움(실패해도 기록에는 영향 없음)
+function dropPhoto(r){ // 더 쓰지 않는 사진 파일을 지울 목록에 넣음. 실제로는 기록이 드라이브에 저장된 뒤에 지움
   if(DEMO||!r||!r.photo)return;
-  [r.photo.full,r.photo.thumb].filter(Boolean).forEach(id=>gfetch(DAPI+"/files/"+id,{method:"DELETE"}).catch(()=>{}));
+  DROPQ.push(...[r.photo.full,r.photo.thumb].filter(Boolean));
+}
+function dropFlush(){ // 저장된 기록이 아직 쓰는 사진은 지우지 않음
+  if(!DROPQ.length||!db||dirty)return;
+  const used=new Set(db.records.flatMap(r=>r.photo?[r.photo.full,r.photo.thumb]:[]));
+  [...new Set(DROPQ.splice(0))].filter(id=>!used.has(id)).forEach(id=>gfetch(DAPI+"/files/"+id,{method:"DELETE"}).catch(()=>{}));
 }
 const THUMBS=new Map(); // 드라이브 사진 → 화면용 주소 (메모리에만)
 async function photoUrl(id){
@@ -665,6 +733,7 @@ async function photoUrl(id){
 /* ---------- 말만해요 해석용 색인 (goodday/설정/말만해요_색인.json): 제목·테마·날짜만, 메모·사진·주소는 넣지 않음 ---------- */
 const IDX_FILE="말만해요_색인.json",IDX_DIR="설정",IDX_KEY="goodday.idx";
 let idxBusy=false,idxAgain=false;
+const hashOf=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=a*33^c;b=b*31^c}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length}; // 기기에는 제목 대신 바뀌었는지 알아볼 값만 둠
 function buildIndex(){
   const items=live().map(r=>{const o={id:r.id,kind:r.theme||"",kindName:thName(r.theme),title:r.title,date:r.date||""};if((r.theme==="eat"||r.theme==="go")&&r.title)o.place=r.title;if(r.sub)o.type=r.sub;return o}).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
   return{v:2,app:"goodday",kinds:THEMES.map(t=>({id:t[0],name:t[1]})),items};
@@ -672,33 +741,51 @@ function buildIndex(){
 async function idxSync(){
   if(DEMO||!db)return;
   if(idxBusy){idxAgain=true;return}
-  idxBusy=true;
+  idxBusy=true;const g=gen;
   try{
-    const idx=buildIndex(),sig=JSON.stringify(idx),c=(()=>{try{return JSON.parse(lsGet(IDX_KEY)||"null")}catch(e){return null}})();
+    const idx=buildIndex(),sig=hashOf(JSON.stringify(idx)),c=(()=>{try{return JSON.parse(lsGet(IDX_KEY)||"null")}catch(e){return null}})();
     if(c&&c.acct===gAcct()&&c.sig===sig&&c.id)return;
     const body=JSON.stringify({...idx,updated:new Date().toISOString()}),dir=await subDir(IDX_DIR);
     let id=c&&c.acct===gAcct()?c.id:null;
     if(!id){const f=await dFind(dir,IDX_FILE,false);if(f)id=f.id}
+    if(gen!==g)return;
     if(id)await gfetch(DUP+"/files/"+id+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
     else{const bd="gi"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:IDX_FILE,parents:[dir],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
       id=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
-    lsSet(IDX_KEY,JSON.stringify({acct:gAcct(),id,sig}));
+    if(gen===g)lsSet(IDX_KEY,JSON.stringify({acct:gAcct(),id,sig}));
   }catch(e){}
   finally{idxBusy=false;if(idxAgain){idxAgain=false;idxSync()}}
 }
-window.addEventListener("online",()=>{if(dirty&&db)driveSave()});
-window.addEventListener("beforeunload",e=>{if(dirty||PEND.size){e.preventDefault();e.returnValue=""}});
+window.addEventListener("online",()=>{if(dirty&&db)driveSave();retryPend()});
+window.addEventListener("beforeunload",e=>{if(dirty||PEND.size||DRAFT){e.preventDefault();e.returnValue=""}});
 
 /* ---------- 로그인 화면 · 허용 계정 ---------- */
 function setShell(on){$("#shoot").hidden=!on;$("#login").hidden=on;if(on)renderShoot();camSync()}
+let DRAFT=null; // 로그인 화면으로 넘어갈 때 쓰고 있던 글과 사진(메모리에만). 같은 계정으로 다시 로그인하면 이어서 씀
+function stashDraft(){
+  if(!E)return;
+  if($("#enote"))E.note=$("#enote").value;if($("#edate"))E.date=$("#edate").value||E.date;if($("#etime"))E.time=$("#etime").value;
+  E.search=null;E.locNote="";E.kept=true;
+  if(E.note.trim()||E.file)DRAFT={acct:me||gAcct(),e:E};else if(E.prev)URL.revokeObjectURL(E.prev);
+  E=null;
+}
+function restoreDraft(){
+  const D=DRAFT;DRAFT=null;if(!D||D.acct!==me||E)return;
+  E=D.e;E.kept=false;openEntry();toast("쓰던 기록을 다시 열었어요");
+}
 function showLogin(msg,isErr){
+  stashDraft();
   closeAll();$("#galBtn").innerHTML="";
   setShell(false);
   const m=$("#lmsg");m.textContent=msg||"";m.className="lm"+(msg&&isErr!==false&&/권한|실패|만료|못|않|닫혔|허용/.test(msg)?" err":"");
   $("#loginBtn").textContent="Google 계정으로 로그인";$("#loginBtn").hidden=false;$("#loginOtherBtn").hidden=false;
   if(EMBED){m.className="lm";m.textContent="말만해요에서 다시 로그인해 주세요";$("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true}
 }
-async function denyAccount(){gTok=null;pend=null;lsDel(FID_KEY);resetData();showLogin("권한이 없습니다. 이 앱은 허용된 계정만 쓸 수 있어요. 허용된 계정으로 다시 로그인해 주세요.")}
+async function denyAccount(){
+  gTok=null;pend=null;
+  if(db&&unsaved()||DRAFT){showLogin("이 계정은 쓸 수 없어요. 저장하지 못한 기록이 있으니 원래 계정으로 다시 로그인해 주세요. 권한이 없습니다.");return}
+  lsDel(FID_KEY);resetData();showLogin("권한이 없습니다. 이 앱은 허용된 계정만 쓸 수 있어요. 허용된 계정으로 다시 로그인해 주세요.");
+}
 async function checkAccount(){
   const u=await gfetch("https://www.googleapis.com/oauth2/v3/userinfo");
   const em=String(u.email||"").toLowerCase();
@@ -708,28 +795,35 @@ async function checkAccount(){
 async function afterToken(){
   const a=await checkAccount();
   if(!a.ok){await denyAccount();return}
-  const changed=gAcct()&&gAcct()!==a.em;
+  const was=me||gAcct(),changed=was&&was!==a.em;
+  if(changed&&(db&&unsaved()||DRAFT)&&!confirm("다른 계정으로 로그인했어요.\n"+was+"의 저장하지 못한 기록을 버리고 계속할까요?")){gTok=null;pend=null;showLogin("원래 계정으로 다시 로그인해 주세요.",false);return}
   lsSet(GAC,a.em);
   if(pend&&gTok)writeGa(gTok,pend.exp,pend.scopes,a.em);
-  if(changed){resetData();lsDel(FID_KEY)}
-  me=a.em;
+  if(changed){DRAFT=null;resetData();lsDel(FID_KEY)}
+  me=a.em;authing=false;
   await startApp();
 }
-async function startApp(){
+let startP=null;
+function startApp(){
+  if(startP)return startP;
+  const p=startP=startApp0(),end=()=>{if(startP===p)startP=null};p.then(end,end);return p;
+}
+async function startApp0(){
   $("#lmsg").className="lm";$("#lmsg").textContent="기록을 불러오는 중…";
   $("#loginBtn").hidden=true;$("#loginOtherBtn").hidden=true;
-  if(db&&dirty){await driveSave(true)}
+  const g=gen;
+  if(db&&dirty){await driveSave();if(gen!==g||!gTok&&!storedTok())return}
   else{
-    const d=await loadDrive();
-    if(d){const was=d.v;db=norm(d);if(was!==2){dirty=true;driveSave()}}
-    else{db=norm({v:2});dirty=true;await driveSave(true)}
+    const d=await loadDrive();if(gen!==g)return;
+    if(d){const was=d.v;db=norm(d);base=clone(db);if(was!==2||DROPQ.length){dirty=true;rev++;driveSave()}}
+    else{db=norm({v:2});base=null;dirty=true;rev++;await driveSave();if(gen!==g||!gTok&&!storedTok())return}
   }
   me=me||gAcct();
-  applyTheme();setShell(true);setSync("ok");render();
+  applyTheme();setShell(true);render();
   if(EMBED&&!pendingGo)openView(true); // 말만해요 안에서는 보기 페이지부터
   runPendingGo();idxSync();appCfgLoad();
-  auRestore();
-  if(window.AutoUpdate)AutoUpdate.start({isBusy:()=>!!E||saving||dirty||!!saveT,save:auSave,toast:m=>toast(m)});
+  auRestore();restoreDraft();retryPend();inboxCheck(true);
+  if(window.AutoUpdate)AutoUpdate.start({isBusy:()=>!!E||!!DRAFT||saving||dirty||!!saveT||PEND.size>0||BUSY.size>0||!!inbox.busy,save:auSave,toast:m=>toast(m)});
 }
 /* 자동 업데이트: 새 버전으로 바꾸기 전 보던 겹 화면을 적어 두고, 다시 열리면 그 자리로 */
 function auSave(){try{sessionStorage.setItem("gd.au",JSON.stringify(LAYERS.filter(L=>/^(view|detail|set)$/.test(L.kind)).map(L=>({k:L.kind,id:L.id||"",root:!!L.root}))))}catch(e){}}
@@ -737,9 +831,11 @@ function auRestore(){let a=null;try{a=JSON.parse(sessionStorage.getItem("gd.au")
   if(!a||!a.length||LAYERS.length)return;
   try{for(const x of a){if(x.k==="view")openView(x.root);else if(x.k==="set")openSettings(x.root);else if(x.k==="detail"&&x.id&&db.records.some(r=>r.id===x.id))openDetail(x.id,x.root)}}catch(e){}}
 async function doLogin(other){
+  if(authing)return;authing=true;
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{await requestTok(other?"select_account":undefined,other);await afterToken()}
   catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
+  finally{authing=false}
 }
 $("#loginBtn").addEventListener("click",()=>doLogin(false));
 $("#loginOtherBtn").addEventListener("click",()=>doLogin(true));
@@ -753,7 +849,7 @@ async function boot(){
       me=g.email.toLowerCase();lsSet(GAC,me);gTok=g.token;
       checkAccount().then(a=>{if(!a.ok)denyAccount()},()=>{});
       await startApp();return;
-    }catch(e){showLogin(e.message==="GOOGLE_AUTH"?"":"기록을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요. ("+e.message.slice(0,60)+")");return}
+    }catch(e){startErr(e);return}
   }
   showLogin("");
   if(gaFresh(g)&&allowedEm(g.email)&&!gaScopeOk(g))$("#loginBtn").textContent="구글 연결 (권한 추가)";
@@ -762,10 +858,10 @@ async function logout(){
   if(!confirm("모든 앱에서 로그아웃됩니다. 로그아웃할까요?"))return;
   if(!DEMO){
     await driveSave();
-    if(dirty&&!confirm("저장되지 않은 기록이 있습니다. 그래도 로그아웃할까요?"))return;
+    if(unsaved()&&!confirm("저장되지 않은 기록이나 사진이 있습니다. 그래도 로그아웃할까요?"))return;
     clearTok();gaSeen=false;lsDel(GA);
   }
-  resetData();showLogin("로그아웃했습니다.",false);
+  E=null;DRAFT=null;resetData();showLogin("로그아웃했습니다.",false);
 }
 
 /* ---------- 화면 모드 ---------- */
@@ -850,7 +946,7 @@ function renderShoot(){
   if(g){const r=rs[0];g.innerHTML=r?`<span class="gp ${thCls(r.theme)}">${phHtml(r)}</span>`:ico("img");loadImgs(g)}
   const c=$("#galCnt");if(c)c.textContent=rs.length?rs.length:"";
 }
-function render(){if(!db)return;renderShoot();viewRefresh(true);setSync(dirty?"saving":"ok");reportWhere()}
+function render(){if(!db)return;renderShoot();viewRefresh(true);setSync(dirty?(syncFail?"fail":"saving"):"ok");reportWhere()}
 function renderList(){if(!db)return;renderShoot();viewRefresh(false)}
 let io=null;
 function loadImgs(root,now){ // 드라이브 사진은 화면에 보일 때 불러옴 (작은 사진 먼저, 큰 사진은 상세에서)
@@ -1191,7 +1287,7 @@ function candPrompt(note,theme,loc){
   (theme?"테마는 "+theme+"로 정해져 있다. 모든 후보는 이 테마다.\n":"후보마다 알맞은 테마를 정해라(work는 쓰지 마라).\n")+
   "검색 순서: see는 왓챠피디아(site:pedia.watcha.com)를 가장 먼저, 그다음 나무위키(site:namu.wiki). 다른 테마는 나무위키를 먼저 검색해라. eat은 찍은 동네 안의 가게를 가까운 순으로.\n"+
   "이름이 같거나 비슷한 다른 작품(리메이크, 같은 제목의 영화·드라마·노래)도 각각 후보로 넣어라. 확실하지 않은 것은 지어내지 마라.\n"+
-  "사용자 글: \""+maskText(note||"").replace(/"/g,"'")+"\"\n찍은 곳(동 단위): "+(loc&&loc.addr?loc.addr:"모름")+"\n"+
+  "사용자 글: \""+maskText(note||"").replace(/"/g,"'")+"\"\n찍은 곳(동 단위): "+(dongOf(loc&&loc.addr)||"모름")+"\n"+
   "필드: title=한국어 정식 이름, orig=원제(영어 등, 없으면 빈 글자), year=연도 4자리, sub=see면 영화|드라마|연극|공연|전시|책, hear면 곡|앨범, eat이면 음식 종류, go면 분류, who=see는 감독·주연 1~2명(책은 저자), hear는 아티스트, eat·go는 지역(구·동), desc=한 줄 설명 40자 안, namu=나무위키 문서 제목(없으면 빈 글자).\n"+
   "*, # 같은 기호는 쓰지 마라. JSON 하나로만 답해라: {\"cands\":[{\"theme\":\"\",\"title\":\"\",\"orig\":\"\",\"year\":\"\",\"sub\":\"\",\"who\":\"\",\"desc\":\"\",\"namu\":\"\"}]}";
 }
@@ -1259,7 +1355,7 @@ async function saveEntry(skip){
   if(!old||(E.theme&&E.theme!==old.theme))r.theme=E.theme||"";
   r.note=note;r.date=date;r.time=time;r.loc=E.loc?{...E.loc}:null;r.upd=now;
   if(!r.title||changed&&!old)r.title=note.split("\n")[0].slice(0,40)||"사진 기록";
-  if(E.dropPhoto&&old&&old.photo){dropPhoto(old);delete r.photo}
+  if(E.dropPhoto&&old&&old.photo&&!E.file){dropPhoto(old);delete r.photo} // 새 사진으로 바꿀 때는 새 사진이 올라간 뒤에 옛 사진을 지움
   if(changed){delete r.why;if(!E.theme&&!old)r.theme=""}
   delete r.chosen;
   if(C){ // 고른 후보로 정함
@@ -1270,38 +1366,41 @@ async function saveEntry(skip){
     if(C.img&&imgOk(C.img)&&!E.file&&!(r.photo&&r.photo.full)){r.art=C.img;r.rec={url:C.img,src:"작품 정보"}}
     r.info=[C.title+(C.orig&&C.orig!==C.title?"("+C.orig+")":""),C.year,C.sub,C.who].filter(Boolean).join(" · ")+(C.desc?"\n"+C.desc:"");
   }else if(none){delete r.prov;r.theme=E.theme||r.theme||ruleTheme(note);r.info="";r.cands=[];delete r.namu;delete r.art;delete r.rec;r.link=linkOf(r)}
+  else if(skip){r.theme=E.theme||r.theme||ruleTheme(note);if(!old)r.link=linkOf(r)} // 찾지 않고 저장: AI와 검색을 부르지 않음
   const file=E.file,id=r.id,themeFixed=!!(E.theme||C&&C.theme),sq=!!E.square;
-  if(file){E.kept=true;PEND.set(id,{prev:E.prev})}
+  if(file){E.kept=true;PEND.set(id,{prev:E.prev,file,sq})}
   save();closeTop();render();
   if(LAYERS.length&&LAYERS[LAYERS.length-1].kind==="detail")drawDetail();
   toast(old?"고쳤어요":"저장했어요");
-  if(file)processPhoto(id,file,sq);
-  if(changed&&!none)enrich(id,{file,themeFixed,fresh:!old||!!file||old.note!==note||(E&&E.theme)});
+  if(file)processPhoto(id);
+  if(changed&&!none&&!skip)enrich(id,{file,themeFixed,fresh:!old||!!file||old.note!==note||(E&&E.theme)});
 }
-async function processPhoto(id,file,sq){ // 작은 사진(480, 목록용)과 큰 사진(1600, 상세에서만 받음) 두 장을 만들어 올림
-  BUSY.set(id,"사진 올리는 중");refresh(id);
+async function processPhoto(id){ // 작은 사진(480, 목록용)과 큰 사진(1600, 상세에서만 받음) 두 장을 만들어 올림
+  const pd=PEND.get(id),g=gen;if(!pd||pd.up)return false;
+  const cur=()=>gen===g&&PEND.get(id)===pd; // 그사이 다른 사진으로 바꾸거나 계정이 바뀌면 멈춤
+  pd.up=true;BUSY.set(id,"사진 올리는 중");refresh(id);
   try{
-    const bm=await bitmapOf(file),full=await shrink(bm,1600,.86,sq),thumb=await shrink(bm,480,.8,sq),ai=await shrink(bm,768,.8,sq);
-    const pd=PEND.get(id)||{};pd.ai=ai;pd.full=full;pd.thumb=thumb;PEND.set(id,pd);
-    if(DEMO){BUSY.delete(id);refresh(id);return}
-    const r0=db.records.find(r=>r.id===id),base=(r0&&r0.date||today())+"_"+id;
-    const [fid,tid]=await Promise.all([upPhoto(full,base+".jpg"),upPhoto(thumb,base+"_s.jpg")]);
-    const r=db&&db.records.find(x=>x.id===id);if(!r){return}
-    if(r.photo)dropPhoto(r);
-    r.photo={full:fid,thumb:tid};r.upd=Date.now();
-    THUMBS.set(tid,URL.createObjectURL(thumb));THUMBS.set(fid,URL.createObjectURL(full));
+    if(!pd.full){const bm=await bitmapOf(pd.file);pd.ai=await shrink(bm,768,.8,pd.sq);pd.thumb=await shrink(bm,480,.8,pd.sq);pd.full=await shrink(bm,1600,.86,pd.sq)}
+    if(DEMO||!cur())return false;
+    const r0=db.records.find(r=>r.id===id),b=(r0&&r0.date||today())+"_"+id;
+    const rs=await Promise.allSettled([(async()=>{pd.fid=pd.fid||await upPhoto(pd.full,b+".jpg")})(),(async()=>{pd.tid=pd.tid||await upPhoto(pd.thumb,b+"_s.jpg")})()]); // 한 장만 실패하면 다음에는 그 한 장만
+    const bad=rs.find(x=>x.status==="rejected");if(bad)throw bad.reason;
+    if(gen!==g)return false;
+    const r=db.records.find(x=>x.id===id);
+    if(!r||!cur()){dropPhoto({photo:{full:pd.fid,thumb:pd.tid}});dropFlush();if(cur())PEND.delete(id);return false}
+    dropPhoto(r);r.photo={full:pd.fid,thumb:pd.tid};r.upd=Date.now();if(/^사진을 드라이브에/.test(r.why||""))delete r.why;
+    delete r.rec;
+    THUMBS.set(pd.tid,URL.createObjectURL(pd.thumb));THUMBS.set(pd.fid,URL.createObjectURL(pd.full));
     if(pd.prev)setTimeout(()=>URL.revokeObjectURL(pd.prev),5000);
-    PEND.delete(id);save();
+    PEND.delete(id);save();return true;
   }catch(e){
-    const r=db&&db.records.find(x=>x.id===id);if(r){r.why="사진을 드라이브에 올리지 못했어요 ("+String(e.message||e).slice(0,40)+")";}
-    toast("사진을 올리지 못했어요. 상세 화면에서 다시 올릴 수 있어요");
-  }finally{if(BUSY.get(id)==="사진 올리는 중")BUSY.delete(id);refresh(id)}
+    if(!cur())return false;
+    const r=db.records.find(x=>x.id===id);if(r)r.why="사진을 드라이브에 올리지 못했어요 ("+String(e.message||e).slice(0,40)+")";
+    toast("사진을 올리지 못했어요. 상세 화면에서 다시 올릴 수 있어요");return false;
+  }finally{pd.up=false;if(gen===g){if(BUSY.get(id)==="사진 올리는 중"&&(!PEND.get(id)||PEND.get(id)===pd))BUSY.delete(id);refresh(id)}}
 }
-async function retryUpload(id){const pd=PEND.get(id);if(!pd||!pd.full){toast("다시 올릴 사진이 없어요. 사진을 다시 골라 주세요");return}
-  BUSY.set(id,"사진 올리는 중");refresh(id);
-  try{const r0=db.records.find(r=>r.id===id),base=(r0.date||today())+"_"+id;const [fid,tid]=await Promise.all([upPhoto(pd.full,base+".jpg"),upPhoto(pd.thumb,base+"_s.jpg")]);
-    r0.photo={full:fid,thumb:tid};delete r0.why;PEND.delete(id);save();toast("사진을 올렸어요")}catch(e){toast("이번에도 못 올렸어요. 인터넷을 확인해 주세요")}
-  finally{BUSY.delete(id);refresh(id)}}
+function retryPend(){if(DEMO||!db||authing)return;for(const id of [...PEND.keys()]){if(db.records.some(r=>r.id===id))processPhoto(id);else PEND.delete(id)}} // 다시 로그인하거나 인터넷이 돌아오면 못 올린 사진을 올림
+async function retryUpload(id){if(!PEND.has(id)){toast("다시 올릴 사진이 없어요. 사진을 다시 골라 주세요");return}if(await processPhoto(id))toast("사진을 올렸어요")}
 function refresh(id){ // 촬영 화면 앨범 버튼·보기 카드·상세를 조용히 다시 그림
   if(!db)return;
   renderShoot();
@@ -1340,7 +1439,8 @@ async function loadGemini(){
   return gcfg;
 }
 const gWhy=()=>(gcfg&&gcfg.why)||"제미나이 키를 못 읽었어요";
-const maskText=t=>String(t).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g,"[이메일]").replace(/\d[\d\s-]{6,}\d/g,"[번호]");
+const maskText=t=>String(t).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g,"[이메일]").replace(/\d[\d\s.-]{6,}\d/g,"[번호]");
+const dongOf=a=>{const out=[];for(const w of String(a||"").trim().split(/\s+/)){if(/^\d/.test(w)||/(로|길)[\d-]*$/.test(w))break;out.push(w);if(/(동|읍|면|리|\d가)$/.test(w)||out.length>3)break}return out.join(" ")}; // AI에는 동 단위까지만 보냄
 function ruleTheme(t){ // 키가 없을 때 낱말로 짐작
   t=String(t||"");
   if(/미팅|회의|상담|고객|업무|출장|계약|교육|세미나|일정/.test(t))return"work";
@@ -1364,7 +1464,7 @@ function askPrompt(r,theme){
   "see(보고)는 왓챠피디아(pedia.watcha.com)에서 가장 먼저 검색해라: '제목 site:pedia.watcha.com'으로 찾아 작품·연도·감독·출연·줄거리를 왓챠피디아 기준으로 채우고, 모자란 것은 나무위키에서 채워라.\n"+
   "검색은 항상 나무위키(namu.wiki)에서 먼저 해라(see는 왓챠피디아 다음): '이름 site:namu.wiki'로 검색해 나무위키 문서 내용을 근거로 채우고, 나무위키에 문서가 없을 때만 다른 검색 결과를 써라. 근거로 쓴 나무위키 문서 제목을 namu에 그대로 적어라(없으면 빈 글자).\n"+
   (r.chosen?"사용자가 후보 중에서 고른 것: "+[r.chosen.title+(r.chosen.orig?"("+r.chosen.orig+")":""),r.chosen.year,r.chosen.sub,r.chosen.who].filter(Boolean).join(" · ")+". 반드시 이것으로 채워라(다른 작품·가게로 바꾸지 마라).\n":"")+
-  "사용자 글: \""+maskText(r.note||"").replace(/"/g,"'")+"\"\n찍은 곳(동 단위): "+(r.loc&&r.loc.addr?r.loc.addr:"모름")+"\n날짜: "+(r.date||today())+" "+(r.time||"")+"\n"+
+  "사용자 글: \""+maskText(r.note||"").replace(/"/g,"'")+"\"\n찍은 곳(동 단위): "+(dongOf(r.loc&&r.loc.addr)||"모름")+"\n날짜: "+(r.date||today())+" "+(r.time||"")+"\n"+
   "테마별로 할 일:\n"+
   "- see: 어떤 작품인지 찾아라. sub는 영화|드라마|연극|공연|전시|책 중 하나. info 첫 줄: 제목(원제) · 연도 · 구분 · 국가 (책이면 제목 · 저자 · 출판연도 · 출판사).\n"+
   "  영화·드라마면 둘째 줄: 감독: … / 출연: 주연 배우 3~5명. 셋째 줄: 개봉: YYYY-MM-DD(한국 개봉일, 모르면 처음 개봉일) / 상영 시간: …분 / 흥행 수익: 전 세계 …달러(한국 관객 수를 알면 함께). 넷째 줄부터 줄거리 3~4문장(결말 스포일러 금지).\n"+
@@ -1390,7 +1490,8 @@ async function enrich(id,o){
   o=o||{};
   const r=db&&db.records.find(x=>x.id===id);if(!r)return;
   BUSY.set(id,"정보 찾는 중");refresh(id);
-  const why=[];
+  const why=[],was=o.again?{info:r.info,cands:r.cands,pick:r.pick,art:r.art,rec:r.rec}:null; // 다시 찾기: 못 찾으면 원래 정보를 그대로 둠
+  if(was)r.prov=true;
   try{
     const cfg=DEMO?null:await loadGemini();
     let a=null;
@@ -1413,6 +1514,8 @@ async function enrich(id,o){
       r2.info=s0(a.info,900).replace(/\n{3,}/g,"\n\n");
       r2.cands=th==="eat"?(Array.isArray(a.cands)?a.cands:[]).map(c=>({name:s0(c&&c.name,40),what:s0(c&&c.what,30),near:s0(c&&c.near,30)})).filter(c=>c.name).slice(0,3):[];
       r2.pick=r2.cands.length?0:undefined;
+      if(was&&!r2.info&&was.info)r2.info=was.info;
+      if(was&&th==="eat"&&!r2.cands.length&&was.cands.length){r2.cands=was.cands;r2.pick=was.pick}
       r2.people=th==="work"?(Array.isArray(a.people)?a.people:[]).map(p=>s0(String(p),20)).filter(Boolean).slice(0,8):[];
       r2.q=s0(a.photo_query,40);
       const isbn=String(a.isbn||"").replace(/\D/g,"");r2.isbn=isbn.length===13&&/^97[89]/.test(isbn)?isbn:"";
@@ -1427,8 +1530,9 @@ async function enrich(id,o){
     if(r2.theme==="work"&&calOn()){BUSY.set(id,"일정 찾는 중");refresh(id);await calAttach(id)}
     BUSY.set(id,"사진 찾는 중");refresh(id);
     await findImages(r2,why);
+    if(was){delete r2.prov;if(!r2.art&&was.art)r2.art=was.art;if(!r2.rec&&was.rec&&!r2.photo&&!PEND.has(id))r2.rec=was.rec}
     const r3=db&&db.records.find(x=>x.id===id);if(!r3)return;
-    const ws=[...new Set(why)].filter(w=>!(r3.info&&w===gWhy())); // 위키백과로 채웠으면 제미나이 키 안내는 빼기
+    const ws=[...new Set(why)].filter(w=>!(!was&&r3.info&&w===gWhy())); // 위키백과로 채웠으면 제미나이 키 안내는 빼기
     r3.why=ws.join(" / ");if(!r3.why)delete r3.why;
     r3.upd=Date.now();save();
   }catch(e){const r4=db&&db.records.find(x=>x.id===id);if(r4){r4.why="찾다가 오류가 났어요 ("+String(e.message||e).slice(0,40)+")";save()}}
@@ -1578,10 +1682,13 @@ const calOn=()=>!!db&&db.settings.cal===true&&hasCal();
 async function calToggle(){
   if(db.settings.cal===true&&hasCal()){db.settings.cal=false;save();drawSettings();drawDetail();toast("캘린더 연결을 껐어요");return}
   if(!hasCal()){
+    if(authing)return;authing=true;const old=gTok;
     try{await requestTok("",false,CALSCOPE);
+      if((await checkAccount()).em!==me){gTok=old;toast("지금 쓰는 계정으로 연결해 주세요");return}
       if(!(pend&&pend.scopes.some(s=>CAL_OK.includes(s)))){toast("캘린더 권한에 체크해야 연결돼요");return}
       writeGa(gTok,pend.exp,pend.scopes,me||gAcct());
     }catch(e){toast(String(e.message||"캘린더를 연결하지 못했어요").slice(0,60));return}
+    finally{authing=false}
   }
   db.settings.cal=true;save();drawSettings();toast("캘린더를 연결했어요");
   const top=LAYERS[LAYERS.length-1];if(top&&top.kind==="detail"){const r=db.records.find(x=>x.id===top.id);if(r&&r.theme==="work")calAttach(r.id,true)}
@@ -1630,19 +1737,100 @@ async function tmdbFind(r){
   return pick?{p:TMDB_IMG+"w342"+pick.poster_path,link:"https://www.themoviedb.org/"+(tv?"tv":"movie")+"/"+(+pick.id||"")}:{p:"",link:""};
 }
 function appCfgLoad(){
-  if(DEMO||!db)return Promise.resolve();const acct=gAcct();if(appCfg.acct===acct)return cfgLoading||Promise.resolve();
+  if(DEMO||!db)return Promise.resolve();const acct=gAcct(),g=gen;if(appCfg.acct===acct)return cfgLoading||Promise.resolve();
   appCfg={acct,tmdbKey:"",geminiKey:""};cfgId=null;
-  return cfgLoading=(async()=>{try{const dir=await subDir(IDX_DIR),f=await dFind(dir,CFG_FILE,false);
-    if(f){cfgId=f.id;const c=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
-      if(c&&typeof c.tmdbKey==="string")appCfg.tmdbKey=c.tmdbKey.trim();if(c&&typeof c.geminiKey==="string")appCfg.geminiKey=c.geminiKey.trim()}}catch(e){}
-    finally{cfgLoading=null}})();
+  return cfgLoading=(async()=>{try{const c=await cfgRead();if(gen===g)cfgSet(acct,c)}catch(e){if(gen===g)appCfg.acct=""} // 못 읽었으면 다음에 다시 읽음
+    finally{if(gen===g)cfgLoading=null}})();
 }
-async function appCfgSave(){
-  const body=JSON.stringify({v:1,tmdbKey:appCfg.tmdbKey||"",geminiKey:appCfg.geminiKey||""}),dir=await subDir(IDX_DIR);
-  if(!cfgId){const f=await dFind(dir,CFG_FILE,false);if(f)cfgId=f.id}
-  if(cfgId){await gfetch(DUP+"/files/"+cfgId+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});return}
-  const bd="gc"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:CFG_FILE,parents:[dir],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
-  cfgId=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id;
+const cfgSet=(acct,c)=>{appCfg={acct,tmdbKey:typeof c.tmdbKey==="string"?c.tmdbKey.trim():"",geminiKey:typeof c.geminiKey==="string"?c.geminiKey.trim():""}};
+async function cfgRead(){ // 파일이 없으면 {}. 읽지 못하면 오류
+  const f=await dFind(await subDir(IDX_DIR),CFG_FILE,false);if(!f)return{};
+  cfgId=f.id;const c=parseDoc(await gfetch(DAPI+"/files/"+f.id+"?alt=media",null,true));
+  if(!c||typeof c!=="object")throw new Error("설정 파일을 읽지 못했어요");return c;
+}
+async function appCfgSave(patch){ // 드라이브의 지금 설정에 바꾼 칸만 더해 씀. 읽지 못하면 저장하지 않음
+  const acct=gAcct(),g=gen,c={v:1,...await cfgRead(),...patch},body=JSON.stringify(c),dir=await subDir(IDX_DIR);
+  if(gen!==g)throw new Error("계정이 바뀌어 멈췄어요");
+  if(cfgId)await gfetch(DUP+"/files/"+cfgId+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+  else{const bd="gc"+uid(),mp="--"+bd+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:CFG_FILE,parents:[dir],mimeType:"application/json"})+"\r\n--"+bd+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+bd+"--";
+    cfgId=(await gfetch(DUP+"/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+bd},body:mp})).id}
+  if(gen===g)cfgSet(acct,c);
+}
+
+/* ---------- 말만해요에서 온 기록 (Claude/app/onething/받은편지함/goodday.json) ----------
+   처음 한 번은 목록을 보여 주고 고르게 함. 그 뒤에는 새 편지를 저절로 넣음. AI는 부르지 않음.
+   편지 번호를 기록과 함께(inboxDone) 저장하고, 드라이브에 저장된 뒤에만 편지를 done으로 표시. 실패하면 new로 남아 다음에 다시 함 */
+const INBOX_PATH=["Claude","app","onething","받은편지함"],INBOX_FILE="goodday.json";
+let inbox={id:null,at:0,busy:null,wait:[]}; // wait: 고르기를 기다리는 옛 편지
+const inboxDoc=d=>!!d&&d.app==="goodday"&&Array.isArray(d.items);
+async function inboxRead(){ // 없으면 null
+  const get=async id=>parseDoc(await gfetch(DAPI+"/files/"+id+"?alt=media",null,true)),g=gen;
+  if(!inbox.id){
+    let id="root";for(const n of INBOX_PATH){const f=id&&await dFind(id,n,true);id=f?f.id:null}
+    let f=id&&await dFind(id,INBOX_FILE,false),d=null;
+    if(!f){ // 폴더가 안 보이는 권한이면 파일 이름으로 찾음
+      const l=await gfetch(DAPI+"/files?pageSize=5&orderBy=modifiedTime desc&fields="+encodeURIComponent("files(id)")+"&q="+encodeURIComponent("name='"+INBOX_FILE+"' and trashed=false"));
+      for(const x of l.files||[]){d=await get(x.id).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e});if(inboxDoc(d)){f=x;break}}
+    }
+    if(gen!==g||!f)return null;
+    inbox.id=f.id;
+  }
+  const d=await get(inbox.id);if(!inboxDoc(d))throw new Error("받은편지함 형식이 달라요");return d;
+}
+function inboxRec(it){ // 편지 → 기록
+  const f=it.fields||{},t=String(it.text||f.title||"").trim(),k=it.kind,at=new Date(it.at||Date.now()),ok=!isNaN(at);
+  const theme=k==="video"?(/노래|음악|앨범|들었|듣고|들음|플레이리스트|가수|콘서트/.test(t)?"hear":"see")
+    :k==="place"?(!/맛집|식당|카페|커피|먹|맛있|맛없|메뉴|술집|빵|국밥|국수|고기|점심|저녁|브런치|디저트/.test(t)&&/여행|산책|공원|바다|등산|명소|숙소|호텔|구경|전망|다녀/.test(t)?"go":"eat")
+    :k==="trip"?"go":"";
+  const md=/^(\d{4})-(\d\d)-(\d\d)$/.exec(f.date||""),dt=md&&new Date(+md[1],+md[2]-1,+md[3]);
+  const title=t.split("\n")[0].replace(/^\s*(?:항상일상|일상)(?:에다가|에다|에)\s*/,"").replace(/\s*(?:(?:라고|이라고|다고)\s*)?(?:기록|저장|입력|메모|적어|남겨|써)\s*(?:해\s*)?(?:놔\s*|둬\s*)?(?:줘|주세요|줄래)?\s*[.!~]*\s*$/,"").trim();
+  const r={id:"m_"+it.id,theme,date:dt&&iso(dt)===f.date?f.date:iso(ok?at:new Date()),time:/^([01]\d|2[0-3]):[0-5]\d$/.test(f.time||"")?f.time:"",title:(title||t||"말만해요 기록").slice(0,40),note:t,loc:null,people:[],cands:[],from:"onething",ts:ok?+at:Date.now(),upd:Date.now()};
+  r.link=linkOf(r);if(theme==="eat"||theme==="go")r.map=mapOf(r);
+  return r;
+}
+function inboxCheck(now){
+  if(DEMO||!db||authing||inbox.busy||!now&&Date.now()-inbox.at<15000)return;
+  inbox.at=Date.now();const I=inbox;
+  I.busy=(async()=>{
+    const g=gen,d=await inboxRead();if(gen!==g||!d)return;
+    const news=d.items.filter(x=>x&&x.status==="new"&&x.id!=null);
+    const todo=news.filter(x=>!db.inboxDone.includes(String(x.id)));
+    if(!db.inboxOn&&todo.length){
+      if($("#inboxl"))return; // 고르는 중에는 목록을 바꾸지 않음
+      I.wait=todo;drawSettings();
+      if(!EMBED&&!LAYERS.length)openInbox();else toast("말만해요에서 온 기록 "+todo.length+"개가 있어요. 설정에서 골라 주세요");
+      return;
+    }
+    if(!db.inboxOn){db.inboxOn=true;save()}
+    I.wait=[];
+    if(news.length)await inboxTake(todo,[],news.map(x=>String(x.id)));
+  })().catch(()=>{}).then(()=>{I.busy=null});
+}
+async function inboxTake(add,skip,ids){ // add: 기록으로 넣음, skip: 넣지 않고 치움, ids: 완료로 표시할 편지
+  const g=gen;let n=0;
+  add.forEach(it=>{const id=String(it.id);if(db.inboxDone.includes(id))return;if(!db.records.some(r=>r.id==="m_"+id)){db.records.push(inboxRec(it));n++}db.inboxDone.push(id)});
+  skip.forEach(it=>{const id=String(it.id);if(!db.inboxDone.includes(id))db.inboxDone.push(id)});
+  if(add.length||skip.length){save();render()}
+  if(!await driveSave()||gen!==g){if(n&&gen===g)toast("말만해요 기록을 아직 저장하지 못했어요. 다시 시도할게요");return false}
+  if(n)toast("말만해요 기록 "+n+"개를 넣었어요");
+  const d=await inboxRead();if(gen!==g||!d)return true; // 그사이 새로 온 편지를 덮지 않게 다시 읽고 표시
+  const no=new Set(skip.map(x=>String(x.id))),at=new Date().toISOString();let ch=false;
+  d.items.forEach(x=>{const id=x&&String(x.id);if(x&&x.status==="new"&&ids.includes(id)&&db.inboxDone.includes(id)){x.status="done";x.doneAt=at;if(no.has(id))x.skipped=true;ch=true}});
+  if(ch)await gfetch(DUP+"/files/"+inbox.id+"?uploadType=media&fields=id",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(d,null,1)});
+  return true;
+}
+function openInbox(){
+  openLayer("inbox",`<div class="lh"><button class="ib" data-act="close" aria-label="뒤로">${ico("back")}</button><h2>말만해요에서 온 기록</h2><button class="btn p" data-act="inboxGo"></button></div><div class="lb" id="inboxl"></div>`);
+  const w=inbox.wait;
+  $("#inboxl").innerHTML=`<div class="hint" style="margin:0 0 8px">넣을 기록을 골라 주세요. 고르지 않은 것은 넣지 않고, 다시 묻지 않아요. 다음부터 오는 기록은 저절로 들어가요.</div><div class="grp">${w.map((it,i)=>{const r=inboxRec(it);return`<label class="trow"><input type="checkbox" data-ibx="${i}" checked><i class="dot ${thCls(r.theme)}"></i><span class="t">${esc(r.title)}<br><span style="font-size:12px;color:var(--t3)">${esc(dayHead(r.date))} · ${esc(thName(r.theme))}</span></span></label>`}).join("")}</div>`;
+  inboxBtn();
+}
+function inboxBtn(){const b=document.querySelector('[data-act="inboxGo"]');if(b){const n=document.querySelectorAll("[data-ibx]:checked").length;b.textContent=n?n+"개 넣기":"모두 안 넣기"}}
+function inboxGo(){
+  const w=inbox.wait,on=new Set([...document.querySelectorAll("[data-ibx]:checked")].map(x=>+x.dataset.ibx)),add=w.filter((x,i)=>on.has(i)),skip=w.filter((x,i)=>!on.has(i));
+  if(!w.length||skip.length&&!confirm("고르지 않은 "+skip.length+"개는 넣지 않고 다시 묻지 않아요. 계속할까요?"))return;
+  const I=inbox;I.wait=[];db.inboxOn=true;save();closeTop();
+  I.busy=inboxTake(add,skip,w.map(x=>String(x.id))).catch(()=>{}).then(()=>{I.busy=null;drawSettings()});
 }
 
 /* ---------- 상세 ---------- */
@@ -1691,7 +1879,7 @@ function drawDetail(){
   const btns=[r.map&&LINK_RE.test(r.map)?`<a class="btn" href="${esc(r.map)}" target="_blank" rel="noopener">${ico("pin")}지도 열기</a>`:"",r.link&&LINK_RE.test(r.link)?`<a class="btn" href="${esc(r.link)}" target="_blank" rel="noopener">${ico("link")}${/^https:\/\/namu\.wiki\//.test(r.link)?"나무위키 보기":"관련 정보 보기"}</a>`:"",r.theme==="see"&&q1(r)?`<a class="btn" href="${esc(watchaOf(r))}" target="_blank" rel="noopener">${ico("link")}왓챠피디아 보기</a>`:""].filter(Boolean).join("");
   if(sec&&!busy)sec+=(btns?`<div class="btnrow">${btns}</div>`:"")+"</div>";
   else if(!busy&&btns)sec=`<div class="sec"><div class="btnrow" style="margin-top:0">${btns}</div></div>`;
-  const why=r.why&&!busy?`<div class="why">${esc(r.why)}${PEND.has(r.id)&&PEND.get(r.id).full&&!r.photo?` · <button class="btn" style="height:24px;font-size:12px" data-act="reup">다시 올리기</button>`:""}</div>`:"";
+  const why=r.why&&!busy?`<div class="why">${esc(r.why)}${PEND.has(r.id)&&PEND.get(r.id).file?` · <button class="btn" style="height:24px;font-size:12px" data-act="reup">다시 올리기</button>`:""}</div>`:"";
   box.innerHTML=`${ph}
    <div class="dt">${esc(r.title||"기록")}</div>
    <div class="meta ${c}"><span><i class="dot"></i>${esc(r.theme?thName(r.theme):(r.sub||"기타"))}${r.sub&&r.theme?" · "+esc(r.sub):""}</span>${r.time?`<span class="mono">${ico("clock")}${esc(r.time)}</span>`:""}${r.loc&&r.loc.addr?`<span>${ico("pin")}${esc(r.loc.addr)}</span>`:""}</div>
@@ -1708,14 +1896,14 @@ function editRec(id){
 }
 function delRec(id){
   const r=db.records.find(x=>x.id===id);if(!r)return;
-  r.del=Date.now();save();closeTop();render();
-  toast("휴지통으로 옮겼어요",()=>{delete r.del;save();render()});
+  r.del=r.upd=Date.now();save();closeTop();render();
+  toast("휴지통으로 옮겼어요",()=>{const x=db&&db.records.find(y=>y.id===id);if(x){delete x.del;x.upd=Date.now();save();render()}});
 }
 
 /* ---------- 설정 (작은 톱니바퀴) ---------- */
 function openSettings(root){openLayer("set",`<div class="lh"><button class="ib" data-act="close" aria-label="뒤로">${ico("back")}</button><h2>설정</h2></div><div class="lb" id="set"></div>`,null,root);drawSettings();loadGemini().then(()=>drawSettings())}
 function drawSettings(){
-  const box=$("#set");if(!box)return;
+  const box=$("#set");if(!box||!db)return;
   const dk=db.settings.dark!==false,tr=db.records.filter(r=>r.del).length,gk=gcfg&&gcfg.acct===gAcct()?gcfg:null;
   box.innerHTML=`
    <div class="grp">
@@ -1726,6 +1914,7 @@ function drawSettings(){
    </div>
    <div class="hint" style="margin:8px 4px 0">사진과 글이 구글 Gemini로 전송됩니다 (작게 줄이고 위치값을 뺀 사진, 동 단위 주소)</div>
    <div class="grp">
+     ${inbox.wait.length?`<button class="rowbtn" data-act="inbox"><span>말만해요에서 온 기록</span><span class="r mono">${inbox.wait.length}</span></button>`:""}
      <button class="rowbtn" data-act="trash"><span>휴지통</span><span class="r mono">${tr}</span></button>
      <button class="rowbtn" data-act="backup"><span>백업 내려받기</span><span class="r">JSON</span></button>
      ${isStandalone()?"":`<button class="rowbtn" data-act="install"><span>홈 화면에 추가</span><span class="r"></span></button>`}
@@ -1751,10 +1940,10 @@ async function gemSave(){
   m.style.color="";m.textContent="확인하는 중…";
   try{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL_DEFAULT,{headers:{"x-goog-api-key":k}});if(!r.ok)throw new Error(r.status)}
   catch(e){m.style.color="var(--bad)";m.textContent="이 키로는 제미나이에 연결되지 않아요. 키를 다시 확인해 주세요.";return}
-  try{await appCfgLoad();appCfg.acct=gAcct();appCfg.geminiKey=k;await appCfgSave();gcfg=null;await loadGemini();toast("제미나이 키를 저장했어요");closeTop();drawSettings()}
+  try{await appCfgSave({geminiKey:k});gcfg=null;await loadGemini();toast("제미나이 키를 저장했어요");closeTop();drawSettings()}
   catch(e){m.style.color="var(--bad)";m.textContent="키는 맞지만 저장하지 못했어요. 다시 시도해 주세요."}
 }
-async function gemOff(){try{appCfg.acct=gAcct();appCfg.geminiKey="";await appCfgSave();gcfg=null;await loadGemini();toast("키를 지웠어요");closeTop();drawSettings()}catch(e){toast("지우지 못했어요")}}
+async function gemOff(){try{await appCfgSave({geminiKey:""});gcfg=null;await loadGemini();toast("키를 지웠어요");closeTop();drawSettings()}catch(e){toast("지우지 못했어요")}}
 function openTmdb(){
   openLayer("sub",`<div class="lh"><button class="ib" data-act="close" aria-label="뒤로">${ico("back")}</button><h2>영화 포스터 (TMDB)</h2></div><div class="lb help">
    <p>영화·드라마를 기록하면 포스터를 찾아 붙여요. TMDB 무료 키가 있어야 해요. 상태: <b>${hasTmdb()?"연결됨":"키 없음"}</b></p>
@@ -1766,16 +1955,16 @@ async function tmdbSave(){
   const k=($("#tmdbk").value||"").trim(),m=$("#tmdbm");if(!k){m.textContent="키를 붙여 넣어 주세요";return}
   m.textContent="확인하는 중…";
   try{await tmdbGet("/configuration",k)}catch(e){m.style.color="var(--bad)";m.textContent="이 키로는 TMDB에 연결되지 않아요. 키를 다시 확인해 주세요.";return}
-  try{appCfg.acct=gAcct();appCfg.tmdbKey=k;await appCfgSave();toast("포스터 연결을 저장했어요");closeTop();drawSettings()}
+  try{await appCfgSave({tmdbKey:k});toast("포스터 연결을 저장했어요");closeTop();drawSettings()}
   catch(e){m.style.color="var(--bad)";m.textContent="키는 맞지만 저장하지 못했어요. 다시 시도해 주세요."}
 }
-async function tmdbOff(){try{appCfg.acct=gAcct();appCfg.tmdbKey="";await appCfgSave();toast("키를 지웠어요");closeTop();drawSettings()}catch(e){toast("지우지 못했어요")}}
+async function tmdbOff(){try{await appCfgSave({tmdbKey:""});toast("키를 지웠어요");closeTop();drawSettings()}catch(e){toast("지우지 못했어요")}}
 function openTrash(){
   const el=openLayer("sub",`<div class="lh"><button class="ib" data-act="close" aria-label="뒤로">${ico("back")}</button><h2>휴지통</h2></div><div class="lb" id="trash"></div>`);
   drawTrash();
 }
 function drawTrash(){
-  const box=$("#trash");if(!box)return;
+  const box=$("#trash");if(!box||!db)return;
   const rs=db.records.filter(r=>r.del).sort((a,b)=>b.del-a.del);
   box.innerHTML=rs.length?`<div class="hint" style="margin:0 0 8px">30일이 지나면 저절로 지워져요</div><div class="grp">${rs.map(r=>`<div class="trow"><i class="dot ${thCls(r.theme)}"></i><span class="t">${esc(r.title||r.note||"기록")}</span><button class="btn" data-restore="${esc(r.id)}">되살리기</button><button class="btn dng" data-purge="${esc(r.id)}">지우기</button></div>`).join("")}</div>`:`<div class="empty">비어 있어요</div>`;
 }
@@ -1794,7 +1983,9 @@ function openHelp(){
    <p><b>추천 사진</b> · 글만 남기면 글에 맞는 사진(포스터·앨범 표지·장소 사진, 없으면 지도)을 찾아 붙이고 왼쪽 위에 "추천 사진"이라고 표시해요. 고치기에서 내 사진으로 바꿀 수 있어요.</p>
    <p><b>기록 보기</b> · 촬영 화면 왼쪽 아래 [기록 보기]를 눌러요. 처음엔 이번 달(기록이 없으면 가장 최근 달)이 나와요. 일·월·년을 고르고 ‹ › 로 앞뒤 기간을 넘겨요. 검색 칸에 낱말을 넣으면 기간과 상관없이 모든 기록에서 찾아요. 테마 칩으로 한 가지 테마만 볼 수 있어요.</p>
    <p><b>상세</b> · 위에 폴라로이드(사진과 적은 글), 아래에 찾은 정보와 링크가 나와요. 사진을 누르면 크게 보여요. 다시 찾기는 AI 검색을 한 번 더 해요.</p>
-   <p><b>저장 위치</b> · 기록은 내 구글 드라이브 goodday/goodday_기록.json, 사진은 goodday/사진 폴더에 저장돼요. 이 앱은 자기가 만든 파일만 볼 수 있어요.</p>
+   <p><b>말만해요에서 온 기록</b> · 말만해요에 말로 남긴 기록은 이 앱을 열면 들어와요. 처음 한 번은 목록에서 넣을 것을 골라요. 말한 글이 그대로 들어가고, 정보가 필요하면 상세에서 "다시 찾기"를 눌러요.</p>
+   <p><b>여러 기기</b> · 다른 기기에서 바뀐 기록은 저장할 때 저절로 합쳐요. 같은 칸을 둘 다 고쳤으면 나중에 고친 쪽이 남아요. 로그인이 만료되면 쓰던 글과 사진을 두었다가 다시 로그인하면 이어서 열어요. 그 전에 앱을 닫으면 사라져요.</p>
+   <p><b>저장 위치</b> · 기록은 내 구글 드라이브 goodday/goodday_기록.json, 사진은 goodday/사진 폴더에 저장돼요. 제미나이 키와 말만해요에서 온 기록은 말만해요가 드라이브에 둔 파일에서 읽어요.</p>
    <p><b>설정</b> · 촬영·보기 화면 오른쪽 위 작은 톱니바퀴. 다크 모드(기본 켬), 제미나이 상태, 캘린더 연결, 영화 포스터 키, 휴지통, 백업이 있어요.</p>
    <p><b>AI로 보내는 것</b> · 사진과 글이 구글 Gemini로 전송돼요. 사진은 작게 다시 그려 위치값을 뺀 것이고, 위치는 동 단위 주소 글만 보내요. 제미나이 키는 말만해요 설정의 키를 먼저 쓰고, 그걸 못 읽을 때만 설정에 직접 넣은 키를 써요. 키가 없거나 실패해도 기록은 저장돼요.</p></div>`);
 }
@@ -1824,7 +2015,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.eth!==undefined){if(E){E.note=$("#enote").value;E.theme=E.theme===t.dataset.eth?"":t.dataset.eth;drawEntry()}return}
   if(t.dataset.pick!==undefined){const top=LAYERS[LAYERS.length-1],r=db.records.find(x=>x.id===top.id),i=+t.dataset.pick,c=r&&r.cands[i];
     if(c){const was=r.pick;r.pick=i;r.title=c.name;if(was!==i){r.info=[c.name,r.loc&&r.loc.addr?shortAddr(r.loc.addr):"",c.what].filter(Boolean).join(" · ")}r.map=mapOf(r);r.link=linkOf(r);r.upd=Date.now();save();drawDetail();renderList()}return}
-  if(t.dataset.restore){const r=db.records.find(x=>x.id===t.dataset.restore);if(r){delete r.del;save();drawTrash();renderList();drawSettings()}return}
+  if(t.dataset.restore){const r=db.records.find(x=>x.id===t.dataset.restore);if(r){delete r.del;r.upd=Date.now();save();drawTrash();renderList();drawSettings()}return}
   if(t.dataset.purge){const r=db.records.find(x=>x.id===t.dataset.purge);if(r&&confirm("완전히 지울까요? 사진 파일도 함께 지워지고 되살릴 수 없어요.")){dropPhoto(r);db.records=db.records.filter(x=>x!==r);save();drawTrash();drawSettings()}return}
   const a=t.dataset.act,top=LAYERS[LAYERS.length-1];
   if(a==="shutter")shutter();
@@ -1844,7 +2035,7 @@ document.addEventListener("click",e=>{
   else if(a==="settings")openSettings();
   else if(a==="prev"||a==="next"){const d=a==="next"?1:-1,x=new Date(F.at);if(F.mode==="day")x.setDate(x.getDate()+d);else if(F.mode==="month")x.setMonth(x.getMonth()+d,1);else x.setFullYear(x.getFullYear()+d);F.at=x;render()}
   else if(a==="edit")editRec(top.id);
-  else if(a==="refind"){const r=db.records.find(x=>x.id===top.id);if(r){r.info="";r.cands=[];enrich(r.id,{themeFixed:!!r.theme})}}
+  else if(a==="refind"){const r=db.records.find(x=>x.id===top.id);if(r)enrich(r.id,{themeFixed:!!r.theme,again:true})}
   else if(a==="reup")retryUpload(top.id);
   else if(a==="del")delRec(top.id);
   else if(a==="dark"){db.settings.dark=db.settings.dark===false;applyTheme();save();drawSettings()}
@@ -1858,6 +2049,8 @@ document.addEventListener("click",e=>{
   else if(a==="tmdbSave")tmdbSave();
   else if(a==="tmdbOff")tmdbOff();
   else if(a==="trash")openTrash();
+  else if(a==="inbox")openInbox();
+  else if(a==="inboxGo")inboxGo();
   else if(a==="backup")backup();
   else if(a==="install")doInstall();
   else if(a==="help")openHelp();
@@ -1871,6 +2064,7 @@ document.addEventListener("click",e=>{
 }));
 let qT=null;
 document.addEventListener("input",e=>{
+  if(e.target.dataset.ibx!==undefined){inboxBtn();return}
   if(e.target.id==="enote"){const p=$("#epen");if(p)p.textContent=capOf({note:e.target.value}).slice(0,48);if(E&&E.search&&E.search.key!==sKey()){E.search=null;drawCand()}else entryBtn();return}
   if(e.target.id==="cfs"){cancelAnimationFrame(CF.raf);CF.pos=+e.target.value;cfSync();return}
   if(e.target.id==="q"){F.q=e.target.value;clearTimeout(qT);qT=setTimeout(()=>{CF.pos=0;render()},150)}});
