@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="8"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="9"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -689,9 +689,9 @@ async function navFlow(nv,rec){
 }
 
 /* ===== 해석용 색인 (규칙: app\_공통\말만해요_플로팅.md '민감정보' 1번) =====
-   각 하위 앱이 만든 Claude/app/<앱>/설정/말만해요_색인.json(이름·분류·제목 등, 민감 항목 없음)을 쓸 수 있는 앱 것만 읽어 메모리에서만 해석에 씀.
+   각 하위 앱이 만든 말만해요_색인.json(위치는 IDX_DIR, 이름·분류·제목 등, 민감 항목 없음)을 쓸 수 있는 앱 것만 읽어 메모리에서만 해석에 씀.
    기기·기록 파일에 복사하지 않고 Gemini로 보내지 않음. 파일이 없거나 못 읽으면 조용히 건너뜀. */
-const IDX_FOLDER={shinhanfc:"신한FC",goodday:"goodday",chachacha:"차차차"};
+const IDX_DIR={shinhanfc:["Claude","app","신한FC","설정"],goodday:["goodday","설정"],chachacha:["Claude","app","차차차","설정"]}; // 항상일상은 내 드라이브 바로 아래 goodday 폴더를 씀
 let IDX={}; // 앱 번호 → {names:[...]} (메모리에만)
 function idxNames(j){
   const out=new Set(),put=v=>{const s=typeof v==="string"?v:v&&(v.name||v["이름"]||v["고객명"]);if(s&&String(s).trim().length>=2)out.add(String(s).trim())};
@@ -705,8 +705,8 @@ function loadIndexes(){ // 이름을 가리는 데 쓰므로 일정 전용(잠�
   return idxP=(async()=>{
     let ok=true;
     await Promise.all(openApps().map(async a=>{
-      const f=IDX_FOLDER[a.id];if(!f)return;
-      try{const j=await Drive.read(["Claude","app",f,"설정"],"말만해요_색인.json");if(gen===g&&j)IDX[a.id]={names:idxNames(j)}}
+      const d=IDX_DIR[a.id];if(!d)return;
+      try{const j=await Drive.read(d,"말만해요_색인.json");if(gen===g&&j)IDX[a.id]={names:idxNames(j)}}
       catch(e){if(a.id==="shinhanfc")ok=false} // 사람 이름이 든 색인을 못 읽음
     }));
     return ok;
