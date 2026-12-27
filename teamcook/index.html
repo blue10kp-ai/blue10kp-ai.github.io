@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("teamcook.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#fafafa":"#141415")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="144">
+<meta name="app-version" content="145">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -276,7 +276,7 @@ a.btn{text-decoration:none}
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
-const VER="1.4.4"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
+const VER="1.4.5"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
 const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (소문자로, 여러 개면 쉼표로 추가)
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive"; // PC 세션들이 쓴 파일을 읽어야 해서 drive (차차차·신한FC와 같은 권한)
@@ -441,7 +441,7 @@ let prefFail=false,openBusy=false; // prefFail: 화면 설정을 못 읽음(활�
 let lastRead=null,readFail=false,busy=false,again=false,reqFail=false;
 let gen=0,dayMark=TODAY(); // gen: 로그인이 바뀔 때마다 1 올림. 기다린 뒤 값이 다르면 그 결과는 버림
 function resetData(){ // 로그아웃·만료·계정 변경: 메모리의 자료를 모두 지움
-  gen++;ready=false;busy=again=starting=false;tl=null;startReq=null;team=null;teamFolder=null;teamMeta=null;lastRead=null;readFail=reqFail=prefFail=openBusy=false;prefs={v:1,dark:true};
+  gen++;clearTimeout(pollT);reqSeen=null;ready=false;busy=again=starting=false;tl=null;startReq=null;team=null;teamFolder=null;teamMeta=null;lastRead=null;readFail=reqFail=prefFail=openBusy=false;prefs={v:1,dark:true};
   for(const o of[days,dayMeta,fcache,folders])for(const k in o)delete o[k];
   monthOk.clear();dayFail.clear();const rb=$("#rbtn");if(rb)rb.classList.remove("on");
 }
@@ -547,7 +547,10 @@ function dayCard(list){
   if(!started){
     if(cur===t){
       const req=startReq&&startReq.date===t;
-      if(req)return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">시작 요청 보냄</div><div class="sub">${startReq.state==="받음"?"PC가 받음 · 곧 진행이 보여요":(off?"쉬는 날은 PC가 요청을 확인하는 중이어야 시작돼요 · 요청 ":"PC가 받으면 시작돼요(최대 10분) · 요청 ")+esc(String(startReq.at||"").slice(11,16))}</div></div><button class="btn sec sm" data-act="start">다시 요청</button></div></div>`;
+if(req){
+        const P=PCS[pcOf(startReq)],at=esc(String(startReq.at||"").slice(11,16)),got=reqGot(startReq),late=!got&&reqLate(startReq);
+        return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">${got?P.ga+" 받음":P.ro+" 요청 보냄"}</div><div class="sub">${got?"곧 진행이 보여요":late?`아직 받지 않았어요. ${P.ga} 켜져 있는지 확인하고, 그 PC의 ${P.sess} 세션에 "작업 시작"이라고 말해 주세요`:P.ga+" 받으면 시작돼요"} · 요청 ${at}</div></div><button class="btn sec sm" data-act="start">다시 요청</button></div></div>`;
+      }
       const first=list[0]?pLong(list[0].who)+" 로그인":"";
       const au=tl&&tl.autoStart,auto=!off&&au&&au.from&&t>=au.from?(au.at||"08:00"):""; // 2026-12-01부터 평일 자동 시작
       return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">${off?"쉬는 날 · 활성화됨":"아직 시작 전"}</div><div class="sub">${auto?`<span class="acc">${esc(auto)} 자동 시작</span> · `:""}${first?"첫 차례 · "+esc(first):"오늘 할 일 "+c.all+"개"}</div></div>${off?`<button class="btn sec" data-act="dayoff"${openBusy?" disabled":""}>취소</button>`:""}<button class="btn pri" data-act="start"${openBusy?" disabled":""}>${I("play",14)}${auto?"지금 시작":"업무 시작"}</button></div></div>`;
@@ -788,8 +791,8 @@ function settingsSheet(){
    ${EMBED||isStandalone()?"":`<div class="opt"><span style="flex:1" class="t2 small">홈 화면에 추가하면 앱처럼 열려요. 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'</span>${deferredInstall?`<button class="btn sec sm" data-act="install">앱 설치</button>`:""}</div>`}
    <div class="help">
     <h4>무엇을 보나요</h4><p>Claude 세션들이 하는 팀 운영 일과(ESL·FC별 할 일)와 진행 상태를 일·주·월로 봐요. 결과는 "총 2명"처럼 한 줄 요약만 보여요.</p>
-    <h4>업무 시작</h4><p>오늘 화면의 [업무 시작]을 누르면 PC에 시작 요청이 가요. PC는 평일 아침(8~11시) 10분마다 요청을 확인해서, 누른 뒤 시작까지 최대 10분쯤 걸려요. 시작되면 진행 상황이 보여요. 12월 1일부터는 따로 말하지 않으면 평일 아침 8시에 저절로 시작돼요(카드에 "08:00 자동 시작"). 그 전에 하려면 [지금 시작]을 누르세요. SOL 로그인은 PC에서 직접 하셔야 해서, 차례가 오면 "로그인 기다리는 중"이 떠요.</p>
-    <h4>쉬는 날에 하기</h4><p>주말·공휴일에도 오늘 화면의 [활성화]를 누르면 그날만 매일 하는 일이 나오고 [업무 시작]을 누를 수 있어요. 시작하기 전에는 [취소]로 되돌려요. 월초 실효·연체 확인일 같은 정해진 일의 날짜는 바뀌지 않아요. 쉬는 날에는 PC가 켜져 있고 요청을 확인하는 중이어야 시작돼요.</p>
+    <h4>업무 시작</h4><p>오늘 화면의 [업무 시작]을 누르고 노트북과 사무실 PC 중 일할 PC를 골라 요청을 보내요. 지난번에 고른 PC가 먼저 선택돼 있어요. 카드에 어느 PC로 보냈는지, 그 PC가 받았는지 보여요. 2분이 지나도 받지 않으면 그 PC가 켜져 있는지 확인하고, 그 PC의 Claude 세션(노트북은 0팀 · 관리팀장, 사무실 PC는 1팀 · 관리팀장)에 "작업 시작"이라고 말하세요. 12월 1일부터는 따로 말하지 않으면 평일 아침 8시에 저절로 시작돼요(카드에 "08:00 자동 시작"). 그 전에 하려면 [지금 시작]을 누르세요. SOL 로그인은 PC에서 직접 하셔야 해서, 차례가 오면 "로그인 기다리는 중"이 떠요.</p>
+    <h4>쉬는 날에 하기</h4><p>주말·공휴일에도 오늘 화면의 [활성화]를 누르면 그날만 매일 하는 일이 나오고 [업무 시작]을 누를 수 있어요. 시작하기 전에는 [취소]로 되돌려요. 월초 실효·연체 확인일 같은 정해진 일의 날짜는 바뀌지 않아요. 쉬는 날에도 고른 PC가 켜져 있어야 시작돼요.</p>
     <h4>상태 표시</h4><p>빈 칸 대기 · 반 칸 진행 중 · 체크 완료 · 빨간 줄 못 함. 주황 점은 연체 확인일, 회색 점은 월초 실효·수수료 같은 정해진 일이에요.</p>
     <h4>팀원정보</h4><p>위 바의 사람 아이콘을 누르면 팀원 이름·사번·SOL 비번이 보여요. 칸을 눌러 바로 고치고 [저장]을 누르면 팀 폴더의 팀원 파일에 고친 칸만 저장돼요. 그 칸이 다른 곳에서 먼저 바뀌었으면 덮지 않고 알려 줘요. 저장하기 전에 로그인이 만료되면, 같은 계정으로 다시 로그인했을 때 고치던 내용이 이어져요. 일 보기의 담당 묶음 제목에서 이름 오른쪽에 사번(주황 글씨)과 SOL 비번(파란 글씨)이 보여요.</p>
     <h4>인트라넷</h4><p>일 보기 날짜 옆 [인트라넷]을 누르면 지금 쓰는 브라우저의 새 창으로 인트라넷이 열려요. 주소는 설정의 인트라넷 주소에 한 번만 넣으면 다른 기기에서도 같이 써요. 로그인은 직접 하세요. 아이디와 비번은 저장하지 않아요.</p>
@@ -863,12 +866,12 @@ async function loadAll(){
   try{
     const months=new Set([cur.slice(0,7),TODAY().slice(0,7)]);
     if(view!=="month"){const ws=weekStart(cur);months.add(ws.slice(0,7));months.add(addD(ws,6).slice(0,7))}
-    let rf=false;const nn=netN;
+    let rf=false;const nn=netN,rn=reqN;
     const [t,r,pf]=await Promise.all([readFile("설정",TL_FILE),readFile("데이터",REQ_FILE).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e;rf=true;return startReq}),DEMO?null:readFile("설정",PREF_FILE).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e;return false})]);
     if(g!==gen)return;
     prefFail=pf===false;
     if(pf&&nn===netN){prefs.intranet=pf.intranet;prefs.openDays=pf.openDays} // 다른 기기에서 바꾼 주소와 활성화
-    tl=t;startReq=r;reqFail=rf;
+    tl=t;if(rn===reqN){if(!rf)setReq(r);reqFail=rf} // 읽는 사이 요청을 보냈으면 옛 값으로 덮지 않음
     await Promise.all([...months].map(loadMonth).concat(loadTeam()));
     if(g!==gen)return;
     readFail=rf||[...dayFail].some(x=>months.has(x.slice(0,7)));if(!readFail)lastRead=new Date();
@@ -880,31 +883,79 @@ async function loadAll(){
   render();
   if(again)return loadAll();
 }
-let startBusy=false;
-async function startWork(){
-  if(startBusy)return;
-  const t=TODAY(),seen=!!(startReq&&startReq.date===t),g=gen;
-  if(!isOn(t)){render();return}
-  if(!confirm(isBiz(t)?"업무를 시작할까요?\nPC에 오늘 일과 시작 요청을 보내요.":"쉬는 날인데 업무를 시작할까요?\nPC에 오늘 일과 시작 요청을 보내요."))return;
-  startBusy=true;
-  try{
-    if(!DEMO){ // 누른 순간의 상태를 새로 읽어, 이미 시작했거나 PC가 받은 요청을 덮지 않음
-      const [r]=await Promise.all([readFile("데이터",REQ_FILE),loadMonth(t.slice(0,7))]);if(g!==gen)return;
-      if(!known(t))throw new Error("read");
-      startReq=r;reqFail=false;render();
-      if(days[t]&&days[t].started){alert("오늘 업무는 이미 시작했어요.");return}
-      if(r&&r.date===t){
-        if(r.state==="받음"){if(!confirm("PC가 이미 요청을 받았어요. 그래도 다시 보낼까요?"))return}
-        else if(!seen){alert("다른 화면에서 이미 요청을 보냈어요.");return}
-      }
-    }
-    const off=-new Date().getTimezoneOffset(),now=new Date(),at=t+"T"+hm(now)+":"+pad(now.getSeconds())+(off>=0?"+":"-")+pad(Math.floor(Math.abs(off)/60))+":"+pad(Math.abs(off)%60);
-    const req={v:1,date:t,at,from:"teamcook",state:"요청"};
-    if(!isBiz(t))req.offday=true; // 쉬는 날에 일부러 시작한 요청
-    await writeFile("데이터",REQ_FILE,req);if(g!==gen)return;startReq=req;render();
-  }catch(e){if(g!==gen)return;if(e.message==="GOOGLE_AUTH")showLogin("로그인이 만료되었습니다. 다시 로그인한 뒤 다시 눌러 주세요.");else alert("시작 요청을 보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.")}
-  finally{startBusy=false}
+/* 업무 시작 요청: 어느 PC가 할지 골라 데이터/시작요청.json의 pc 칸에 "노트북"·"사무실"로 적음. 고른 값은 이 기기에만 기억 */
+const PCS={"노트북":{n:"노트북",ro:"노트북으로",ga:"노트북이",sess:"0팀 · 관리팀장"},"사무실":{n:"사무실 PC",ro:"사무실 PC로",ga:"사무실 PC가",sess:"1팀 · 관리팀장"}};
+const PCK="teamcook.pc",FAST_MS=5000,FAST_FOR=120000;
+let startBusy=false,reqN=0,reqSeen=null,pollT=null; // reqN: 요청을 보내거나 새로 읽을 때마다 1 올림(먼저 읽기 시작한 옛 값이 덮지 않게)
+const lastPc=()=>{try{return localStorage.getItem(PCK)==="사무실"?"사무실":"노트북"}catch(e){return"노트북"}};
+const reqGot=r=>!!r.state&&r.state!=="요청";
+const reqLate=r=>!(Date.now()-Date.parse(r.at)<FAST_FOR);
+function pcOf(r){ // pc가 없는 옛 요청은 노트북. PC가 "받음"으로 바꾸면서 pc를 지웠으면 그 전에 본 값
+  const p=String((r&&r.pc)||"");if(p)return p.startsWith("사무실")?"사무실":"노트북";
+  return reqSeen&&r&&(reqSeen.at===r.at||(reqGot(r)&&reqSeen.date===r.date))?reqSeen.pc:"노트북";
 }
+function setReq(r){reqN++;if(r&&r.date)reqSeen={date:r.date,at:r.at,pc:pcOf(r)};startReq=r}
+function startSheet(){
+  const t=TODAY();if(startBusy||!isOn(t))return;
+  const r=startReq&&startReq.date===t?startReq:null,pick=lastPc();
+  sheet(`<h3>${r?"다시 요청":"업무 시작"}</h3>
+   <div class="small muted" style="margin-bottom:8px">${isBiz(t)?"":"쉬는 날이에요. "}${r?(reqGot(r)?`${PCS[pcOf(r)].ga} 이미 요청을 받았어요.`:`${PCS[pcOf(r)].ro} 보낸 요청이 있어요.`)+" 어느 PC로 보낼까요?":"오늘 일과를 어느 PC에서 할까요?"}</div>
+   ${Object.keys(PCS).map(k=>`<label class="opt" style="min-height:44px;cursor:pointer"><input type="radio" name="pc" value="${k}"${k===pick?" checked":""}><span style="flex:1">${PCS[k].n}</span><span class="small muted">${PCS[k].sess}</span></label>`).join("")}
+   <div class="acts"><button class="btn sec" data-act="close" style="margin-left:auto">닫기</button><button class="btn pri" id="sendBtn" data-act="send" data-date="${t}">요청 보내기</button></div>`);
+}
+const reqSig=r=>JSON.stringify(r?[r.date,r.at,r.state,r.pc]:null);
+async function sendStart(day){
+  if(startBusy)return;const el=document.querySelector("input[name=pc]:checked"),pc=el&&PCS[el.value]?el.value:null,t=TODAY(),g=gen;if(!pc)return;
+  if(day!==t||!isOn(t)){closeSheet();loadAll();return} // 창을 열어 둔 사이 날이 바뀜
+  const seen=startReq&&startReq.date===t?reqSig(startReq):null,to=PCS[pc],btn=$("#sendBtn");
+  const end=()=>{const b=$("#sendBtn");if(b&&b===btn)closeSheet()};
+  startBusy=true;btn.disabled=true;btn.textContent="보내는 중…";
+  try{
+    for(let i=0;;i++){ // 누른 순간의 상태를 새로 읽음. 묻는 사이 바뀌었으면 처음부터 다시
+      let r=null,okd="";
+      if(!DEMO){
+        [r]=await Promise.all([readFile("데이터",REQ_FILE),loadMonth(t.slice(0,7))]);if(g!==gen)return;
+        if(!known(t)||dayFail.has(t))throw new Error("read");
+        r=r&&clone(r);setReq(r);reqFail=false;render();
+        const rt=r&&r.date===t?r:null,from=rt&&PCS[pcOf(rt)],same=rt&&pcOf(rt)===pc;
+        if(days[t]&&days[t].started){
+          if(same){alert("오늘 업무는 이미 시작했어요.");end();return}
+          okd="오늘 업무가 이미 시작됐어요.\n"+to.ro+" 또 보내면 같은 일이 두 번 시작될 수 있어요. 그래도 보낼까요?";
+        }else if(rt&&reqGot(rt))okd=from.ga+" 이미 요청을 받았어요.\n"+(same?"다시":to.ro+"도")+" 보내면 같은 일이 두 번 시작될 수 있어요. 그래도 보낼까요?";
+        else if(rt&&!same)okd=from.ro+" 보낸 요청이 아직 있어요.\n"+to.ro+" 바꿔 보낼까요? 앞의 요청은 없어져요.";
+        else if(rt&&reqSig(rt)!==seen&&i===0){alert("다른 화면에서 이미 "+from.ro+" 요청을 보냈어요.");end();return}
+        if(okd&&!confirm(okd)){end();return}
+      }
+      const off=-new Date().getTimezoneOffset(),now=new Date(),at=t+"T"+hm(now)+":"+pad(now.getSeconds())+(off>=0?"+":"-")+pad(Math.floor(Math.abs(off)/60))+":"+pad(Math.abs(off)%60);
+      const req={v:1,date:t,at,from:"teamcook",state:"요청",pc};
+      if(!isBiz(t))req.offday=true; // 쉬는 날에 일부러 시작한 요청
+      if(!DEMO){
+        const sig=reqSig(r);
+        try{
+          const w=await patchOwn("데이터",REQ_FILE,d=>{if(reqSig(d)!==sig)throw new Error("moved");for(const k in d)delete d[k];Object.assign(d,req)});if(g!==gen)return;
+          if(!w){await writeFile("데이터",REQ_FILE,req);if(g!==gen)return}
+        }catch(e){if(e.message==="moved"&&i<4)continue;throw e}
+      }
+      try{localStorage.setItem(PCK,pc)}catch(e){}
+      setReq(req);reqFail=false;end();render();fastReq();return;
+    }
+  }catch(e){if(g!==gen)return;if(e.message==="GOOGLE_AUTH"){showLogin("로그인이 만료되었습니다. 다시 로그인한 뒤 다시 눌러 주세요.");return}
+    alert("시작 요청을 보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.")}
+  finally{startBusy=false;if(btn.isConnected){btn.disabled=false;btn.textContent="요청 보내기"}}
+}
+function fastReq(){ // 보낸 뒤 2분 동안 시작요청.json만 5초마다 읽음. 받았거나 화면이 가려지면 멈춤. 앞의 읽기가 끝난 뒤 다음을 잡아 겹치지 않음
+  clearTimeout(pollT);if(DEMO)return;const g=gen,until=Date.now()+FAST_FOR;
+  const on=()=>g===gen&&ready&&!document.hidden&&startReq&&startReq.date===TODAY()&&!reqGot(startReq);
+  const next=()=>{const id=pollT=setTimeout(async()=>{
+    if(!on())return;if(Date.now()>=until){render();return} // 2분이 지나면 안내로 바꿈
+    const n=reqN;
+    try{const r=await readFile("데이터",REQ_FILE);if(g!==gen)return;if(n===reqN&&r&&reqSig(r)!==reqSig(startReq)){setReq(clone(r));render()}}
+    catch(e){if(g!==gen)return;if(e.message==="GOOGLE_AUTH"){showLogin("로그인이 만료되었습니다. 다시 로그인해 주세요.");return}}
+    if(id===pollT&&on())next();
+  },FAST_MS)};
+  next();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(pollT)});
 
 /* ---------- 이동 ---------- */
 function go(o){ // {view,day}
@@ -940,7 +991,8 @@ document.addEventListener("click",e=>{
   else if(a.act==="tsave")saveTeam();
   else if(a.act==="tcancel"){teamEdit={};drawTeam()}
   else if(a.act==="today")go({view:"day",day:TODAY()});
-  else if(a.act==="start")startWork();
+  else if(a.act==="start")startSheet();
+  else if(a.act==="send")sendStart(a.date);
   else if(a.act==="dayon"||a.act==="dayoff")setOpen(a.act==="dayon");
   else if(a.act==="reload"){$("#modal").innerHTML="";loadAll()}
   else if(a.act==="logout")logout();
