@@ -18,7 +18,7 @@
   const boxLines = () => ["서류 보완 및 기타문의 시", `${info.name}FC(${info.phone})에게`, "반드시 먼저 연락주세요 ^^"];
   const birthOk = () => /^\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(info.birth); // 숫자 6자리(사용자 지시 2026-12-25)
   const telOk = () => info.phone.replace(/\D/g, "").length >= 9, hasBox = () => !set.nobox && !!info.name && telOk(); // 둘 다 있어야 박스를 넣음
-  let canCust = false, cust = null; // [고객 고르기]로 고른 고객
+  let canCust = false, cust = null, last = null; // [고객 고르기]로 고른 고객. last: PDF를 만들고 나서 푼 고객(같은 서류로 다시 만들 때 연결만 이어 줌)
   const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : set.nobox ? "박스 없이 만듭니다" : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
   const BK = "easyclaim.team:" + window.__email; let base = {}; try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; } catch (e) { /* 새로 받음 */ }
   const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
@@ -103,8 +103,10 @@
   const prog = (t) => { $("prog").hidden = !t; $("prog").textContent = t || ""; };
   // srcs: 넣은 원본 파일마다 { h: 파일 핸들(지울 때 씀), n: 읽은 쪽 수, bad } — 핸들을 못 받은 파일은 지울 수 없음
   const srcs = new Map();
-  async function dropSrc() { // 모든 쪽이 PDF에 들어간 원본만 지움
-    let n = 0, no = 0; for (const [f, o] of srcs) { if (o.gone) continue; if (o.bad || o.n === 0 || pages.filter((p) => p.from === f).length !== o.n) { no++; continue; } try { if (!o.h || !o.h.remove) throw new Error("핸들 없음"); if ((await o.h.queryPermission({ mode: "readwrite" })) !== "granted" && (await o.h.requestPermission({ mode: "readwrite" })) !== "granted") throw new Error("허용 안 함"); await o.h.remove(); o.gone = 1; n++; } catch (e) { console.warn("원본 삭제", f.name, e); no++; } } return [n, no];
+  // [시작]을 누른 순간의 목록만 다룬다: 그 뒤에 넣은 파일은 이 PDF에 없으므로 지우면 안 됨
+  const srcOf = () => [...srcs].filter(([, o]) => !o.gone).map(([f, o]) => [f, o, !o.bad && o.n > 0 && pages.filter((p) => p.from === f).length === o.n]);
+  async function dropSrc(l) { // 모든 쪽이 PDF에 들어간 원본만 지움
+    let n = 0, no = 0; for (const [f, o, full] of l) { if (o.gone) continue; if (!full) { no++; continue; } try { if (!o.h || !o.h.remove) throw new Error("핸들 없음"); if ((await o.h.queryPermission({ mode: "readwrite" })) !== "granted" && (await o.h.requestPermission({ mode: "readwrite" })) !== "granted") throw new Error("허용 안 함"); await o.h.remove(); o.gone = 1; n++; } catch (e) { console.warn("원본 삭제", f.name, e); no++; } } return [n, no];
   }
   function addFiles(list, hs) {
     const fs = [...list]; fs.forEach((f, i) => srcs.set(f, { h: hs && hs[i], n: 0 })); if (!fs.length) return; reading += fs.length; const my = gen; drawAll();
@@ -117,7 +119,7 @@
       srcs.get(f).n++; const p = { id: ++seq, from: f, file: lab, rot: 0, quad: null, name: "", date: "", kind: "기타", isId: false };
       p.src = await S.toBlob(v.canvas, "image/jpeg", 0.93); let u = null;
       try {
-        if (v.words) u = S.understand(v.words);
+        if (v.words) { u = S.understand(v.words); const cd = S.findCard(v.canvas); p.cardish = !!cd || u.kind === "신분증"; if (cd && u.kind === "신분증") { p.isId = true; p.quad = cd.quad; } }
         else {
           const cd = S.findCard(v.canvas), full = !cd && Math.abs(Math.max(v.canvas.width, v.canvas.height) / Math.min(v.canvas.width, v.canvas.height) - S.CARD) < 0.16 && Math.abs(Math.max(v.canvas.width, v.canvas.height) / Math.min(v.canvas.width, v.canvas.height) - 1.414) > 0.04; p.cardish = !!(cd || full);
           if (cd || full) { // 카드 모양이 있으면 펴서 신분증인지 읽어 봄
@@ -130,12 +132,14 @@
         }
       } catch (e) { console.warn("글자 읽기", e); if (!errs.some((x) => /^글자 읽기/.test(x))) errs.push("글자 읽기 도구를 쓰지 못해 이름과 날짜를 직접 넣어야 합니다"); }
       if (my !== gen) return;
-      if (u) { p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; p.nums = u.nums; p.words = !!v.words; p.good = v.words ? 1e6 : u.good || 0; }
+      if (u) { if (S.idLike(u.text)) p.cardish = true; p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; p.nums = u.nums; p.birth = S.birthOf(u.text); p.words = !!v.words; p.good = v.words ? 1e6 : u.good || 0; }
       await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); useCust(p); twins(p); drawAll(); await tick();
     }
   }
+  // 보호자·의사 이름으로 적힌 것이면 환자가 아닐 수 있음 → 사람이 고르게 둠
+  const kin = (t, n) => { for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) if (/보호자|대리인|신청인|위임|수임|의사|의료인|주치|담당|원장|대표|약사|예금주|부모|가족/.test(t.slice(Math.max(0, i - 14), i)) || /^.{0,3}(어머니|아버지|모친|부친|배우자|보호자|원장|의사|약사)/.test(t.slice(i + n.length))) return true; return false; };
   function match() { // 다른 서류에서 확실히 읽은 이름이 이 서류 글자 안에 있으면 그 고객으로
-    const n = other(""); pages.forEach((p) => { if (p.name || !p.text || p.hand) return; const h = n.filter((x) => x.length > 2 && p.text.includes(x)); if (h.length === 1) p.name = h[0]; });
+    const n = other(""); pages.forEach((p) => { if (p.name || !p.text || p.hand || p.split) return; const h = n.filter((x) => x.length > 2 && p.text.includes(x)); if (h.length === 1 && !kin(p.text, h[0])) { p.name = h[0]; p.guess = 1; } });
   }
   // 같은 서류: 확실하면 잘 읽힌 쪽만 남기고 outs로 옮김(되돌릴 수 있음). 비슷하기만 하면 p.like에 상대 id를 적고 사람이 고름
   function twins(p) {
@@ -160,7 +164,11 @@
   const rank = (k) => { const i = S.KINDS.indexOf(k); return i < 0 ? 99 : i; };
   const sortDocs = (l) => l.sort((a, b) => (b.isId - a.isId) || (a.date || "9").localeCompare(b.date || "9") || (a.ord ?? 1e3 + rank(a.kind)) - (b.ord ?? 1e3 + rank(b.kind)) || a.id - b.id);
   const customers = () => other("").map((n) => [n, sortDocs(pages.filter((p) => p.name === n))]);
-  const card = (p) => `<button type="button" class="card" draggable="true" data-p="${p.id}" title="${esc(p.file)}"><span class="th${p.isId ? " idp" : ""}"><img src="${p.url}" alt="" draggable="false"></span>${likes().some((x) => x === p || x.like === p.id) ? "<mark>같은 서류?</mark>" : p.byAi && !p.hand ? "<mark>AI가 읽음</mark>" : ""}<p>${esc(p.isId ? "신분증" : p.kind === "기타" ? p.file : p.kind)}</p></button>`;
+  // 이름은 같은데 생년월일이 다른 서류: 사람이 나누거나 같은 고객이라고 해야 시작할 수 있음
+  const oks = new Set(), bornIn = (n) => [...new Set([cust && nk(cust.name) === nk(n) ? cust.birth : "", ...pages.filter((p) => p.name === n).map((p) => p.birth)].filter(Boolean))], okKey = (n) => n + "|" + [...bornIn(n)].sort().join();
+  const mixed = () => other("").filter((n) => bornIn(n).length > 1 && !oks.has(okKey(n)));
+  function splitName(n) { const [b] = bornIn(n); pages.forEach((p) => { if (p.name !== n) return; delete p.guess; delete p.byCust; if (!p.birth) { p.name = ""; p.hand = 0; p.split = p.aiDone = 1; } else { p.hand = 1; if (p.birth !== b) p.name = `${n}(${p.birth})`; } }); drawAll(); }
+  const card = (p) => `<button type="button" class="card" draggable="true" data-p="${p.id}" title="${esc(p.file)}"><span class="th${p.isId ? " idp" : ""}"><img src="${p.url}" alt="" draggable="false"></span>${likes().some((x) => x === p || x.like === p.id) ? "<mark>같은 서류?</mark>" : p.byAi && !p.hand ? "<mark>AI가 읽음</mark>" : p.guess && !p.hand ? "<mark>이름 확인</mark>" : p.byCust && !p.hand ? "<mark>고른 고객</mark>" : ""}<p>${esc(p.isId ? "신분증" : p.kind === "기타" ? p.file : p.kind)}</p></button>`;
   // ===== AI로 읽기: 관리자가 토글을 켜 두면, PC에서 이름이나 날짜를 못 읽은 쪽만 묻지 않고 공통 중계 서버를 거쳐 Claude로 읽어 채움. 하는 일은 고객·날짜로 나누기, 비슷한 두 쪽이 같은 서류인지 가리기, 병 이름을 PC가 못 읽은 고객의 치료 내용 한 줄 읽기뿐이고, 서류 그림과 글씨는 고치지 않음(12-25 사용자). 신분증과 카드 모양이 보이는 쪽은 안 보냄 =====
   let aiing = false, aiErr = "", aiTap = false; const aiNeed = () => pages.filter((p) => window.__ai && !p.isId && !p.cardish && !p.hand && !p.aiDone && (!p.name || !p.date));
   const likeOf = (p) => pages.find((q) => q.id === p.like), aiPairs = () => (window.__ai ? likes().filter((p) => !p.likeDone && [p, likeOf(p)].every((x) => !x.isId && !x.cardish)) : []), aiLeft = () => aiNeed().length + aiPairs().length + aiSick().length;
@@ -218,13 +226,13 @@
     aiing = false; drawAll(); if (my !== gen) aiAuto();
   }
   function drawDocs() {
-    const cs = customers(), un = pages.filter((p) => !p.name);
+    const cs = customers(), un = pages.filter((p) => !p.name), mix = mixed();
     const aiRow = aiing ? `<div class="ai"><small>${aiTap ? "화면을 한 번 눌러 주세요. 구글 확인 뒤 AI가 이어서 읽습니다" : `AI가 서류를 나누는 중입니다. 남은 일 ${aiLeft()}건`}</small></div>` : aiErr && aiLeft() ? `<div class="ai"><small>AI로 읽지 못했습니다. ${esc(aiErr)}</small><button type="button" class="b" data-ai>다시 읽기</button></div>` : "";
     $("s3").classList.toggle("has", pages.length > 0); let h = "";
     if (un.length) h += `<div class="cu"><div class="cn"><mark>확인할 서류</mark><small style="padding:4px 0">${un.length}쪽</small></div><div><div class="sg">이름을 못 읽었습니다. ${cs.length ? "모두 보내기" : "눌러서 이름을 적어 주세요"}${cs.map(([n]) => `<button type="button" class="b" data-all="${esc(n)}">${esc(n)}</button>`).join("")}</div><div class="dy" data-n="" data-d=""><div class="dt"></div><div class="ts">${un.map(card).join("")}</div></div></div></div>`;
     for (const [n, l] of cs) {
       const ids = l.filter((p) => p.isId), ds = l.filter((p) => !p.isId), days = [...new Set(ds.map((p) => p.date))];
-      h += `<div class="cu"><div class="cn"><input class="nm" data-n="${esc(n)}" value="${esc(n)}" maxlength="20" autocomplete="off" aria-label="고객 이름"><small>${l.length}쪽</small></div><div>`;
+      h += `<div class="cu"><div class="cn"><input class="nm" data-n="${esc(n)}" value="${esc(n)}" maxlength="20" autocomplete="off" aria-label="고객 이름"><small>${l.length}쪽</small></div><div>`; if (mix.includes(n)) h += `<div class="sg"><mark>생년월일이 다릅니다</mark> ${esc(bornIn(n).join(", "))}. 이름이 같은 다른 고객인지 확인해 주세요<button type="button" class="b" data-spl="${esc(n)}">다른 고객으로 나누기</button><button type="button" class="b" data-one="${esc(n)}">같은 고객</button></div>`;
       if (ids.length) h += `<div class="dy" data-n="${esc(n)}" data-d="id"><div class="dt" style="padding-left:6px">신분증</div><div class="ts">${ids.map(card).join("")}</div></div>`;
       h += days.map((d) => `<div class="dy" data-n="${esc(n)}" data-d="${d}"><div class="dt"><input data-dp="date" data-dn="${esc(n)}" data-dd="${d}" value="${d}" placeholder="날짜 고르기" aria-label="진료 날짜" autocomplete="off">${d ? "" : '<mark>날짜 확인</mark>'}</div><div class="ts">${ds.filter((p) => p.date === d).map(card).join("")}</div></div>`).join("") + "</div></div>";
     }
@@ -232,13 +240,14 @@
     if (outs.length) h += `<div class="cu"><div class="cn"><span class="ol">뺀 서류</span><small>${outs.length}쪽</small></div><div><div class="sg">같은 서류가 또 있어서 PDF에 넣지 않습니다. 누르면 견주어 보고 되돌릴 수 있습니다</div><div class="ts out">${outs.map((p) => card(p).replace('draggable="true" data-p', "data-out")).join("")}</div></div></div>`;
     if (pages.length) h += '<p class="note">틀리게 묶였으면 서류를 끌어 옮기거나, 이름과 날짜를 눌러 고칩니다. 서류를 누르면 크게 보고 돌리거나 뺄 수 있습니다</p>';
     $("groups").innerHTML = aiRow + h; $("docCnt").textContent = pages.length ? `${cs.length ? `고객 ${cs.length}명, ` : ""}${pages.length}쪽` : ""; $("clearBtn").hidden = !pages.length && !reading;
-    $("errs").innerHTML = errs.map((e, i) => `<div class="er"><span>${esc(e)}</span><button type="button" class="tx" data-er="${i}">닫기</button></div>`).join("");
+    $("errs").innerHTML = lost.map((l, i) => `<div class="er"><span>앞에서 만든 ${esc(l.filter((m) => !m.kept).map((m) => m.name).join(", "))}: 마무리하지 못했습니다</span><button type="button" class="b" data-kr="${i}">다시 시도</button></div>`).join("") + errs.map((e, i) => `<div class="er"><span>${esc(e)}</span><button type="button" class="tx" data-er="${i}">닫기</button></div>`).join("");
   }
   function drawSum() {
     const cs = customers(), l = ordered(), fp = l.reduce((s, c) => s + formOf(c).pages, 0), un = pages.filter((p) => !p.name).length; let b = "", s = "", ok = !reading && !building && !aiing;
     if (!l.length && !pages.length) { b = "보험사를 고르거나 서류를 넣어 주세요"; ok = false; }
     else if (un) { b = `확인할 서류 ${un}쪽이 남았습니다`; s = "이름을 정해야 시작할 수 있습니다"; ok = false; }
-    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `${cust ? cust.name + " " : ""}청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; if (outs.length) s += `. 같은 서류 ${outs.length}쪽은 뺌`; if (likes().length) s += `. 비슷한 서류 ${likes().length}쌍은 확인해 주세요`; }
+    else if (mixed().length) { b = `${mixed().join(", ")} 고객의 생년월일이 서로 다릅니다`; s = "나눌지 정해야 시작할 수 있습니다"; ok = false; }
+    else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `${cust ? cust.name + " " : ""}청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : "서류만 정리", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", cs.length ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; if (outs.length) s += `. 같은 서류 ${outs.length}쪽은 뺌`; if (likes().length) s += `. 비슷한 서류 ${likes().length}쌍은 확인해 주세요`; const gs = pages.filter((p) => p.guess && !p.hand).length; if (gs) s += `. 다른 글에서 이름을 찾은 ${gs}쪽은 확인해 주세요`; }
     if (reading) { b = "서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; } else if (aiing) { b = aiTap ? "화면을 한 번 눌러 주세요" : "AI가 서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; }
     $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; }
   }
@@ -250,11 +259,11 @@
   });
   S3.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("nm")) e.target.blur(); });
   S3.addEventListener("click", (e) => {
-    if (e.target.closest("[data-ai]")) return aiAuto();
+    if (e.target.closest("[data-ai]")) return aiAuto(); const sp = e.target.closest("[data-spl],[data-one]"); if (sp) { if (building) return; if (sp.dataset.spl) return splitName(sp.dataset.spl); oks.add(okKey(sp.dataset.one)); return drawAll(); }
     const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const o = e.target.closest("[data-out],[data-like]"); if (o) return openCmp(+(o.dataset.out || o.dataset.like)); const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
-  $("errs").addEventListener("click", (e) => { const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
+  $("errs").addEventListener("click", (e) => { const k = e.target.closest("[data-kr]"); if (k) { const l = lost.splice(+k.dataset.kr, 1)[0]; keep(l.job, l); return drawDocs(); } const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
   $("clearBtn").addEventListener("click", () => { if (building) return; if (pages.length && !confirm("넣은 서류를 화면에서 모두 비울까요? 원래 파일은 그대로 있습니다")) return; clearDocs(); });
-  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = 0; srcs.clear(); errs = []; reading = 0; cust = null; drawCust(); prog(""); clearDone(); drawAll(); }
+  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = 0; srcs.clear(); errs = []; reading = 0; cust = last = null; oks.clear(); drawCust(); prog(""); clearDone(); drawAll(); }
   // 끌어서 옮기기(고객·날짜·순서) + 파일 끌어다 놓기
   let dragP = null; const hasF = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
   S3.addEventListener("dragstart", (e) => { const c = e.target.closest("[data-p]"); if (!c) return; dragP = pages.find((p) => p.id === +c.dataset.p); c.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
@@ -339,14 +348,14 @@
     }
     return D.save();
   }
-  async function wipe(list) { const [n, no] = await dropSrc(); list.left = no; list.say = `원본 파일 ${n}개를 지웠습니다${no ? `, ${no}개는 지우지 못했습니다` : ""}`; }
+  async function wipe(list) { const [n, no] = await dropSrc(list.src); list.left = no; list.say = `원본 파일 ${n}개를 지웠습니다${no ? `, ${no}개는 지우지 못했습니다` : ""}`; }
   // 만든 PDF를 관리자 드라이브에 보관(뒤에서). 끝나기 전에 창을 닫으면 물어봄
   let keeping = 0;
   async function keep(job, list) {
-    keeping++; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 시도</button>' : ""); if (again) $("kpA").onclick = () => keep(job, list); };
+    keeping++; list.bad = false; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 시도</button>' : ""); if (again) $("kpA").onclick = () => keep(job, list); };
     let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `마무리하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
     list.say = bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다"; list.bad = bad > 0;
-    if (!bad && list.del) await wipe(list); if (!bad && list.mail) await mailAll(list, say); keeping--; say(list.say, bad > 0);
+    if (!bad && list.del) await wipe(list); if (!bad && list.mail) await mailAll(list, say); keeping--; say(list.say, bad > 0); if (made !== list) { if (bad) { lost.push(list); toast("앞에서 만든 PDF를 마무리하지 못했습니다"); drawDocs(); } else if (list.del) toast(list.say); }
     if (list.left && $("kp") && made === list) { $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b" id="kpD">원본 지우기</button>'); $("kpD").onclick = async () => { await wipe(list); say(list.say); }; }
   }
   // [시작] 옆 '이메일로도 보내기': 보관이 끝난 뒤 저절로 보냄. 켜 둔 것은 기억하지만 적은 주소는 한 번 쓰면 비움
@@ -356,14 +365,15 @@
     const to = list.mail; let n = 0, why = ""; list.mail = ""; for (let i = 0; i < list.length; i++) { say(`${to}로 이메일을 보내는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`); try { await Usage.ask({ a: "mail", job: list.job, i, to }); n++; } catch (e) { console.warn(e); why = e.message; } }
     list.say += n ? `. ${to}로 이메일${list.length > 1 ? ` ${n}개` : ""}를 보냈습니다`.replace("일를", "일을") : ""; if (n < list.length) list.say += `. 이메일 ${list.length - n}개는 보내지 못했습니다(${why}). [이메일로]를 눌러 다시 보내세요`;
   }
-  let made = []; function clearDone() { made.forEach((m) => URL.revokeObjectURL(m.url)); made = []; $("done").hidden = true; }
+  // 화면에서 치운 뒤에도 마무리하지 못한 묶음은 여기에 두고 알림
+  const lost = []; let made = []; function clearDone() { if (made.bad) lost.push(made); made.forEach((m) => URL.revokeObjectURL(m.url)); made = []; $("done").hidden = true; }
   // ===== 고객 고르기: 팀원에게만. 신한FC에서 볼 수 있는 고객 가운데 하나를 고르면 이름을 못 읽은 서류가 그 고객으로 들어가고, 서류 없이 청구서만 만들 때 그 이름을 씀. 목록은 이 창 메모리에만 둠 =====
   let CL = null, clP = null; const nk = (t) => String(t || "").replace(/\s+/g, "").toLowerCase();
   const loadCust = () => clP || (clP = Usage.ask({ a: "cust" }).then((r) => (CL = r)).catch((e) => { clP = null; throw e; }));
   function drawCust() { $("cuBtn").hidden = !canCust; $("cuBtn").textContent = cust ? `${cust.name}${cust.birth ? " " + cust.birth : ""}` : "고객 고르기"; $("cuBtn").classList.toggle("on", !!cust); $("cuNo").hidden = !cust; }
-  const useCust = (p) => { if (cust && !p.name && !p.hand) { p.name = cust.name; p.byCust = 1; } };
+  const useCust = (p) => { if (cust && !p.name && !p.hand && !p.split) { p.name = cust.name; p.byCust = 1; } };
   function setCust(c) {
-    if (building) return; pages.forEach((p) => { if (p.byCust && !p.hand) p.name = ""; delete p.byCust; }); cust = c; match(); pages.forEach(useCust); clearDone(); drawCust(); drawAll();
+    if (building) return; pages.forEach((p) => { if (p.byCust && !p.hand) p.name = ""; delete p.byCust; }); cust = c; last = null; match(); pages.forEach(useCust); clearDone(); drawCust(); drawAll();
     const no = c ? pages.filter((p) => nk(p.name) !== nk(c.name)).length : 0; if (no) toast(`이름이 다른 서류 ${no}쪽은 따로 두었습니다. 같은 고객이면 끌어 옮겨 주세요`);
   }
   // done: 고른 뒤 할 일. f0: 처음에 찾아 둘 이름. off: 지금 맞춘 고객이 있을 때 푸는 일
@@ -391,8 +401,8 @@
   $("start").addEventListener("click", async () => {
     if (building || reading || aiing) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
     const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [[cust ? cust.name : "", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
-    building = true; bt.disabled = true; clearDone(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
-    const row = ([n, l], note) => ({ cust: n, cid: cust && nk(n) === nk(cust.name) ? cust.id : "", cfc: cust ? cust.fc : "", cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, treat: treatOf(l), note });
+    building = true; bt.disabled = true; clearDone(); const src = srcOf(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
+    const who = cust || last, row = ([n, l], note) => ({ cust: n, cid: who && nk(n) === nk(who.name) ? who.id : "", cfc: who ? who.fc : "", cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, treat: treatOf(l), note });
     try {
       bt.textContent = "준비 중"; await teamed; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [];
       await Usage.start({ job, name: info.name, rows: jobs.map((j) => row(j, "")) }); began = true; await S.lib("pdflib"); const good = []; await newForms(); for (const c of cos) { bt.textContent = `${c} 준비 중`; try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
@@ -401,10 +411,11 @@
       Usage.send("done", { job, name: info.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
       let inDir = 0; if (dir) for (const m of made) { try { await Folder.write(dir, m.name, m.blob); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
       for (const m of made) { if (m.saved) continue; const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (made.length > 1) await new Promise((r) => setTimeout(r, 350)); }
-      made.job = job; made.mail = mailTo; $("emTo").value = ""; made.del = set.del && srcs.size > 0; keep(job, made);
+      made.job = job; made.src = src; made.mail = mailTo; $("emTo").value = ""; made.del = set.del && made.src.length > 0; keep(job, made);
       let blocked = 0; if (!mailTo) for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
       cos.forEach((c) => { set.use[c] = (set.use[c] || 0) + 1; }); save(); drawCos();
       $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}${m.docs ? `<small>${esc(m.treat || "치료 내용을 읽지 못했습니다")}</small>` : ""}</span><button type="button" class="b" data-o="${i}">열기</button>${MAIL ? `<button type="button" class="b" data-m="${i}">이메일로</button>` : ""}</div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; if (made.bad) keep(job, made); $("done").hidden = false;
+      last = who; cust = null; pages.forEach((p) => { delete p.byCust; }); drawCust(); // 다음에 넣는 서류가 앞 고객으로 들어가지 않게 고른 고객을 풂
     } catch (e) { console.warn(e); if (began) Usage.send("fail", { job, name: info.name, rows: jobs.map((j) => row(j, String(e.message || "오류").slice(0, 100))) }); errs.push(e.message || "PDF를 만들지 못했습니다"); toast(e.message || "PDF를 만들지 못했습니다"); }
     building = false; drawAll();
   });
@@ -451,8 +462,8 @@
   });
 
   // ===== 시작 준비 =====
-  addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping)) { e.preventDefault(); e.returnValue = ""; } });
-  window.__busy = () => aiing || pages.length > 0 || reading > 0 || building || keeping > 0 || picked.size > 0 || !!cust || !!document.querySelector("dialog[open]"); window.__toast = toast; window.__redraw = drawAll;
+  addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping || lost.length)) { e.preventDefault(); e.returnValue = ""; } });
+  window.__busy = () => aiing || pages.length > 0 || reading > 0 || building || keeping > 0 || lost.length > 0 || picked.size > 0 || !!cust || !!document.querySelector("dialog[open]"); window.__toast = toast; window.__redraw = drawAll;
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   fetch("forms.json?v=" + (document.querySelector('meta[name="app-version"]').content)).then((r) => r.json()).then((j) => { F = j; drawCos(); drawSum(); newForms(); setInterval(newForms, 1800000); }).catch(() => { $("cos").textContent = "보험사 목록을 받지 못했습니다. 새로고침해 주세요"; });
   drawAll();

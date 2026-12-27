@@ -316,7 +316,7 @@
     if ((p.name && q.name && p.name !== q.name) || p.kind !== q.kind) return "";
     if (p.isId) return p.name && p.name === q.name && ["주민등록증", "운전면허", "외국인등록"].some((k) => a.includes(k) && b.includes(k)) ? "like" : "";
     if (p.date && q.date && p.date !== q.date) return ""; const n = p.nums || [], m = q.nums || [];
-    if (p.words && q.words) return a.replace(/\s/g, "") === b.replace(/\s/g, "") ? "same" : ""; // 글자가 들어 있는 PDF끼리는 글자가 정확하다
+    if (p.words && q.words) return a.replace(/\s/g, "") === b.replace(/\s/g, "") ? "like" : ""; // 글자가 같아도 그림이 다르면(위 sameImg) 다른 서류일 수 있어 사람이 고름
     const c = common(n, m), all = Math.max(n.length, m.length), d = dice(a, b);
     if (p.name && p.name === q.name && p.date && p.date === q.date && all >= 6 && c === n.length && c === m.length && d > 0.9) return "same";
     return all >= 4 ? (c / all >= 0.7 && d > 0.7 ? "like" : "") : a.length > 60 && b.length > 60 && d > 0.85 ? "like" : "";
@@ -333,5 +333,14 @@
     const w = [...new Set((p.text || "").match(WORD) || [])]; if (w.length) return { t: w.slice(0, 2).join("·"), sure: false };
     const d = DEPT.exec(p.text || ""); return d ? { t: d[0] + " 진료", sure: false } : null;
   }
-  g.Scan = { treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
+  // 서류에 적힌 생년월일(6자리). 주민번호 앞자리나 '생년월일' 바로 뒤의 날짜만. 서로 다른 것이 둘 이상이면 누구 것인지 몰라 빈 값
+  function birthOf(text) {
+    const o = new Set(), ok = (y, m, d) => { if (m >= 1 && m <= 12 && d >= 1 && d <= 31) o.add(y + String(m).padStart(2, "0") + String(d).padStart(2, "0")); };
+    for (const m of (text || "").matchAll(/(?<!\d)(\d\d)(\d\d)(\d\d)-[1-8*]/g)) ok(m[1], +m[2], +m[3]);
+    for (const m of (text || "").matchAll(/생년월일[^\d가-힣\n]{0,4}(?:(?:19|20)?(\d\d)[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})|(?:19|20)?(\d\d)(\d\d)(\d\d))(?!\d)/g)) ok(m[1] || m[4], +(m[2] || m[5]), +(m[3] || m[6]));
+    return o.size === 1 ? [...o][0] : "";
+  }
+  // 신분증으로 보이는 글자인지: AI로 보내지 않을 쪽을 고르는 데만 씀
+  const idLike = (t) => /주민등록증|운전면허증|외국인등록증|국내거소신고증/.test(t || "") && /\d{6}-?[1-8*][\d*]{3,}|\d\d-\d\d-\d{6}-\d\d/.test(t || "");
+  g.Scan = { birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
 })(window);

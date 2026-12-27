@@ -19,13 +19,17 @@
 - 서류 원본과 쪽 그림: 브라우저 메모리에만 둠
 - 만든 PDF: 다운로드 폴더나 사용자가 고른 폴더, 그리고 관리자 드라이브(`Usage.upload`)
 - 사용 기록(고객 이름, 보험사, 쪽수, 치료 내용 한 줄, 파일 이름): 서버
-- localStorage: `easyclaim.auth`, `easyclaim.v1:<이메일>`, `easyclaim.team:<이메일>`, `easyclaim.queue`(아직 못 보낸 기록)
+- localStorage: `easyclaim.auth`, `easyclaim.v1:<이메일>`, `easyclaim.team:<이메일>`, `easyclaim.queue`(아직 못 보낸 기록. 만든 사람이 로그인했을 때만 보내고 30일 뒤 지움)
 - IndexedDB `easyclaim`: 저장 폴더 핸들, 새로 받은 청구서 양식
 - AI: 관리자가 켰을 때만 `클로드AI.js`의 공통 중계 서버로 쪽 그림을 보냄. 보내기 전에 서버에 다시 확인함(`a: "ai"`)
 
 ## 고칠 때
 - 배포할 때마다 `index.html`의 `app-version`과 모든 `?v=`, `sw.js`의 캐시 이름을 함께 올림
 - `window.__busy()`가 true이면 자동 업데이트와 로그인 재확인이 미뤄짐. 새 작업 상태를 만들면 여기에 넣기
+- 원본 지우기는 [시작]을 누른 순간의 목록(`made.src`)만 다룸. 나중에 넣은 파일은 건드리지 않음
+- 이름이 같고 생년월일이 다른 서류는 사용자가 나눌지 정해야 시작할 수 있음(`mixed`)
+- 신분증으로 보이는 쪽은 `cardish`로 표시하고 AI로 보내지 않음
+- 일하는 중에 로그인이 끝나면 화면을 두고 다시 로그인함(`relogin`). 서류가 있을 때 새로고침하지 않음
 - `localhost`에서는 서버 주소가 `/api`, AI 주소가 `/ai`로 바뀜. 시험은 여기에 가짜 응답을 붙여서 함
 - 시험에는 지어낸 서류만 씀. 실제 고객 서류, 실제 서버, 실제 AI를 쓰지 않음
 - 라이브러리(pdf.js, pdf-lib, tesseract.js 등)는 `scan.js`의 `LIB`에 판과 무결성 값이 고정됨. 판을 바꾸면 둘 다 바꾸기

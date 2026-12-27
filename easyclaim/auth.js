@@ -49,21 +49,56 @@
   $("who").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 보험사가 사라집니다. 모든 앱에서 로그아웃할까요?")) return; } else if (!confirm("모든 앱에서 로그아웃됩니다")) return; window.__leave = true; put(G, null); shut(); });
   // 사용 기록: 시작은 바로 적혀야 진행하고, 결과는 못 보내면 이 PC에 잠깐 두었다가 다시 보냄
   const Q = "easyclaim.queue"; let sending = false;
-  let run = null; const flush = () => run || (run = flush1().finally(() => { run = null; }));
-  async function flush1() { if (sending || !session) return; sending = true; try { let q = get(Q) || []; while (q.length) { const r = await call({ ...q[0], key: session.key }); if (!r.ok && r.why !== "error") { stop(r.why); break; } q = (get(Q) || []).slice(1); put(Q, q.length ? q : null); } } catch (e) { /* 다음에 다시 */ } sending = false; }
+  let run = null; const flush = () => (run = (run || Promise.resolve()).then(flush1));
+  // 줄마다 만든 사람(who)을 적어 그 사람이 로그인했을 때만 보냄. 서버가 잠깐 오류면 버리지 않고 남겨 둠. 30일 넘은 것은 지움
+  const same = (a, b) => a.k === b.k, keepQ = (l) => put(Q, l.length ? l.slice(-100) : null), newK = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  { const old = get(ME), l = get(Q) || []; if (l.length) keepQ(l.map((x) => (x.k ? x : { ...x, k: newK(), t: Date.now(), who: (old && old.email) || "" })).filter((x) => x.t > Date.now() - 30 * 864e5)); }
+  async function flush1() {
+    if (sending || !session) return; sending = true;
+    try {
+      for (const x of (get(Q) || []).filter((v) => session && v.who === session.email)) {
+        const { k, t, who, ...o } = x, r = await send(o); if (!r.ok && r.why !== "error") { stop(r.why); break; }
+        if (r.ok) keepQ((get(Q) || []).filter((v) => !same(v, x)));
+      }
+    } catch (e) { /* 다음에 다시 */ } sending = false;
+  }
+  // 서버 부르기. 일하는 중에 로그인이 끝났으면 화면을 그대로 두고 다시 로그인한 뒤 한 번 더 부름
+  async function send(o) {
+    const me = session; if (!me) throw new Error(WHY.login); let r = await call({ ...o, key: me.key });
+    if (!r.ok && r.why === "login" && window.__busy && window.__busy()) { if (session && session.key === me.key) await relogin(); if (!session) throw new Error(WHY.login); r = await call({ ...o, key: session.key }); }
+    return r;
+  }
+  let re = null;
+  function relogin() {
+    return re || (re = new Promise((ok, no) => {
+      const D = document.createElement("dialog"), me = session.email; D.innerHTML = '<div class="dh"><h2>다시 로그인해 주세요</h2></div><p>로그인이 끝났습니다. 넣은 서류는 그대로 있습니다. 같은 계정으로 로그인하면 이어서 합니다</p><p class="note" role="status"></p><div class="cf" style="gap:8px"><button type="button" class="b" data-x>나중에</button> <button type="button" class="b p" data-ok>Google 계정으로 로그인</button></div>';
+      const say = (t) => { D.querySelector(".note").textContent = t; }, end = (e) => { D.close(); D.remove(); re = null; e ? no(e) : ok(); }; say(me); document.body.append(D); D.showModal();
+      D.addEventListener("cancel", (e) => { e.preventDefault(); end(new Error(WHY.login)); }); D.querySelector("[data-x]").onclick = () => end(new Error(WHY.login));
+      D.querySelector("[data-ok]").onclick = () => {
+        if (!(window.google && google.accounts && google.accounts.oauth2)) return say("구글 로그인을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요");
+        google.accounts.oauth2.initTokenClient({ client_id: CLIENT, scope: SCOPE, include_granted_scopes: true, hint: me, prompt: "",
+          error_callback: () => say("로그인을 마치지 못했습니다. 팝업을 허용하고 다시 눌러 주세요"),
+          callback: async (g) => {
+            if (!g || g.error || !g.access_token) return say("로그인하지 못했습니다. 다시 눌러 주세요"); say("확인 중"); let r; try { r = await call({ a: "login", token: g.access_token }); } catch (e) { return say("인터넷 연결을 확인하고 다시 눌러 주세요"); }
+            if (!D.open) return; if (r.email && r.email !== me) return say(`${me} 계정으로 로그인해 주세요. 지금 화면의 서류는 그 계정의 것입니다`); if (!r.ok) return say(WHY[r.why] || WHY.error);
+            const now = Date.now(); session = { email: me, key: r.key, exp: r.exp }; put(ME, session); put(G, { v: 1, token: g.access_token, exp: now + (Number(g.expires_in) || 3600) * 1000, scopes: String(g.scope || "").split(" ").filter(Boolean), email: me, login: now }); put(AM, null); window.__ai = !!r.ai; end();
+          } }).requestAccessToken();
+      };
+    }));
+  }
   function stop(why) { put(ME, null); if (why === "login") put(G, null); session = null; window.__leave = true; alert(WHY[why] || WHY.error); location.reload(); }
   window.Usage = {
-    async ask(o) { if (!session) throw new Error(WHY.login); let r; try { r = await call({ ...o, key: session.key }); } catch (e) { throw new Error("인터넷 연결을 확인해 주세요"); } if (!r.ok) throw new Error(WHY[r.why] || WHY.error); return r; },
-    async start(o) { if (!session) throw new Error(WHY.login); let r; try { r = await call({ a: "log", ev: "start", ...o, key: session.key }); } catch (e) { throw new Error("인터넷에 연결되어야 시작할 수 있습니다"); } if (!r.ok) { if (r.why !== "error") stop(r.why); throw new Error(WHY[r.why] || WHY.error); } },
+    async ask(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send(o); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷 연결을 확인해 주세요"); } if (!r.ok) throw new Error(WHY[r.why] || WHY.error); return r; },
+    async start(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send({ a: "log", ev: "start", ...o }); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷에 연결되어야 시작할 수 있습니다"); } if (!r.ok) { if (r.why !== "error") stop(r.why); throw new Error(WHY[r.why] || WHY.error); } },
     // 만든 PDF를 관리자 드라이브로. 4MB씩, 끊기면 처음부터 두 번 더
     async upload(job, i, blob) {
-      const post = async (o) => { if (!session) throw new Error(WHY.login); const r = await call({ a: "up", job, i, ...o, key: session.key }); if (!r.ok) throw new Error(r.why); return r; }, P = 4 * 1024 * 1024;
+      const post = async (o) => { if (!session) throw new Error(WHY.login); const r = await send({ a: "up", job, i, ...o }); if (!r.ok) throw new Error(r.why); return r; }, P = 4 * 1024 * 1024;
       for (let n = 0; ; n++) try {
         await flush(); if ((await post({ step: "start", size: blob.size })).done) return;
         for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); await post({ step: "part", at, data }); } return;
-      } catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, 1500 * (n + 1))); }
+      } catch (e) { if (n >= 2 || e.message === WHY.login) throw e; await new Promise((r) => setTimeout(r, 1500 * (n + 1))); }
     },
-    send(ev, o) { const q = get(Q) || []; q.push({ a: "log", ev, ...o }); put(Q, q.slice(-100)); flush(); }
+    send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email }); keepQ(q); flush(); }
   };
   async function check() { // 6시가 지났거나 허용이 풀렸으면 닫음(작업 중에는 끝날 때까지 기다림)
     if (!session || (window.__busy && window.__busy())) return; if (session.exp <= Date.now()) { am6(); return shut(); }
