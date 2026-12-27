@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id), S = window.Scan, KEY = "easyclaim.v1";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 설정은 로그인한 사람마다: 서버(관리자 드라이브 허용계정.json)에 두어 다른 PC에서도 불러오고, 이 PC에도 사본. 아직 못 보낸 것이 있으면 이 PC 것이 먼저
-  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, del: !!(j && j.del), nobox: !!(j && j.nobox), adr: !!(j && j.adr), mail: MAIL && !!(j && j.mail) });
+  const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, wipe: !!(j && j.wipe), nobox: !!(j && j.nobox), adr: !!(j && j.adr), mail: MAIL && !!(j && j.mail) });
   let loc = null; try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
   let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT;
   const keepLoc = (dirty) => { try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
@@ -24,8 +24,8 @@
   const BK = "easyclaim.team:" + window.__email; let base = {}; try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; } catch (e) { /* 새로 받음 */ }
   const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
   const drawMe = () => { $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; [["myName", "name", "홍길동"], ["myPhone", "phone", "010-0000-0000"], ["myBirth", "birth", "800101"], ["myAddr", "addr", ""]].forEach(([i, k, eg]) => { $(i).placeholder = base[k] || eg; }); $("boxOn").checked = !set.nobox; drawBoxPv(); };
-  $("delSrc").checked = set.del;
-  $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("저장된 PDF를 확인한 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n저장 위치를 폴더로 정해 두면 앱이 확인하고 지웁니다. 다운로드 폴더는 앱이 확인할 수 없어 직접 확인하고 눌러야 지웁니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
+  $("delSrc").checked = set.wipe; // 예전 이름은 del. 저장 확인이 없던 때 켠 것은 잇지 않고 꺼진 상태로 시작
+  $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("저장된 PDF를 확인한 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n저장 위치를 폴더로 정해 두면 앱이 확인하고 지웁니다. 다운로드 폴더는 앱이 확인할 수 없어 직접 확인하고 눌러야 지웁니다.\n\n켤까요?")) e.target.checked = false; set.wipe = e.target.checked; save(); });
   $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); save(); drawBoxPv(); drawSum(); });
   $("myPhone").addEventListener("input", (e) => { const f = phoneFmt(e.target.value); if (e.target.selectionStart === e.target.value.length) e.target.value = f; set.phone = f; save(); drawBoxPv(); drawSum(); });
   $("myBirth").addEventListener("input", (e) => { const d = e.target.value.replace(/\D/g, ""); e.target.value = set.birth = d.length === 8 ? d.slice(2) : d.slice(0, 6); save(); });
@@ -435,7 +435,7 @@
       Usage.send("done", { job, name: info.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
       let inDir = 0; if (dir) for (const m of made) { try { await Folder.write(dir, m.name, m.blob); if (!(await Folder.same(dir, m.name, m.blob))) throw new Error("저장된 파일이 다름"); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
       for (const m of made) { if (m.saved) continue; const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (made.length > 1) await new Promise((r) => setTimeout(r, 350)); }
-      made.job = job; made.dir = dir; made.src = src; made.mail = mailTo; $("emTo").value = ""; made.del = set.del && made.src.length > 0; keep(job, made);
+      made.job = job; made.dir = dir; made.src = src; made.mail = mailTo; $("emTo").value = ""; made.del = set.wipe && made.src.length > 0; keep(job, made);
       let blocked = 0; if (!mailTo) for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
       madeSig = sig; cos.forEach((c) => { set.use[c] = (set.use[c] || 0) + 1; }); save(); drawCos();
       $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}${m.docs ? `<small>${esc(m.treat || "치료 내용을 읽지 못했습니다")}</small>` : ""}</span><button type="button" class="b" data-o="${i}">열기</button>${MAIL ? `<button type="button" class="b" data-m="${i}">이메일로</button>` : ""}</div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; $("done").hidden = false; if (!made.busy) keep(job, made);
