@@ -24,7 +24,7 @@
   const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
   const drawMe = () => { $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; [["myName", "name", "홍길동"], ["myPhone", "phone", "010-0000-0000"], ["myBirth", "birth", "800101"], ["myAddr", "addr", ""]].forEach(([i, k, eg]) => { $(i).placeholder = base[k] || eg; }); $("boxOn").checked = !set.nobox; drawBoxPv(); };
   $("delSrc").checked = set.del;
-  $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("PDF가 저장되면 넣은 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
+  $("delSrc").addEventListener("change", (e) => { if (e.target.checked && !confirm("저장된 PDF를 확인한 원본 파일(스캔·사진)을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.\n\n저장 위치를 폴더로 정해 두면 앱이 확인하고 지웁니다. 다운로드 폴더는 앱이 확인할 수 없어 직접 확인하고 눌러야 지웁니다.\n\n켤까요?")) e.target.checked = false; set.del = e.target.checked; save(); });
   $("myName").addEventListener("input", (e) => { set.name = e.target.value.trim().replace(/\s*FC$/i, ""); save(); drawBoxPv(); drawSum(); });
   $("myPhone").addEventListener("input", (e) => { const f = phoneFmt(e.target.value); if (e.target.selectionStart === e.target.value.length) e.target.value = f; set.phone = f; save(); drawBoxPv(); drawSum(); });
   $("myBirth").addEventListener("input", (e) => { const d = e.target.value.replace(/\D/g, ""); e.target.value = set.birth = d.length === 8 ? d.slice(2) : d.slice(0, 6); save(); });
@@ -103,10 +103,20 @@
   const prog = (t) => { $("prog").hidden = !t; $("prog").textContent = t || ""; };
   // srcs: 넣은 원본 파일마다 { h: 파일 핸들(지울 때 씀), n: 읽은 쪽 수, bad } — 핸들을 못 받은 파일은 지울 수 없음
   const srcs = new Map();
-  // [시작]을 누른 순간의 목록만 다룬다: 그 뒤에 넣은 파일은 이 PDF에 없으므로 지우면 안 됨
-  const srcOf = () => [...srcs].filter(([, o]) => !o.gone).map(([f, o]) => [f, o, !o.bad && o.n > 0 && pages.filter((p) => p.from === f).length === o.n]);
-  async function dropSrc(l) { // 모든 쪽이 PDF에 들어간 원본만 지움
-    let n = 0, no = 0; for (const [f, o, full] of l) { if (o.gone) continue; if (!full) { no++; continue; } try { if (!o.h || !o.h.remove) throw new Error("핸들 없음"); if ((await o.h.queryPermission({ mode: "readwrite" })) !== "granted" && (await o.h.requestPermission({ mode: "readwrite" })) !== "granted") throw new Error("허용 안 함"); await o.h.remove(); o.gone = 1; n++; } catch (e) { console.warn("원본 삭제", f.name, e); no++; } } return [n, no];
+  // [시작]을 누른 순간의 목록만 다룬다(그 뒤에 넣은 파일은 이 PDF에 없음): [파일, 정보, 그 쪽들이 들어간 PDF 번호들, 지우면 안 되는 이유]
+  const WAIT = "저장된 PDF를 확인해 주세요", srcOf = (names) => [...srcs].filter(([, o]) => !o.gone).map(([f, o]) => { const l = pages.filter((p) => p.from === f); return [f, o, [...new Set(l.map((p) => names.indexOf(p.name)))], o.bad || !o.n ? "다 읽지 못한 파일" : l.length !== o.n ? "PDF에 넣지 않은 쪽이 있음" : ""]; });
+  // 원본 지우기: 그 파일의 쪽이 들어간 PDF가 모두 드라이브에 보관되고, 저장 폴더에 똑같이 있는 것까지 다시 읽어 확인한 뒤에만. 다운로드 폴더는 앱이 확인할 수 없으므로 사람이 확인하고 누를 때(sure)만. 남긴 파일은 [이름, 이유]로 돌려줌
+  async function dropSrc(list, sure) {
+    let n = 0; const left = [], safe = []; for (const m of list) safe.push(!!m.kept && (sure || (!!m.saved && !!list.dir && (await Folder.same(list.dir, m.name, m.blob)))));
+    for (const [f, o, at, why] of list.src) {
+      if (o.gone) continue; let w = why || (!at.length || at.some((i) => !list[i] || !list[i].kept) ? "마무리하지 못한 PDF에 든 서류" : at.some((i) => !safe[i]) ? WAIT : "");
+      if (!w) try {
+        if (!o.h || !o.h.remove) w = "앱이 지울 수 없는 파일"; else if ((await o.h.queryPermission({ mode: "readwrite" })) !== "granted" && (await o.h.requestPermission({ mode: "readwrite" })) !== "granted") w = "지우기를 허용하지 않음";
+        else { const now = await o.h.getFile(); if (now.size !== f.size || now.lastModified !== f.lastModified) w = "넣은 뒤에 바뀐 파일"; else { await o.h.remove(); o.gone = 1; n++; } }
+      } catch (e) { console.warn("원본 삭제", e); w = "지우지 못함"; }
+      if (w) left.push([f.name, w]);
+    }
+    return [n, left];
   }
   function addFiles(list, hs) {
     const fs = [...list]; fs.forEach((f, i) => srcs.set(f, { h: hs && hs[i], n: 0 })); if (!fs.length) return; reading += fs.length; const my = gen; drawAll();
@@ -348,15 +358,23 @@
     }
     return D.save();
   }
-  async function wipe(list) { const [n, no] = await dropSrc(list.src); list.left = no; list.say = `원본 파일 ${n}개를 지웠습니다${no ? `, ${no}개는 지우지 못했습니다` : ""}`; }
+  const AGAIN = [WAIT, "지우기를 허용하지 않음", "지우지 못함"]; // 사람이 눌러서 다시 해 볼 수 있는 이유
+  async function wipe(list, sure) {
+    const [n, left] = await dropSrc(list, sure); list.gone = (list.gone || 0) + n; list.left = left; const by = new Map(); left.forEach(([f, w]) => by.set(w, (by.get(w) || []).concat(f)));
+    list.del1 = [list.gone ? `원본 파일 ${list.gone}개를 지웠습니다` : "", left.length ? `원본 파일 ${left.length}개는 지우지 않았습니다. ${[...by].map(([w, l]) => `${w}: ${l.slice(0, 5).join(", ")}${l.length > 5 ? ` 등 ${l.length}개` : ""}`).join(" / ")}` : ""].filter(Boolean).join(". ");
+  }
   // 만든 PDF를 관리자 드라이브에 보관(뒤에서). 끝나기 전에 창을 닫으면 물어봄
   let keeping = 0;
   async function keep(job, list) {
-    keeping++; list.bad = false; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 시도</button>' : ""); if (again) $("kpA").onclick = () => keep(job, list); };
+    if (list.busy) return; list.busy = 1; keeping++; list.bad = false; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 시도</button>' : ""); if (again && k) $("kpA").onclick = () => keep(job, list); };
     let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `마무리하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
-    list.say = bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다"; list.bad = bad > 0;
-    if (!bad && list.del) await wipe(list); if (!bad && list.mail) await mailAll(list, say); keeping--; say(list.say, bad > 0); if (made !== list) { if (bad) { lost.push(list); toast("앞에서 만든 PDF를 마무리하지 못했습니다"); drawDocs(); } else if (list.del) toast(list.say); }
-    if (list.left && $("kp") && made === list) { $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b" id="kpD">원본 지우기</button>'); $("kpD").onclick = async () => { await wipe(list); say(list.say); }; }
+    if (list.del) await wipe(list); list.say = [bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다", list.del1].filter(Boolean).join(". "); list.bad = bad > 0;
+    if (!bad && list.mail) await mailAll(list, say); keeping--; list.busy = 0; say(list.say, bad > 0); if (made !== list) { if (bad) { lost.push(list); toast("앞에서 만든 PDF를 마무리하지 못했습니다"); drawDocs(); } else if (list.del) toast(list.del1 || list.say); }
+    if (list.del && list.left.some((x) => AGAIN.includes(x[1])) && $("kp") && made === list) {
+      $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b" id="kpD">원본 지우기</button>'); $("kpD").onclick = async (e) => { if (list.busy) return;
+        if (list.left.some((x) => x[1] === WAIT) && !confirm("저장된 PDF를 열어 모든 쪽이 있는 것을 확인하셨나요?\n\n확인을 누르면 원본 파일을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.")) return;
+        list.busy = 1; e.target.disabled = true; await wipe(list, true); list.busy = 0; list.say = list.del1; say(list.say, list.bad); };
+    }
   }
   // [시작] 옆 '이메일로도 보내기': 보관이 끝난 뒤 저절로 보냄. 켜 둔 것은 기억하지만 적은 주소는 한 번 쓰면 비움
   const mailOk = (t) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(t), drawEm = () => { $("emOn").checked = set.mail; $("emTo").hidden = !set.mail; }; $("emTo").placeholder = window.__email; $("emBox").hidden = $("pxMl").hidden = !MAIL; drawEm();
@@ -401,7 +419,7 @@
   $("start").addEventListener("click", async () => {
     if (building || reading || aiing) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
     const cos = ordered(), cs = customers(), jobs = cs.length ? cs : [[cust ? cust.name : "", []]], d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
-    building = true; bt.disabled = true; clearDone(); const src = srcOf(); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
+    building = true; bt.disabled = true; clearDone(); const src = srcOf(jobs.map((j) => j[0])); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
     const who = cust || last, row = ([n, l], note) => ({ cust: n, cid: who && nk(n) === nk(who.name) ? who.id : "", cfc: who ? who.fc : "", cos: cos.join(", "), form: cos.reduce((s, c) => s + formOf(c).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, treat: treatOf(l), note });
     try {
       bt.textContent = "준비 중"; await teamed; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [];
@@ -409,12 +427,12 @@
       if (bad.length) throw new Error(`${bad.join("·")} 청구서를 준비하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요`);
       for (let i = 0; i < jobs.length; i++) { const [n, l] = jobs[i]; let name = [ymd, n, info.name, "보험금청구서"].filter(Boolean).map(safe).join(" - ") + ".pdf"; if (dir) { name = await Folder.freeName(dir, name, used); used.push(name); } const by = await buildPdf(good, l, name.replace(/\.pdf$/, ""), (t) => { bt.textContent = jobs.length > 1 ? `${i + 1}/${jobs.length} ${t}` : t; }); const f = new File([by], name, { type: "application/pdf" }); made.push({ name, url: URL.createObjectURL(f), blob: f, size: f.size, id: l.some((p) => p.isId), treat: treatOf(l), docs: l.some((p) => !p.isId) }); await tick(); }
       Usage.send("done", { job, name: info.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
-      let inDir = 0; if (dir) for (const m of made) { try { await Folder.write(dir, m.name, m.blob); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
+      let inDir = 0; if (dir) for (const m of made) { try { await Folder.write(dir, m.name, m.blob); if (!(await Folder.same(dir, m.name, m.blob))) throw new Error("저장된 파일이 다름"); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
       for (const m of made) { if (m.saved) continue; const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (made.length > 1) await new Promise((r) => setTimeout(r, 350)); }
-      made.job = job; made.src = src; made.mail = mailTo; $("emTo").value = ""; made.del = set.del && made.src.length > 0; keep(job, made);
+      made.job = job; made.dir = dir; made.src = src; made.mail = mailTo; $("emTo").value = ""; made.del = set.del && made.src.length > 0; keep(job, made);
       let blocked = 0; if (!mailTo) for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
       cos.forEach((c) => { set.use[c] = (set.use[c] || 0) + 1; }); save(); drawCos();
-      $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}${m.docs ? `<small>${esc(m.treat || "치료 내용을 읽지 못했습니다")}</small>` : ""}</span><button type="button" class="b" data-o="${i}">열기</button>${MAIL ? `<button type="button" class="b" data-m="${i}">이메일로</button>` : ""}</div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; if (made.bad) keep(job, made); $("done").hidden = false;
+      $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < made.length ? ", " : ""}${inDir < made.length ? `${made.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}${m.docs ? `<small>${esc(m.treat || "치료 내용을 읽지 못했습니다")}</small>` : ""}</span><button type="button" class="b" data-o="${i}">열기</button>${MAIL ? `<button type="button" class="b" data-m="${i}">이메일로</button>` : ""}</div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; $("done").hidden = false; if (!made.busy) keep(job, made);
       last = who; cust = null; pages.forEach((p) => { delete p.byCust; }); drawCust(); // 다음에 넣는 서류가 앞 고객으로 들어가지 않게 고른 고객을 풂
     } catch (e) { console.warn(e); if (began) Usage.send("fail", { job, name: info.name, rows: jobs.map((j) => row(j, String(e.message || "오류").slice(0, 100))) }); errs.push(e.message || "PDF를 만들지 못했습니다"); toast(e.message || "PDF를 만들지 못했습니다"); }
     building = false; drawAll();

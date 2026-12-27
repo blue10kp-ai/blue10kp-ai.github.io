@@ -22,7 +22,8 @@
     async allowed() { if (!H) return null; const o = { mode: "readwrite" }; return (await H.queryPermission(o)) === "granted" || (await H.requestPermission(o)) === "granted" ? H : null; },
     async need() { if (!H) return Folder.pick(); const h = await Folder.allowed(); if (!h) window.__toast("저장 폴더를 쓰도록 허용해야 열 수 있습니다"); return h; },
     async freeName(h, name, used) { for (let i = 1; ; i++) { const n = i === 1 ? name : name.replace(/\.pdf$/, ` (${i}).pdf`); if (used.includes(n)) continue; try { await h.getFileHandle(n); } catch (e) { if (e.name === "NotFoundError") return n; throw e; } } },
-    async write(h, name, blob) { const w = await (await h.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); }
+    async write(h, name, blob) { const w = await (await h.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); },
+    async same(h, name, blob) { try { const f = await (await h.getFileHandle(name)).getFile(); if (f.size !== blob.size) return false; const [a, b] = (await Promise.all([f.arrayBuffer(), blob.arrayBuffer()])).map((x) => new Uint8Array(x)); return a.every((v, i) => v === b[i]); } catch (e) { return false; } } // 저장된 파일이 만든 것과 똑같은지
   };
   $("fdB").addEventListener("click", () => Folder.pick()); $("fdR").addEventListener("click", async () => { H = null; paint(); try { await db("readwrite", (s) => s.delete("folder:" + me())); } catch (e) { /* 이번 창에서만 */ } window.__toast("저장 위치를 다운로드로 되돌렸습니다"); }); paint(); db("readonly", (s) => s.get("folder:" + me())).then((h) => { if (h) { H = h; paint(); } }).catch(() => {});
   const M = $("mine"), ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
