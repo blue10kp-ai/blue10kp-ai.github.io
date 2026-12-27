@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("teamcook.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#fafafa":"#141415")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="145">
+<meta name="app-version" content="146">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -276,7 +276,7 @@ a.btn{text-decoration:none}
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
-const VER="1.4.5"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
+const VER="1.4.6"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
 const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (소문자로, 여러 개면 쉼표로 추가)
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive"; // PC 세션들이 쓴 파일을 읽어야 해서 drive (차차차·신한FC와 같은 권한)
@@ -596,9 +596,12 @@ function vDay(){
   // 작업 목록 (담당별 묶음, 손대지 않은 묶음은 접어 둠)
   // 2026-12-02 사용자 지시: 다 끝난 사람은 저절로 접고, 지금 일을 하는(시작하는) 사람만 펼침
   const fin=id=>by(id).every(x=>isRef(x)||lDone(x)||x.status==="skip"),un=ids.filter(id=>by(id).length&&!fin(id));
-  const curId=wait||un.find(id=>by(id).some(x=>x.status==="doing"))||un.find(id=>by(id).some(x=>x.status!=="wait"))||un[0];
+  // 브라우저 둘로 두 사람 일을 동시에 하기도 해서, 로그인 대기인 사람과 진행 중인 사람을 모두 펼침. 로그인 없이 반영만 하는 일은 빼고 봄
+  const now=new Set(un.filter(id=>id===wait||by(id).some(x=>x.status==="doing"&&!isRef(x))));if(wait)now.add(wait);
+  if(!now.size){const id=un.find(id=>by(id).some(x=>x.status!=="wait"))||un[0];if(id)now.add(id)}
+  h+=`<div class="sh"><span>할 일 목록</span></div>`; // 위 막대와 아래 목록이 이어진 한 줄로 보이지 않게
   ids.forEach(id=>{const g=by(id);if(!g.length)return;if(filt&&filt!==id)return;const k=cnt(g);
-    const def=filt===id||id===curId;
+    const def=filt===id||now.has(id);
     const open=openGrp[cur+"|"+id]??def;
     const stat=(k.all&&k.done===k.all&&k.ref?"로그인 끝 · 반영 "+k.ref:`${k.done}/${k.all}${k.ref?" · 반영 "+k.ref:""}`)+(k.fail?" · 못 함 "+k.fail:"");
     const gn=noOf(id),gp=pwOf(id),gpw=(gn?`<span class="gpw gno">${esc(gn)}</span>`:"")+(gp?`<span class="gpw">${esc(gp)}</span>`:"");
@@ -797,7 +800,7 @@ function settingsSheet(){
     <h4>팀원정보</h4><p>위 바의 사람 아이콘을 누르면 팀원 이름·사번·SOL 비번이 보여요. 칸을 눌러 바로 고치고 [저장]을 누르면 팀 폴더의 팀원 파일에 고친 칸만 저장돼요. 그 칸이 다른 곳에서 먼저 바뀌었으면 덮지 않고 알려 줘요. 저장하기 전에 로그인이 만료되면, 같은 계정으로 다시 로그인했을 때 고치던 내용이 이어져요. 일 보기의 담당 묶음 제목에서 이름 오른쪽에 사번(주황 글씨)과 SOL 비번(파란 글씨)이 보여요.</p>
     <h4>인트라넷</h4><p>일 보기 날짜 옆 [인트라넷]을 누르면 지금 쓰는 브라우저의 새 창으로 인트라넷이 열려요. 주소는 설정의 인트라넷 주소에 한 번만 넣으면 다른 기기에서도 같이 써요. 로그인은 직접 하세요. 아이디와 비번은 저장하지 않아요.</p>
     <h4>조회 끝 · 뒤에서 진행 중</h4><p>로그인해서 조회만 끝나면 그 일은 주황 반쪽 표시(조회 끝 · 반영 중)가 되고, 그 사람 줄에 "로그인 끝 · 반영 N"이 보여요. 로그인 몫이 끝난 사람은 끝난 것으로 봐서 접혀요. 세션이 뒤에서 하고 있는 일은 날짜 카드 밑 "뒤에서 진행 중"에 한 줄씩(누구 · 무슨 일 · 세션 · 시작 시각) 보이고, 끝나면 사라져요. 10분 넘게 소식이 없으면 빨갛게 바뀌어요. 하는 중인 일은 주황으로 천천히 깜빡이고, 끝나면 초록 체크로 바뀌어요.</p>
-    <h4>담당 묶음 접기</h4><p>일 보기에서 할 일을 다 끝낸 사람은 저절로 접히고, 지금 일을 하는 사람(로그인 기다리는 사람, 진행 중인 사람, 아니면 아직 안 끝난 첫 사람)만 펼쳐져요. 이름 줄을 누르면 직접 접고 펼 수 있어요.</p>
+    <h4>담당 묶음 접기</h4><p>일 보기에서 할 일을 다 끝낸 사람은 저절로 접히고, 지금 일을 하는 사람(로그인 기다리는 사람과 진행 중인 사람)은 모두 펼쳐져요. 두 사람 일을 동시에 하면 둘 다 펼쳐지고, 하는 사람이 없으면 아직 안 끝난 첫 사람이 펼쳐져요. 위의 막대와 아래 할 일 목록은 같은 로그인 차례 순이에요. 이름 줄을 누르면 직접 접고 펼 수 있어요.</p>
     <h4>사람별 업무</h4><p>설정의 사람별 업무에서 주소록·밸류업DB 칸을 체크한 사람만 그 업데이트를 해요. 주소록을 끄면 그 사람의 "주소록 업데이트 목록" 일이 빠지고, 밸류업DB를 끄면 조회 일 이름에서 DB가 빠져요. 누르면 바로 작업목록에 저장돼요.</p>
     <h4>앞뒤 이동</h4><p>날짜 옆 ‹ › 를 누르거나 화면을 옆으로 밀면 일 보기는 하루, 주 보기는 1주, 월 보기는 1개월씩 움직여요. 한 주는 일요일부터예요.</p>
     <h4>새로 읽기</h4><p>화면이 열려 있으면 1분마다 새로 읽어요. 앱으로 돌아올 때도 다시 읽어요. 읽지 못한 날은 "진행 기록을 읽지 못했어요"라고 보여요. 바로 읽으려면 위 바의 둥근 화살표(새로고침)를 누르세요. 읽는 동안 화살표가 돌아요. 앱이 새로 배포되면 저절로 새 화면으로 바뀌어요(다시 볼 때·10분마다).</p>
