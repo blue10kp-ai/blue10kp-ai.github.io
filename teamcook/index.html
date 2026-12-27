@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("teamcook.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#fafafa":"#141415")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="143">
+<meta name="app-version" content="144">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -276,7 +276,7 @@ a.btn{text-decoration:none}
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
-const VER="1.4.3"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
+const VER="1.4.4"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
 const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (소문자로, 여러 개면 쉼표로 추가)
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive"; // PC 세션들이 쓴 파일을 읽어야 해서 drive (차차차·신한FC와 같은 권한)
@@ -437,10 +437,11 @@ async function loadMonth(ym){
 /* ---------- 상태 ---------- */
 let tl=null,prefs={v:1,dark:true},startReq=null,ready=false;
 let view="day",cur=TODAY(),filt=null;const openGrp={},navStack=[];
+let prefFail=false,openBusy=false; // prefFail: 화면 설정을 못 읽음(활성화 여부를 모름)
 let lastRead=null,readFail=false,busy=false,again=false,reqFail=false;
 let gen=0,dayMark=TODAY(); // gen: 로그인이 바뀔 때마다 1 올림. 기다린 뒤 값이 다르면 그 결과는 버림
 function resetData(){ // 로그아웃·만료·계정 변경: 메모리의 자료를 모두 지움
-  gen++;ready=false;busy=again=starting=false;tl=null;startReq=null;team=null;teamFolder=null;teamMeta=null;lastRead=null;readFail=reqFail=false;prefs={v:1,dark:true};
+  gen++;ready=false;busy=again=starting=false;tl=null;startReq=null;team=null;teamFolder=null;teamMeta=null;lastRead=null;readFail=reqFail=prefFail=openBusy=false;prefs={v:1,dark:true};
   for(const o of[days,dayMeta,fcache,folders])for(const k in o)delete o[k];
   monthOk.clear();dayFail.clear();const rb=$("#rbtn");if(rb)rb.classList.remove("on");
 }
@@ -451,6 +452,9 @@ function rollDay(login){ // 켜 둔 채 날이 바뀌면 오늘로
 /* ---------- 영업일·정해진 날 ---------- */
 const hol=()=>new Set((tl&&tl.holidays)||[]);
 function isBiz(ds){const w=pd(ds).getDay();return w>0&&w<6&&!hol().has(ds)}
+/* 쉬는 날 활성화: 사용자가 켠 날(팀쿡_설정.json openDays)만 매일 하는 일을 보이고 시작할 수 있음. 영업일 계산(월초·연체 확인일)은 그대로 */
+const opened=ds=>Array.isArray(prefs.openDays)&&prefs.openDays.includes(ds);
+const isOn=ds=>isBiz(ds)||opened(ds);
 function nextBiz(ds){while(!isBiz(ds))ds=addD(ds,1);return ds}
 function addBiz(ds,n){while(n>0){ds=addD(ds,1);if(isBiz(ds))n--}return ds}
 function nthBiz(ds){if(!isBiz(ds))return 0;let n=0,d=ds.slice(0,8)+"01";while(d<=ds){if(isBiz(d))n++;d=addD(d,1)}return n}
@@ -466,7 +470,7 @@ function overdueOf(ds){ // 이 날이 연체 확인일이면 "12월 25일"(이�
 }
 const prevMonthName=ds=>{const d=pd(ds);d.setDate(1);d.setMonth(d.getMonth()-1);return(d.getMonth()+1)+"월분"};
 function plan(ds){ // 작업목록으로 계산한 그날 할 일 (special: 정해진 날 작업)
-  if(!tl||!isBiz(ds))return[];
+  if(!tl||!isOn(ds))return[];
   const out=[];
   for(const t of tl.tasks||[]){
     const w=t.when||{type:"daily"};let name=t.name,tag="",special=false;
@@ -524,13 +528,17 @@ function render(){
 }
 function weekStrip(){
   const ws=weekStart(cur),t=TODAY();let h="";
-  for(let i=0;i<7;i++){const ds=addD(ws,i),d=pd(ds),biz=isBiz(ds),c=cnt(items(ds)),sp=specialsOf(ds);
+  for(let i=0;i<7;i++){const ds=addD(ws,i),d=pd(ds),biz=isOn(ds),c=cnt(items(ds)),sp=specialsOf(ds);
     h+=`<button class="wd${ds===cur?" sel":""}${ds===t?" today":""}${biz?"":" off"}" data-day="${ds}"><small>${WD[d.getDay()]}</small><b>${d.getDate()}</b>${biz?`<i><em style="width:${pct(c.done,c.all)}%"></em></i>`:`<i style="opacity:0"></i>`}${sp.length?`<span class="dot${sp.some(x=>x.special==="overdue")?"":" n"}"></span>`:""}</button>`}
   return`<div class="week">${h}</div>`;
 }
 function dayCard(list){
   const t=TODAY(),f=days[cur],c=cnt(list);
-  if(!isBiz(cur))return`<div class="card mt12"><div class="ct">쉬는 날</div><div class="sub">주말·공휴일에는 할 일이 없어요</div></div>`;
+  const off=!isBiz(cur);
+  if(!isOn(cur)&&!(f&&f.started)){
+    const can=cur===t&&known(cur)&&!prefFail;
+    return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">쉬는 날</div><div class="sub">${can?"활성화하면 오늘도 팀 운영을 시작할 수 있어요":"주말·공휴일에는 할 일이 없어요"}</div></div>${can?`<button class="btn sec" data-act="dayon"${openBusy?" disabled":""}>${openBusy?"저장 중…":"활성화"}</button>`:""}</div></div>`;
+  }
   const started=f&&f.started;
   if(!known(cur)||(cur===t&&!started&&reqFail)){
     const bad=dayFail.has(cur)||readFail||(cur===t&&reqFail);
@@ -539,10 +547,10 @@ function dayCard(list){
   if(!started){
     if(cur===t){
       const req=startReq&&startReq.date===t;
-      if(req)return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">시작 요청 보냄</div><div class="sub">${startReq.state==="받음"?"PC가 받음 · 곧 진행이 보여요":"PC가 받으면 시작돼요(최대 10분) · 요청 "+esc(String(startReq.at||"").slice(11,16))}</div></div><button class="btn sec sm" data-act="start">다시 요청</button></div></div>`;
+      if(req)return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">시작 요청 보냄</div><div class="sub">${startReq.state==="받음"?"PC가 받음 · 곧 진행이 보여요":(off?"쉬는 날은 PC가 요청을 확인하는 중이어야 시작돼요 · 요청 ":"PC가 받으면 시작돼요(최대 10분) · 요청 ")+esc(String(startReq.at||"").slice(11,16))}</div></div><button class="btn sec sm" data-act="start">다시 요청</button></div></div>`;
       const first=list[0]?pLong(list[0].who)+" 로그인":"";
-      const au=tl&&tl.autoStart,auto=au&&au.from&&t>=au.from?(au.at||"08:00"):""; // 2026-12-01부터 평일 자동 시작
-      return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">아직 시작 전</div><div class="sub">${auto?`<span class="acc">${esc(auto)} 자동 시작</span> · `:""}${first?"첫 차례 · "+esc(first):"오늘 할 일 "+c.all+"개"}</div></div><button class="btn pri" data-act="start">${I("play",14)}${auto?"지금 시작":"업무 시작"}</button></div></div>`;
+      const au=tl&&tl.autoStart,auto=!off&&au&&au.from&&t>=au.from?(au.at||"08:00"):""; // 2026-12-01부터 평일 자동 시작
+      return`<div class="card mt12"><div class="row"><div style="flex:1"><div class="ct">${off?"쉬는 날 · 활성화됨":"아직 시작 전"}</div><div class="sub">${auto?`<span class="acc">${esc(auto)} 자동 시작</span> · `:""}${first?"첫 차례 · "+esc(first):"오늘 할 일 "+c.all+"개"}</div></div>${off?`<button class="btn sec" data-act="dayoff"${openBusy?" disabled":""}>취소</button>`:""}<button class="btn pri" data-act="start"${openBusy?" disabled":""}>${I("play",14)}${auto?"지금 시작":"업무 시작"}</button></div></div>`;
     }
     if(cur>t)return`<div class="card mt12"><div class="ct">예정</div><div class="sub">할 일 ${c.all}개</div></div>`;
     return`<div class="card mt12"><div class="ct">기록 없음</div><div class="sub">이날 진행 기록 파일이 없어요 · 할 일 ${c.all}개</div></div>`;
@@ -570,12 +578,12 @@ function netBtn(){const u=netUrl(prefs.intranet);return u?`<a class="btn sec sm"
 function vDay(){
   const t=TODAY(),list=items(cur),c=cnt(list),f=days[cur],sp=specialsOf(cur);
   const spTxt=sp.map(x=>x.special==="overdue"?`<span class="acc">연체 확인일</span>`:esc(x.name.split(" · ")[0])).join(" · ");
-  const sub=(!isBiz(cur)?"쉬는 날":f&&f.started?esc(f.started)+" 시작":"할 일 "+c.all+"개")+(spTxt?" · "+spTxt:"");
+  const sub=(!isOn(cur)&&!(f&&f.started)?"쉬는 날":f&&f.started?esc(f.started)+" 시작":"할 일 "+c.all+"개")+(spTxt?" · "+spTxt:"");
   let h=`<div class="dfix"><div class="eseg"><div class="seg" style="margin-bottom:8px">${segHtml()}</div></div>
    <div class="dh"><h1>${mdw(cur)}</h1>${netBtn()}<button class="ib" data-move="-1" aria-label="전날">${I("left")}</button><button class="ib" data-move="1" aria-label="다음날">${I("chev")}</button></div>
    <div class="sub">${cur===t?"":"<button class=\"acc\" data-act=\"today\" style=\"font-size:12px\">오늘로</button> · "}${sub}</div>
    ${weekStrip()}${dayCard(list)}${bgHtml(f)}</div>`; // 2026-12-07 사용자 지시: 담당별 진행은 고정하지 않고 같이 스크롤
-  if(!list.length)return h+(isBiz(cur)?`<div class="empty">이날 할 일이 없어요</div>`:"");
+  if(!list.length)return h+(isOn(cur)?`<div class="empty">이날 할 일이 없어요</div>`:"");
   // 담당별 진행
   const ids=[...people().map(p=>p.id)];list.forEach(x=>{if(!ids.includes(x.who))ids.push(x.who)});
   const by=id=>list.filter(x=>x.who===id),wait=f&&f.waiting&&!f.finished?f.waiting.who:null;
@@ -604,7 +612,7 @@ function vWeek(){
   let done=0,all=0,spc=0,rows="";
   for(let i=0;i<7;i++){const ds=addD(ws,i),d=pd(ds),list=items(ds),c=cnt(list),f=days[ds];done+=c.done;all+=c.all;
     const sp=list.filter(x=>x.special);spc+=sp.length;
-    if(!isBiz(ds)){rows+=`<button class="wrow off" data-day="${ds}"><div class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></div><div class="ln" style="padding-top:4px">쉬는 날</div></button>`;continue}
+    if(!isOn(ds)&&!(f&&f.started)){rows+=`<button class="wrow off" data-day="${ds}"><div class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></div><div class="ln" style="padding-top:4px">쉬는 날</div></button>`;continue}
     const li=[...sp.map(x=>`<li><span class="k${x.special==="overdue"?"":" n"}"></span>${esc(x.name)}${x.summary?" · "+esc(x.summary):""}</li>`),
       ...((f&&f.highlights)||[]).map(s=>`<li><span class="k n"></span>${esc(s)}</li>`),
       ...(f&&f.waiting&&f.waiting.who&&!f.finished?[`<li><span class="k n"></span>${esc(pLong(f.waiting.who))} 로그인 대기</li>`]:[]),
@@ -622,10 +630,10 @@ function vMonth(){
   const t=TODAY(),d0=pd(cur.slice(0,8)+"01"),y=d0.getFullYear(),m=d0.getMonth(),ym=cur.slice(0,7);
   const first=iso(d0),start=weekStart(first);let cells="",bizN=0,miss=0;const spList=[];
   for(let i=0;i<42;i++){const ds=addD(start,i);if(i>=35&&ds.slice(0,7)!==ym)break;
-    const d=pd(ds),inM=ds.slice(0,7)===ym,biz=isBiz(ds);
+    const d=pd(ds),inM=ds.slice(0,7)===ym,biz=isOn(ds);
     if(!inM){cells+=`<div class="mc out">${d.getDate()}</div>`;continue}
     const list=items(ds),c=cnt(list),sp=list.filter(x=>x.special);
-    if(biz){bizN++;if(ds<t&&known(ds)&&c.done<c.all)miss++}
+    if(biz){if(isBiz(ds))bizN++;if(ds<t&&known(ds)&&c.done<c.all)miss++}
     sp.forEach(x=>spList.push({ds,...x}));
     cells+=`<button class="mc${biz?"":" we"}${ds===t?" today":""}" data-day="${ds}">${d.getDate()}${biz?`<i><em style="width:${pct(c.done,c.all)}%"></em></i>`:`<i style="opacity:0"></i>`}<span class="ds">${sp.map(x=>`<u class="${x.special==="overdue"?"":"n"}"></u>`).join("")}</span></button>`;
   }
@@ -781,6 +789,7 @@ function settingsSheet(){
    <div class="help">
     <h4>무엇을 보나요</h4><p>Claude 세션들이 하는 팀 운영 일과(ESL·FC별 할 일)와 진행 상태를 일·주·월로 봐요. 결과는 "총 2명"처럼 한 줄 요약만 보여요.</p>
     <h4>업무 시작</h4><p>오늘 화면의 [업무 시작]을 누르면 PC에 시작 요청이 가요. PC는 평일 아침(8~11시) 10분마다 요청을 확인해서, 누른 뒤 시작까지 최대 10분쯤 걸려요. 시작되면 진행 상황이 보여요. 12월 1일부터는 따로 말하지 않으면 평일 아침 8시에 저절로 시작돼요(카드에 "08:00 자동 시작"). 그 전에 하려면 [지금 시작]을 누르세요. SOL 로그인은 PC에서 직접 하셔야 해서, 차례가 오면 "로그인 기다리는 중"이 떠요.</p>
+    <h4>쉬는 날에 하기</h4><p>주말·공휴일에도 오늘 화면의 [활성화]를 누르면 그날만 매일 하는 일이 나오고 [업무 시작]을 누를 수 있어요. 시작하기 전에는 [취소]로 되돌려요. 월초 실효·연체 확인일 같은 정해진 일의 날짜는 바뀌지 않아요. 쉬는 날에는 PC가 켜져 있고 요청을 확인하는 중이어야 시작돼요.</p>
     <h4>상태 표시</h4><p>빈 칸 대기 · 반 칸 진행 중 · 체크 완료 · 빨간 줄 못 함. 주황 점은 연체 확인일, 회색 점은 월초 실효·수수료 같은 정해진 일이에요.</p>
     <h4>팀원정보</h4><p>위 바의 사람 아이콘을 누르면 팀원 이름·사번·SOL 비번이 보여요. 칸을 눌러 바로 고치고 [저장]을 누르면 팀 폴더의 팀원 파일에 고친 칸만 저장돼요. 그 칸이 다른 곳에서 먼저 바뀌었으면 덮지 않고 알려 줘요. 저장하기 전에 로그인이 만료되면, 같은 계정으로 다시 로그인했을 때 고치던 내용이 이어져요. 일 보기의 담당 묶음 제목에서 이름 오른쪽에 사번(주황 글씨)과 SOL 비번(파란 글씨)이 보여요.</p>
     <h4>인트라넷</h4><p>일 보기 날짜 옆 [인트라넷]을 누르면 지금 쓰는 브라우저의 새 창으로 인트라넷이 열려요. 주소는 설정의 인트라넷 주소에 한 번만 넣으면 다른 기기에서도 같이 써요. 로그인은 직접 하세요. 아이디와 비번은 저장하지 않아요.</p>
@@ -808,7 +817,18 @@ function savePrefs(){ // 드라이브의 지금 설정에 dark 한 칸만 바꿈
       const m=$("#jobMsg");if(m){m.style.color="var(--neg)";m.textContent="화면 설정 저장 못 함 · "+e.message}}
   });
 }
-let netN=0; // 주소를 저장할 때마다 1 올림(먼저 읽기 시작한 옛 값이 덮지 않게)
+function setOpen(on){ // 오늘 하루만 켜고 끔. 드라이브의 지금 설정에서 openDays의 오늘만 바꿈
+  const day=TODAY();if(openBusy||isBiz(day))return;
+  openBusy=true;render();
+  return enqueue(async g=>{
+    try{
+      const fix=a=>{a=(Array.isArray(a)?a:[]).filter(x=>x!==day);if(on)a.push(day);return a.sort()};let out=fix(prefs.openDays);
+      if(!DEMO&&!await patchOwn("설정",PREF_FILE,d=>{out=d.openDays=fix(d.openDays)})&&g===gen)await writeFile("설정",PREF_FILE,{v:1,dark:prefs.dark!==false,openDays:out});
+      if(g!==gen)return;netN++;prefs.openDays=out;openBusy=false;render();
+    }catch(e){if(g!==gen)return;openBusy=false;if(e.message==="GOOGLE_AUTH"){showLogin(AUTH_LATE);return}render();alert((on?"활성화":"취소")+"하지 못했어요 · "+e.message)}
+  });
+}
+let netN=0; // 주소나 활성화를 저장할 때마다 1 올림(먼저 읽기 시작한 옛 값이 덮지 않게)
 function netMsg(t,err){const m=$("#netMsg");if(m){m.hidden=false;m.style.color=err?"var(--neg)":"";m.textContent=t}}
 function saveNet(){ // 드라이브의 지금 설정에 intranet 한 칸만 바꿈. 비우면 지움
   const raw=$("#netIn").value.trim(),u=netUrl(raw);
@@ -844,9 +864,10 @@ async function loadAll(){
     const months=new Set([cur.slice(0,7),TODAY().slice(0,7)]);
     if(view!=="month"){const ws=weekStart(cur);months.add(ws.slice(0,7));months.add(addD(ws,6).slice(0,7))}
     let rf=false;const nn=netN;
-    const [t,r,pf]=await Promise.all([readFile("설정",TL_FILE),readFile("데이터",REQ_FILE).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e;rf=true;return startReq}),DEMO?null:readFile("설정",PREF_FILE).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e;return null})]);
+    const [t,r,pf]=await Promise.all([readFile("설정",TL_FILE),readFile("데이터",REQ_FILE).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e;rf=true;return startReq}),DEMO?null:readFile("설정",PREF_FILE).catch(e=>{if(e.message==="GOOGLE_AUTH")throw e;return false})]);
     if(g!==gen)return;
-    if(pf&&nn===netN)prefs.intranet=pf.intranet; // 다른 기기에서 바꾼 주소
+    prefFail=pf===false;
+    if(pf&&nn===netN){prefs.intranet=pf.intranet;prefs.openDays=pf.openDays} // 다른 기기에서 바꾼 주소와 활성화
     tl=t;startReq=r;reqFail=rf;
     await Promise.all([...months].map(loadMonth).concat(loadTeam()));
     if(g!==gen)return;
@@ -863,7 +884,8 @@ let startBusy=false;
 async function startWork(){
   if(startBusy)return;
   const t=TODAY(),seen=!!(startReq&&startReq.date===t),g=gen;
-  if(!confirm("업무를 시작할까요?\nPC에 오늘 일과 시작 요청을 보내요."))return;
+  if(!isOn(t)){render();return}
+  if(!confirm(isBiz(t)?"업무를 시작할까요?\nPC에 오늘 일과 시작 요청을 보내요.":"쉬는 날인데 업무를 시작할까요?\nPC에 오늘 일과 시작 요청을 보내요."))return;
   startBusy=true;
   try{
     if(!DEMO){ // 누른 순간의 상태를 새로 읽어, 이미 시작했거나 PC가 받은 요청을 덮지 않음
@@ -878,6 +900,7 @@ async function startWork(){
     }
     const off=-new Date().getTimezoneOffset(),now=new Date(),at=t+"T"+hm(now)+":"+pad(now.getSeconds())+(off>=0?"+":"-")+pad(Math.floor(Math.abs(off)/60))+":"+pad(Math.abs(off)%60);
     const req={v:1,date:t,at,from:"teamcook",state:"요청"};
+    if(!isBiz(t))req.offday=true; // 쉬는 날에 일부러 시작한 요청
     await writeFile("데이터",REQ_FILE,req);if(g!==gen)return;startReq=req;render();
   }catch(e){if(g!==gen)return;if(e.message==="GOOGLE_AUTH")showLogin("로그인이 만료되었습니다. 다시 로그인한 뒤 다시 눌러 주세요.");else alert("시작 요청을 보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.")}
   finally{startBusy=false}
@@ -918,6 +941,7 @@ document.addEventListener("click",e=>{
   else if(a.act==="tcancel"){teamEdit={};drawTeam()}
   else if(a.act==="today")go({view:"day",day:TODAY()});
   else if(a.act==="start")startWork();
+  else if(a.act==="dayon"||a.act==="dayoff")setOpen(a.act==="dayon");
   else if(a.act==="reload"){$("#modal").innerHTML="";loadAll()}
   else if(a.act==="logout")logout();
   else if(a.act==="install"&&deferredInstall){deferredInstall.prompt();deferredInstall=null;$("#modal").innerHTML=""}
