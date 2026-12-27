@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="10"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="11"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -605,8 +605,19 @@ function closeMod(skipHist){
   if(p&&!skipHist)popLayer();
   if(db)go(view);
 }
-function resetMods(){ // 로그아웃·계정 거부·로그인 화면: 띄워 둔 앱과 창을 모두 걷음
+let modKeep=null; // 로그인이 만료됐을 때 보던 앱: 같은 계정으로 다시 로그인하면 그 앱으로 돌아감
+function resetMods(){ // 로그아웃·계정 거부·계정 바뀜: 띄워 둔 앱을 없앰(앞 사람의 화면과 자료가 남지 않게)
   Object.keys(MODS).forEach(k=>{try{MODS[k].frame.remove()}catch(e){}delete MODS[k]});
+  hideMods();modKeep=null;
+}
+function modsUnsaved(){ // 띄워 둔 앱에 저장 못 한 것이 있으면 true: 앱이 창을 닫기 전에 묻는 것(beforeunload)과 같은 방법으로 물어봄
+  return Object.keys(MODS).some(k=>{try{const w=MODS[k].frame.contentWindow,e=new w.Event("beforeunload",{cancelable:true});w.dispatchEvent(e);return e.defaultPrevented}catch(x){return false}});
+}
+function wakeMods(){ // 다시 로그인함: 띄워 둔 앱이 새 로그인으로 이어서 저장하게 알림(앱은 focus 때 공통 로그인을 다시 읽음)
+  Object.keys(MODS).forEach(k=>{try{const w=MODS[k].frame.contentWindow;w.dispatchEvent(new w.Event("focus"))}catch(e){}});
+}
+function hideMods(){ // 로그인 화면: 띄워 둔 앱을 가리기만 함. 앱에 저장 못 한 기록이 있을 수 있어 없애지 않음
+  if(modApp)modKeep=modApp;
   modApp=null;modPushed=false;sheetOpen=false;sheetPushed=false;
   $("#mod").hidden=true;document.documentElement.classList.remove("modopen");$("#fab").hidden=true;$("#sheet").classList.remove("open");$("#scrim").classList.remove("open");document.documentElement.classList.remove("sheetopen");
 }
@@ -740,15 +751,16 @@ const SUP={ // 필요한 권한 → 그것을 포함하는 더 넓은 권한
   [GA+"calendar.events"]:[GA+"calendar.events",GA+"calendar"],
   [GA+"calendar.calendarlist.readonly"]:[GA+"calendar.calendarlist.readonly",GA+"calendar.calendarlist",GA+"calendar.readonly",GA+"calendar"]};
 const hasScopes=have=>Object.keys(SUP).every(n=>SUP[n].some(s=>(have||[]).includes(s)));
-let gTok=null,DEMO=false,gAuthMem=null,authSeen=false;
+let gTok=null,DEMO=false,gAuthMem=null,authSeen=false,authLast=null; // authLast: 마지막으로 본 공통 출입증
+let pendAuth=null; // 막 받은 출입증. 누구 계정인지 확인한 뒤에만 공통 자리에 씀(먼저 쓰면 띄워 둔 앱이 앞 사람 기록을 새 계정에 저장할 수 있음)
 function readAuth(){
   try{const a=JSON.parse(localStorage.getItem(GK)||"null");if(a&&a.v===1&&a.token&&a.exp&&Array.isArray(a.scopes))return a}catch(e){}
   return null;
 }
 function writeAuth(a){gAuthMem=a;try{localStorage.setItem(GK,JSON.stringify(a))}catch(e){}}
 function curAuth(){return readAuth()||gAuthMem}
-function storedTok(){const a=curAuth();return a&&a.exp>Date.now()+60000?a.token:null}
-function clearTok(){try{localStorage.removeItem(GK)}catch(e){}gAuthMem=null;gTok=null}
+function storedTok(){const a=pendAuth||curAuth();return a&&a.exp>Date.now()+60000?a.token:null}
+function clearTok(){try{localStorage.removeItem(GK)}catch(e){}gAuthMem=null;pendAuth=null;gTok=null}
 function migrateOld(){ // 예전 전용 토큰을 한 번만 공통 키로 옮김
   try{
     const o=JSON.parse(localStorage.getItem(OLDTK)||"null");
@@ -765,9 +777,9 @@ function requestTok(prompt,noHint){
       callback:r=>{
         if(r.error)return rej(new Error("구글 연결 실패: "+r.error));
         if(!g.hasGrantedAllScopes(r,"https://www.googleapis.com/auth/drive"))return rej(new Error("Google Drive 권한을 허용해야 합니다. 다시 로그인하면서 모든 항목에 체크해 주세요."));
-        writeAuth({v:1,token:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000,scopes:String(r.scope||"").split(/\s+/).filter(Boolean),email:noHint?"":gAcct()});
+        pendAuth={v:1,token:r.access_token,exp:Date.now()+(r.expires_in||3600)*1000,scopes:String(r.scope||"").split(/\s+/).filter(Boolean),email:""};
         authCheck=true; // 고른 계정이 누구인지 확인할 때까지 저장을 멈춤
-        authSeen=true;gTok=r.access_token;res(r.access_token);
+        gTok=r.access_token;res(r.access_token);
       },
       error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"구글 로그인 창이 닫혔습니다.":"구글 로그인 창을 열 수 없습니다. 팝업 차단을 확인하세요."))});
     c.requestAccessToken({prompt:prompt==null?"":prompt});
@@ -780,7 +792,7 @@ async function gfetch(url,opt,asText){
   if(r.status===401){
     const n=storedTok(); // 다른 앱이 새로 로그인했으면 그 토큰으로 이어서
     if(n&&n!==t)r=await go1(n);
-    if(r.status===401){if(!n||n===t)clearTok();throw new Error("GOOGLE_AUTH")}
+    if(r.status===401){if(!n||n===t){authSeen=false;clearTok()}throw new Error("GOOGLE_AUTH")}
   }
   if(!r.ok)throw new Error("Google "+r.status+": "+(await r.text()).slice(0,160));
   return asText?r.text():r.json();
@@ -946,13 +958,13 @@ async function inboxCancel(appId,id){
 /* ================= 5. 로그인 화면 · 허용 계정 ================= */
 function setShell(on){["title","main"].forEach(i=>{$("#"+i).hidden=!on});$("#login").hidden=on;if(typeof updateFab==="function")updateFab()}
 function showLogin(msg,isErr){
-  $("#main").innerHTML="";$("#nav").innerHTML="";resetMods();
+  $("#main").innerHTML="";$("#nav").innerHTML="";hideMods();
   setShell(false);
   const m=$("#lmsg");m.textContent=msg||"";m.className="lm"+(msg&&isErr!==false&&/권한|실패|만료|못|않|닫혔|허용/.test(msg)?" err":"");
   $("#loginBtn").hidden=false;$("#loginOtherBtn").hidden=false;$("#loginBtn").textContent="Google 계정으로 로그인";
 }
 function resetData(){ // 로그아웃·계정 바뀜: 앞 사람의 기록·설정·캘린더 목록·이름 색인을 메모리에서 모두 지움
-  gen++;[saveT,retryT,cfgT].forEach(clearTimeout);
+  gen++;[saveT,retryT,cfgT].forEach(clearTimeout);resetMods();
   db=null;baseDb=null;dirty=false;saving=false;again=false;me="";owner="";authCheck=false;
   cfg=cfgDef();cfgOk=false;IDX={};idxP=null;RealCal.cache=null;Drive.dirs={};Drive.files={};
   AI_LOG.length=0;lastAi="";aiOffUntil=0;pending=null;view="home";for(const k in ADDACK)delete ADDACK[k];
@@ -974,15 +986,16 @@ async function afterToken(){
   const pre=owner?null:Drive.read(LOGDIR,LOGFILE).then(d=>({d}),e=>({e})); // 앞에 쓰던 자료가 있으면 계정부터 확인
   const a=await checkAccount();
   if(!a.ok){if(pre)await pre;await denyAccount();return}
-  try{localStorage.setItem(GAC,a.em)}catch(e){}
-  const au=curAuth();if(au&&au.email!==a.em)writeAuth({...au,email:a.em});
+  const au=pendAuth||curAuth();
   if(owner&&owner!==a.em){
-    if(dirty&&!confirm("전에 쓰던 계정("+owner+")의 저장하지 못한 기록이 있어요.\n계속하면 그 기록은 지워집니다. 계속할까요?")){
-      showLogin("전에 쓰던 계정으로 다시 로그인하면 저장되지 않은 기록이 저장됩니다.",false);return; // authCheck를 켠 채 둠: 이 계정의 로그인으로 앞 사람 기록을 저장하지 않게
+    if((dirty||modsUnsaved())&&!confirm("전에 쓰던 계정("+owner+")의 저장하지 못한 기록이 있어요.\n계속하면 그 기록은 지워집니다. 계속할까요?")){
+      pendAuth=null;showLogin("전에 쓰던 계정으로 다시 로그인하면 저장되지 않은 기록이 저장됩니다.",false);return; // authCheck를 켠 채 둠: 이 계정의 로그인으로 앞 사람 기록을 저장하지 않게
     }
     resetData();
   }
-  authCheck=false;me=a.em;await startApp(pre?await pre:null);
+  authCheck=false;pendAuth=null;me=a.em;try{localStorage.setItem(GAC,a.em)}catch(e){}
+  if(au)writeAuth({...au,email:a.em});authSeen=true;authLast=au;wakeMods();
+  await startApp(pre?await pre:null);
 }
 async function startApp(pre){
   $("#lmsg").className="lm";$("#lmsg").textContent="기록을 불러오는 중…";
@@ -1000,21 +1013,22 @@ async function startApp(pre){
   if(gen!==g)return;
   await loadCfg();if(gen!==g)return;
   loadIndexes(); // 해석용 색인(있으면) 메모리에만 읽어 둠
-  setShell(true);setSync(dirty?"fail":"ok");resumeStart();scrollTo(0,0);startAU();
+  setShell(true);setSync(dirty?"fail":"ok");if(!backToMod())resumeStart();scrollTo(0,0);startAU();
 }
 // 자동 업데이트: 새 버전이 배포되면 알아서 새로 불러옴. 말하는 중·확인 카드·안에 띄운 앱이 열려 있으면 끝날 때까지 미룸
 function startAU(){try{window.AutoUpdate&&AutoUpdate.start({
-  isBusy:()=>dirty||saving||listening||!!modApp||!!(pending&&!["done","answer"].includes(pending.stage)),
+  isBusy:()=>dirty||saving||listening||!!modApp||(!$("#login").hidden&&Object.keys(MODS).length>0)||!!(pending&&!["done","answer"].includes(pending.stage)),
   save:()=>{try{sessionStorage.setItem("onething.resume",JSON.stringify({view,sheet:!!sheetOpen}))}catch(e){}},
   toast:m=>{const t=document.createElement("div");t.textContent=m;t.style.cssText="position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:99;background:#222;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px";document.body.appendChild(t)}
 })}catch(e){}}
 // 새로 불러온 뒤에는 보던 화면(설정/첫 화면, 묻는 창 열림)으로 돌아감
 function resumeStart(){let r=null;try{r=JSON.parse(sessionStorage.getItem("onething.resume")||"null");sessionStorage.removeItem("onething.resume")}catch(e){}
   if(r&&r.view==="set"){go("set");if(r.sheet)openSheet()}else{go("home");if(!r||r.sheet)openSheet()}}
+function backToMod(){const k=modKeep;modKeep=null;if(!k||!MODS[k])return false;go("home");showMod(k);return true} // 만료 전에 보던 앱으로
 async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{await requestTok(other?"select_account":undefined,other);await afterToken()}
-  catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
+  catch(e){pendAuth=null;showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
 }
 $("#loginBtn").addEventListener("click",()=>doLogin(false));
 $("#loginOtherBtn").addEventListener("click",()=>doLogin(true));
@@ -1022,7 +1036,7 @@ async function logout(){
   if(DEMO){location.href=location.pathname;return}
   if(!confirm("모든 앱에서 로그아웃됩니다. 계속할까요?"))return;
   await flushSave();if(!db)return;
-  if(dirty&&!confirm("저장되지 않은 기록이 있습니다. 그래도 로그아웃할까요?"))return;
+  if((dirty||modsUnsaved())&&!confirm("저장되지 않은 기록이 있습니다. 그래도 로그아웃할까요?"))return;
   clearTok();resetData();authSeen=false;
   showLogin("로그아웃했습니다.",false);
 }
@@ -1038,7 +1052,7 @@ async function boot(){
   if(au&&au.exp>Date.now()+120000&&au.email&&isAllowed(au.email)){
     if(hasScopes(au.scopes)){
       try{
-        authSeen=true;
+        authSeen=true;authLast=au;
         me=au.email.toLowerCase();const g=gen;
         checkAccount().then(a=>{if(gen!==g)return;if(!a.ok)return denyAccount();
           if(a.em!==me){resetData();writeAuth({...au,email:a.em});try{localStorage.setItem(GAC,a.em)}catch(e){}boot()} // 저장된 이메일이 실제 계정과 다름
@@ -1058,14 +1072,23 @@ function syncAuth(){
   let ls=true;try{localStorage.getItem(GK)}catch(e){ls=false}
   if(!ls)return;
   const au=readAuth();
-  if(!au&&authSeen){ // 다른 앱에서 로그아웃함
-    (async()=>{try{await flushSave()}catch(e){}authSeen=false;gAuthMem=null;resetData();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)})();
+  if(au){authLast=au;authSeen=true}
+  if(!au&&authSeen){ // 공통 출입증이 없어짐: 다른 앱이 만료된 것을 치웠거나, 다른 앱에서 로그아웃했거나
+    authSeen=false;const g=gen,old=authLast;
+    (async()=>{
+      const dead=!old||old.exp<Date.now()+120000||await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+old.token},cache:"no-store"}).then(r=>r.status===401,()=>false);
+      if(gen!==g||readAuth())return; // 그사이 계정이 바뀌었거나 다시 로그인함
+      if(dead){gAuthMem=null;if($("#login").hidden)showLogin("로그인이 만료되었습니다. 다시 로그인하면 저장되지 않은 기록이 자동으로 저장됩니다.");return} // 저장 못 한 기록을 남겨 둠
+      try{await flushSave()}catch(e){}if(gen!==g)return;
+      gAuthMem=null;resetData();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false);
+    })();
   }else if(au&&au.email&&me&&au.email.toLowerCase()!==me){ // 다른 계정으로 바뀜
     if(authCheck)return; // 이 앱에서 막 로그인해 계정을 확인하는 중
     gAuthMem=null;resetData();boot();
   }
 }
 document.addEventListener("visibilitychange",syncAuth);window.addEventListener("focus",syncAuth);
+window.addEventListener("storage",e=>{if(e.key===GK)syncAuth()}); // 안에 띄운 앱이나 다른 창에서 로그인이 바뀜
 
 /* ================= 6. 화면 ================= */
 // 내게 열린 앱 = 관리자가 열어 준 것(USERS) 중 내가 끄지 않은 것
