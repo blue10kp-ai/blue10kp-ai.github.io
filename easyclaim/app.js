@@ -544,7 +544,7 @@
   let CL = null, clP = null; const nk = (t) => String(t || "").replace(/\s+/g, "").toLowerCase();
   let ckAt = 0; // 뒤에서 원본과 맞춰 본 때. 열려 있는 고객 고르기 창은 다시 그리지 않음(누르는 순간 줄이 밀려 다른 고객을 고르지 않게)
   const loadCust = () => clP || (clP = teamed.then(async () => { // 팀원 정보가 와야 어느 방법으로 받을지 알 수 있음(먼저 눌러도 기다림)
-    const v = canView, r = (await bootV) || (await Usage.ask({ a: v ? "view" : "cust" })); bootV = null; CL = r; if (v) { takeView(r, smpN); setTimeout(checkView, 2000); } return r; }).catch((e) => { clP = null; throw e; }));
+    const v = canView, r = (await bootV) || (await Usage.ask({ a: v ? "view" : "cust" })); bootV = null; CL = r; if (v) { takeView(r, smpN); setTimeout(checkView, 2000); } setTimeout(loadInfo, 1000); return r; }).catch((e) => { clP = null; throw e; }));
   function takeView(r, n) { CL = r; SVw = new Set(r.w); if (n === smpN) Object.keys(r.smp).forEach((k) => { if (!(k === smpFor && smpL)) { SV.set(k, r.smp[k]); SVy.delete(k); } }); if (n === smpN) Object.keys(r.why || {}).forEach((k) => { if (!(k === smpFor && smpL)) { SV.delete(k); SVy.set(k, r.why[k]); } }); if (cust && smpFor === cKey() && !smpL && !smpErr && SV.has(smpFor)) { smpL = smpRows(SV.get(smpFor)); smpW = SVw.has(cust.fc); drawSmp(); } else if (cust && smpFor === cKey() && !smpL && !smpErr && SVy.has(smpFor)) { smpErr = smpNo(SVy.get(smpFor)); drawSmp(); } }
   async function checkView() { // 신한FC에서 바뀐 고객을 맞추고, 창이 닫혀 남은 지우기를 마저 함
     if (!canView || Date.now() - ckAt < 600000) return; ckAt = Date.now(); const n = smpN; try { const r = await Usage.ask({ a: "view", ck: true }); takeView(r, n); if (r.back.length) toast(`지우지 못한 샘플을 목록에 되돌렸습니다: ${r.back.join(", ")}`);
@@ -557,17 +557,19 @@
     if (building) return; pages.forEach((p) => { if (p.byCust && !p.hand) p.name = ""; delete p.byCust; }); const again = c && canSmp && smpL && cKey() === c.fc + "|" + c.id; cust = c; last = null; bulk = null; match(); pages.forEach(useCust); clearDone(); drawCust(); if (again) syncSmp(smpFor, smpArg()); drawAll();
     const no = c ? pages.filter((p) => nk(p.name) !== nk(c.name)).length : 0; if (no) toast(`이름이 다른 서류 ${no}쪽은 따로 두었습니다. 같은 고객이면 끌어 옮겨 주세요`);
   }
+  // 지역과 연락처: 목록을 받은 뒤 따로 받아 채움. 연락처가 있어 화면이 열려 있는 동안 메모리에만 둠(이 PC에 남기지 않음). 예전 서버면 빈칸
+  let IN = {}, inP = null, inAt = 0; const loadInfo = () => inP || (Date.now() - inAt < 600000 ? Promise.resolve() : (inP = Usage.ask({ a: "info" }).then((r) => { IN = r.info; inAt = Date.now(); }, (e) => console.warn("지역·연락처", e)).finally(() => { inP = null; })));
   // done: 고른 뒤 할 일. f0: 처음에 찾아 둘 이름. off: 지금 맞춘 고객이 있을 때 푸는 일
-  function openCust(done, f0, off, get) { // get: 다른 사람의 고객 목록을 받을 때(관리자가 그 사람의 기록을 매칭)
+  function openCust(done, f0, off, get, get2) { // get: 다른 사람의 고객 목록을 받을 때(관리자가 그 사람의 기록을 매칭)
     const D = $("cst"); D.innerHTML = `<div class="dh"><h2>고객 고르기</h2><div class="at">${off ? '<button type="button" class="b dng" data-off>매칭 풀기</button>' : ""}<button type="button" class="b" data-x>닫기</button></div></div><input class="inp" id="cuF" placeholder="이름이나 생년월일 6자리" value="${esc(f0 || "")}" autocomplete="off" aria-label="고객 찾기"><div id="cuL" class="cul" role="status">고객을 불러오는 중입니다</div>`;
-    let l = [], src = null; const list = () => {
+    let l = [], src = null, inf = null; const list = () => {
       const C = get ? src : CL; if (!C) return; const f = nk($("cuF").value).replace(/-/g, ""); l = C.list.filter((r) => !f || nk(r[1]).includes(f) || (/^\d+$/.test(f) && r[2].startsWith(f.length === 8 ? f.slice(2) : f))).sort((a, b) => a[1].localeCompare(b[1], "ko") || a[2].localeCompare(b[2]));
-      $("cuL").innerHTML = (C.miss.length ? `<p>${esc(C.miss.join(", "))} FC 고객은 불러오지 못했습니다</p>` : "") + (l.length ? l.slice(0, 50).map((r, i) => `<button type="button" data-i="${i}"><b>${esc(r[1])}</b><span>${esc(r[2] || "생년월일 없음")}</span><span>${esc(r[3])} FC</span></button>`).join("") + (l.length > 50 ? `<p>${l.length.toLocaleString("ko-KR")}명 중 50명입니다. 이름을 적어 찾아 주세요</p>` : "") : `<p>${f ? "맞는 고객이 없습니다" : C.own === "" ? ($("asS").hidden ? "내 이름으로 된 고객 목록이 없습니다. 관리자에게 알려 주세요" : "내 이름으로 된 고객 목록이 없습니다. 맨 위에서 팀원을 고르면 그 팀원의 고객이 나옵니다") : "볼 수 있는 고객이 없습니다"}</p>`);
+      const at = $("cuL").scrollTop, many = new Set(C.list.map((r) => r[3])).size > 1, I = get ? inf || {} : IN; $("cuL").innerHTML = (C.miss.length ? `<p>${esc(C.miss.join(", "))} FC 고객은 불러오지 못했습니다</p>` : "") + (l.length ? l.slice(0, 50).map((r, i) => { const [g, t] = I[r[3] + "|" + r[0]] || ["", ""]; return `<button type="button" data-i="${i}"><b>${esc(r[1])}${many ? `<small>${esc(r[3])} FC</small>` : ""}</b><span>${esc(r[2] || "생년월일 없음")}</span><span>${esc(g)}</span><span>${esc(phoneFmt(t))}</span></button>`; }).join("") + (l.length > 50 ? `<p>${l.length.toLocaleString("ko-KR")}명 중 50명입니다. 이름을 적어 찾아 주세요</p>` : "") : `<p>${f ? "맞는 고객이 없습니다" : C.own === "" ? ($("asS").hidden ? "내 이름으로 된 고객 목록이 없습니다. 관리자에게 알려 주세요" : "내 이름으로 된 고객 목록이 없습니다. 맨 위에서 팀원을 고르면 그 팀원의 고객이 나옵니다") : "볼 수 있는 고객이 없습니다"}</p>`); $("cuL").scrollTop = at;
     };
     const pick = (i) => { const r = l[i]; if (!r) return; D.close(); done({ id: r[0], name: r[1], birth: r[2], fc: r[3] }); };
     D.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) D.close(); else if (b.dataset.off != null) { D.close(); off(); } else if (b.dataset.i) pick(+b.dataset.i); };
     $("cuF").addEventListener("input", list); $("cuF").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && l.length === 1) pick(0); });
-    D.showModal(); $("cuF").focus(); if (CL && !get) checkView(); (get || loadCust()).then((r) => { src = r; list(); }, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
+    const box = $("cuL"); D.showModal(); $("cuF").focus(); if (CL && !get) checkView(); (get2 ? get2.then((r) => { inf = r.info; }, (e) => console.warn("지역·연락처", e)) : loadInfo()).then(() => { if (D.open && $("cuL") === box) list(); }); (get || loadCust()).then((r) => { src = r; if ($("cuL") === box) list(); }, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
   }
   $("cuBtn").addEventListener("click", () => openCust(setCust));
   // 내 기록·관리자 기록의 [고객 매칭]: o = { job, i, at, who, name(서류에서 읽은 이름), link }
@@ -575,7 +577,7 @@
     can: () => canCust, cell: (name, k) => (k ? `${esc(k[1])}<small style="display:block">${esc([k[2], k[3] + " FC"].filter(Boolean).join(", "))}</small>` : esc(name)),
     open(o, after) {
       const go = async (c) => { try { const r = await Usage.ask({ a: "match", job: o.job, i: o.i, at: o.at, who: o.who, id: c ? c.id : "", fc: c ? c.fc : "" }); after(r.link, r.at); const p = r.at || {}; toast((c ? `${c.name} 고객과 매칭했습니다` : "매칭을 풀었습니다") + (p.in === "고객" ? ". PDF도 고객 폴더에 넣었습니다" : c && p.why ? `. PDF는 고객 폴더에 넣지 못했습니다. ${Usage.why(p.why)}` : "")); } catch (e) { toast(e.message); } };
-      const n = nk(o.name), other = o.who && o.who !== window.__email, has = other || !CL || CL.list.some((r) => nk(r[1]).includes(n)); openCust(go, has ? o.name : "", o.link ? () => go(null) : null, other ? Usage.ask({ a: "cust", who: o.who }) : null);
+      const n = nk(o.name), other = o.who && o.who !== window.__email, has = other || !CL || CL.list.some((r) => nk(r[1]).includes(n)); openCust(go, has ? o.name : "", o.link ? () => go(null) : null, other ? Usage.ask({ a: "cust", who: o.who }) : null, other ? Usage.ask({ a: "info", who: o.who }) : null);
     }
   }; $("cuNo").addEventListener("click", () => setCust(null)); drawCust();
   const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
