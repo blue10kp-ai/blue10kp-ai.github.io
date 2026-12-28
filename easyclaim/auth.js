@@ -11,7 +11,7 @@
   const msg = (t, bad) => { $("gMsg").textContent = t; $("gMsg").classList.toggle("err", !!bad); }, btns = (on, other) => { $("gBtn").hidden = !on; $("gOther").hidden = !(on && other); };
   let opened = false, session = null;
   async function call(o) { const r = await fetch(API, { method: "POST", body: JSON.stringify(o), headers: { "Content-Type": "text/plain;charset=utf-8" } }); if (!r.ok) throw new Error("NET"); return r.json(); }
-  const WHY = { wait: "허용을 기다리는 계정입니다. 관리자가 허용하면 열립니다", block: "사용이 막힌 계정입니다", token: "로그인이 끝났습니다. 다시 로그인해 주세요", login: "로그인이 끝났습니다. 다시 로그인해 주세요", gone: "보관된 파일이 없습니다", addr: "이메일 주소를 확인해 주세요", quota: "오늘 보낼 수 있는 이메일을 다 썼습니다. 내일 다시 보내 주세요", big: "파일이 커서(18MB 넘음) 이메일로 보낼 수 없습니다", aioff: "관리자가 AI 읽기를 꺼 두었습니다", error: "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요" };
+  const WHY = { wait: "허용을 기다리는 계정입니다. 관리자가 허용하면 열립니다", block: "사용이 막힌 계정입니다", token: "로그인이 끝났습니다. 다시 로그인해 주세요", login: "로그인이 끝났습니다. 다시 로그인해 주세요", gone: "보관된 파일이 없습니다", addr: "이메일 주소를 확인해 주세요", quota: "오늘 보낼 수 있는 이메일을 다 썼습니다. 내일 다시 보내 주세요", big: "파일이 커서(18MB 넘음) 이메일로 보낼 수 없습니다", aioff: "관리자가 AI 읽기를 꺼 두었습니다", nofolder: "이 고객의 폴더를 찾지 못했습니다. 신한FC에서 고객 폴더를 확인해 주세요", many: "이 고객의 폴더가 둘 이상입니다. 관리자에게 알려 주세요", ro: "이 고객은 보기만 할 수 있습니다", size: "파일이 너무 큽니다. 20MB까지 됩니다", error: "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요" };
   const load = (s) => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.body.append(e); });
   async function open(o) {
     window.__set = o.set; window.__ai = !!o.ai; window.__email = o.email; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); $("gate").hidden = true; $("app").hidden = false; $("who").textContent = "로그아웃"; $("who").title = email; $("adBtn").hidden = !o.admin;
@@ -98,6 +98,10 @@
         await flush(); if ((await post({ step: "start", size: blob.size })).done) return;
         for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); await post({ step: "part", at, data }); } return;
       } catch (e) { if (n >= 2 || e.message === WHY.login) throw e; await new Promise((r) => setTimeout(r, 1500 * (n + 1))); }
+    },
+    async sample(o, blob) { // 고객용 샘플 청구서 저장: 4MB씩. 끊기면 처음부터 다시 누름(반쯤 올라간 것은 파일로 남지 않음)
+      const P = 4 * 1024 * 1024, up = (await Usage.ask({ a: "smpup", step: "start", size: blob.size, ...o })).up; let r = null;
+      for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); r = await Usage.ask({ a: "smpup", step: "part", up, at, data }); } if (!r || !r.done) throw new Error(WHY.error); return r;
     },
     send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email }); keepQ(q); flush(); }
   };

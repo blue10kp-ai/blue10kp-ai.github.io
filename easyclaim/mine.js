@@ -5,7 +5,7 @@
   const vs = []; let now = "";
   window.View = {
     add(id, btn, title, on) { vs.push({ id, btn, title, on }); $(btn).addEventListener("click", () => View.show(now === id ? "" : id)); },
-    show(id) { now = id; for (const v of vs) { $(v.id).hidden = v.id !== id; $(v.btn).textContent = v.id === id ? "청구서 만들기" : v.title; } $("work").hidden = $("foot").hidden = !!id; const v = vs.find((x) => x.id === id); $("ttl").textContent = v ? v.title : "쉽다보험금청구"; scrollTo(0, 0); if (v) v.on(); }
+    show(id) { now = id; for (const v of vs) { $(v.id).hidden = v.id !== id; $(v.btn).textContent = v.id === id ? "뒤로" : v.title; } $("work").hidden = $("foot").hidden = !!id; const v = vs.find((x) => x.id === id); $("ttl").textContent = v ? v.title : "쉽다보험금청구"; scrollTo(0, 0); if (v) v.on(); }
   };
   // 저장 폴더: 다운로드 안의 폴더를 한 번 연결해 두고 거기에 저장하고 거기서 연다(크롬·엣지). 어느 폴더인지는 이 PC에만 적어 둠
   const db = (m, fn) => new Promise((ok, no) => { const q = indexedDB.open("easyclaim", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction("kv", m), r = fn(t.objectStore("kv")); t.oncomplete = () => { ok(r.result); q.result.close(); }; t.onerror = () => no(t.error); }; });
