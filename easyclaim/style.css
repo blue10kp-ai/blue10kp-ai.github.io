@@ -76,3 +76,5 @@ html{scrollbar-gutter:stable;scroll-padding:64px 0 112px}html:has(dialog[open]){
 /* 단추 규칙: 파랑 바탕 = 그 자리에서 할 일, 빨강 글자 = 로그아웃·지우기·빼기, 나머지는 테두리만. 내용을 고치는 단추는 그 내용 바로 옆 */
 .b.p:disabled{background:var(--raised);color:var(--t3)}.b.dng,.h3r .b.dng,.tx.dng,#smp .c .tx.dng{color:var(--bad)}.b.dng:hover:not(:disabled){border-color:var(--bad)}.b.dng:disabled{color:var(--t3)}
 h2 .h3l .b{margin-left:4px;color:var(--t1)}h2 .h3l .b+.b{margin-left:-4px}h2{min-height:32px}.team .go{gap:12px}.team .go .em{margin-right:12px}
+.tl{display:flex;align-items:center;gap:12px}.as{height:32px;max-width:150px;padding:0 8px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:8px;background:var(--surface);vertical-align:top}.as:hover{border-color:var(--line2)}.as.on{border-color:var(--warn);color:var(--warn)}.as option{background:var(--surface);color:var(--t1)}
+td input.cb{width:18px;height:18px;margin:0;display:block;accent-color:var(--accent)}

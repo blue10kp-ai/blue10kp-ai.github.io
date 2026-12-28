@@ -6,11 +6,12 @@
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // 설정은 로그인한 사람마다: 서버(관리자 드라이브 허용계정.json)에 두어 다른 PC에서도 불러오고, 이 PC에도 사본. 아직 못 보낸 것이 있으면 이 PC 것이 먼저
   const LK = KEY + ":" + window.__email, norm = (j) => ({ name: String((j && j.name) || ""), phone: String((j && j.phone) || ""), addr: String((j && j.addr) || ""), birth: /^\d{1,6}$/.test(j && j.birth) ? j.birth : "", rel: String((j && j.rel) || ""), pins: j && Array.isArray(j.pins) ? j.pins : [], use: j && j.use && typeof j.use === "object" ? j.use : {}, wipe: !!(j && j.wipe), nobox: !!(j && j.nobox), adr: !!(j && j.adr), mail: MAIL && !!(j && j.mail) });
-  let loc = null; try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
-  let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT;
-  const keepLoc = (dirty) => { try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
-  const push = async () => { const t = JSON.stringify(set); try { await Usage.ask({ a: "set", set }); if (t === JSON.stringify(set)) keepLoc(0); return true; } catch (e) { console.warn("설정 저장", e); return false; } };
-  const save = () => { keepLoc(1); clearTimeout(sT); sT = setTimeout(push, 1200); }; if (loc && loc.dirty) save(); else keepLoc(0);
+  const AS = window.__as; // 다른 팀원으로 바꿔 쓰는 중: 그 팀원의 설정을 보여 주기만 하고, 고친 것은 이 화면에서만 씀(서버와 이 PC에 저장하지 않음)
+  let loc = null; if (!AS) try { loc = JSON.parse(localStorage.getItem(LK) || "null"); } catch (e) { /* 저장이 막힌 PC에서도 그대로 씀 */ }
+  let set = norm(loc && loc.dirty ? loc : window.__set || loc), sT; if (AS) set.wipe = set.mail = false;
+  const keepLoc = (dirty) => { if (AS) return; try { localStorage.setItem(LK, JSON.stringify({ ...set, dirty })); } catch (e) { /* 서버에는 저장됨 */ } };
+  const push = async () => { if (AS) return true; const t = JSON.stringify(set); try { await Usage.ask({ a: "set", set }); if (t === JSON.stringify(set)) keepLoc(0); return true; } catch (e) { console.warn("설정 저장", e); return false; } };
+  const save = () => { if (AS) return; keepLoc(1); clearTimeout(sT); sT = setTimeout(push, 1200); }; if (loc && loc.dirty) save(); else keepLoc(0);
   let tT; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tT); tT = setTimeout(() => { t.hidden = true; }, 3500); }
 
   // ===== 1. 내 정보 =====
@@ -21,7 +22,7 @@
   let madeSig = ""; // 마지막으로 만든 내용(같은 내용으로 다시 누르면 물어봄)
   let canCust = false, canSmp = false, cust = null, last = null; // [고객 고르기]로 고른 고객. last: PDF를 만들고 나서 푼 고객(같은 서류로 다시 만들 때 연결만 이어 줌)
   const drawBoxPv = () => { const on = hasBox(); $("boxPv").classList.toggle("no", !on); $("boxPv").innerHTML = on ? boxLines().map(esc).join("<br>") : set.nobox ? "박스 없이 만듭니다" : "박스 없이 만듭니다<br>이름과 연락처를 모두 적으면 들어갑니다"; };
-  const BK = "easyclaim.team:" + window.__email; let base = {}; try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; canCust = !!base.team; } catch (e) { /* 새로 받음 */ }
+  const BK = "easyclaim.team:" + window.__email; let base = {}; if (AS) base = { name: AS.name }; else try { base = JSON.parse(localStorage.getItem(BK) || "null") || {}; canCust = !!base.team; } catch (e) { /* 새로 받음 */ }
   const info = { get name() { return set.name || base.name || ""; }, get phone() { return set.phone || base.phone || ""; }, get birth() { return set.birth || base.birth || ""; }, get addr() { return set.addr || base.addr || ""; }, get rel() { return set.rel || "담당 설계사"; } }; // 실제로 쓰는 값: 적은 것, 없으면 팀원 정보(관계는 "담당 설계사")
   const drawMe = () => { $("myName").value = set.name; $("myPhone").value = set.phone; $("myAddr").value = set.addr; $("myBirth").value = set.birth; $("myRel").value = set.rel; [["myName", "name", "홍길동"], ["myPhone", "phone", "010-0000-0000"], ["myBirth", "birth", "800101"], ["myAddr", "addr", ""]].forEach(([i, k, eg]) => { $(i).placeholder = base[k] || eg; }); $("boxOn").checked = !set.nobox; drawBoxPv(); };
   $("delSrc").checked = set.wipe; // 예전 이름은 del. 저장 확인이 없던 때 켠 것은 잇지 않고 꺼진 상태로 시작
@@ -35,12 +36,12 @@
   // [저장]: 바로 서버에 저장하고 결과를 알림(누르지 않아도 잠시 뒤 저절로 저장됨)
   $("saveB").addEventListener("click", async () => {
     const b = $("saveB"); b.disabled = true; b.textContent = "저장 중"; keepLoc(1); clearTimeout(sT); const ok = await push(); b.disabled = false; b.textContent = "저장"; drawMe(); if (ok) foldMe();
-    const odd = [[set.birth && !birthOk(), "생년월일 6자리"], [set.phone && !telOk(), "연락처"]].filter((v) => v[0]).map((v) => v[1]); toast(!ok ? "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요" : odd.length ? `저장했습니다. ${odd.join("와 ")}를 다시 확인해 주세요` : "저장했습니다");
+    const odd = [[set.birth && !birthOk(), "생년월일 6자리"], [set.phone && !telOk(), "연락처"]].filter((v) => v[0]).map((v) => v[1]); toast(!ok ? "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요" : odd.length ? `저장했습니다. ${odd.join("와 ")}를 다시 확인해 주세요` : AS ? "이 화면에서만 씁니다. 그 팀원의 설정은 바뀌지 않습니다" : "저장했습니다");
   });
   $("boxOn").addEventListener("change", (e) => { set.nobox = !e.target.checked; save(); drawBoxPv(); drawSum(); });
   // 팀원 정보: 로그인한 본인 것을 엷은 글씨(placeholder)로 보여 주고, 칸을 비워 두면 그 값을 씀. 이 PC에 사본을 두어 다음에는 바로 보임
   drawMe();
-  const teamed = (async () => { try { const bt = Usage.boot(), r = (await bt.team) || (await Usage.ask({ a: "team" })), m = r.me; canCust = !!r.cust; canSmp = canCust && !!r.smp; canView = canSmp && !!r.view; canFill = canView && !!r.fill; bootV = (canView && bt.view) || null; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; base.team = canCust; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
+  const teamed = (async () => { try { const bt = Usage.boot(), r = (await bt.team) || (await Usage.ask({ a: "team" })), m = r.me; canCust = !!r.cust; canSmp = canCust && !!r.smp; canView = canSmp && !!r.view; canFill = canView && !!r.fill; bootV = (canView && bt.view) || null; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; base.team = canCust; if (!AS) try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
     const sq = (t) => (t || "").replace(/[\s,]/g, ""); if (base.addr && !set.adr) { set.adr = true; if (set.addr && sq(base.addr).startsWith(sq(set.addr))) set.addr = ""; save(); } // 처음 한 번: 예전에 저장된 주소가 팀원 정보 주소의 앞부분뿐이면(동·호수 빠짐) 전체 주소를 씀
     drawMe(); foldMe(meHand || (meOpen && $("s1").contains(document.activeElement))); drawCos(); drawSum(); drawCust(); const next = () => setTimeout(() => Mine.pre(), 300); if (canCust) setTimeout(() => loadCust().catch((e) => console.warn("고객 목록", e)).then(next), canView ? 0 : 1500); else next(); /* 첫 화면에 필요한 것을 다 받은 뒤 내 기록을 미리 받음 */ } catch (e) { console.warn("팀원 정보", e); } })();
 

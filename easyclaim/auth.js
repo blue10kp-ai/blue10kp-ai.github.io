@@ -10,19 +10,32 @@
   const six = () => { const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return d.setHours(6, 0, 0, 0); };
   const msg = (t, bad) => { $("gMsg").textContent = t; $("gMsg").classList.toggle("err", !!bad); }, btns = (on, other) => { $("gBtn").hidden = !on; $("gOther").hidden = !(on && other); };
   let opened = false, session = null;
-  async function call(o) { const r = await fetch(API, { method: "POST", body: JSON.stringify(o), headers: { "Content-Type": "text/plain;charset=utf-8" } }); if (!r.ok) throw new Error("NET"); return r.json(); }
-  const WHY = { wait: "허용을 기다리는 계정입니다. 관리자가 허용하면 열립니다", block: "사용이 막힌 계정입니다", token: "로그인이 끝났습니다. 다시 로그인해 주세요", login: "로그인이 끝났습니다. 다시 로그인해 주세요", gone: "보관된 파일이 없습니다", addr: "이메일 주소를 확인해 주세요", quota: "오늘 보낼 수 있는 이메일을 다 썼습니다. 내일 다시 보내 주세요", big: "파일이 커서(18MB 넘음) 이메일로 보낼 수 없습니다", aioff: "관리자가 AI 읽기를 꺼 두었습니다", nofolder: "이 고객의 폴더를 찾지 못했습니다. 신한FC에서 고객 폴더를 확인해 주세요", many: "이 고객의 폴더가 둘 이상입니다. 관리자에게 알려 주세요", ro: "이 고객은 보기만 할 수 있습니다", size: "파일이 너무 큽니다. 20MB까지 됩니다", error: "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요" };
-  let boot = null; const pre = (o) => call(o).then((r) => (r && r.ok ? r : null), () => null), preBoot = (key, email) => { if (!boot || boot.key !== key) { const t = get("easyclaim.team:" + email); boot = { key, team: pre({ a: "team", key }), view: t && t.team === false ? null : pre({ a: "view", key }) }; } }; // 팀원 정보와 고객 목록을 계정 확인과 나란히 미리 받음. 고객 목록이 늦어도 팀원 정보는 먼저 씀. 받은 열쇠가 지금 열쇠와 같을 때만 씀
+  // 다른 팀원으로 바꿔 쓰기: 이 창에만 기억(새 창과 다시 로그인한 뒤에는 내 계정). 될지는 서버가 부를 때마다 확인함. as를 따로 적어 부르면(기록 줄) 그대로 보냄
+  const ASK = "easyclaim.as"; let AS = null; const asOf = (me) => { try { const a = JSON.parse(sessionStorage.getItem(ASK) || "null"); return a && a.me === me && a.email && a.email !== me ? a : null; } catch (e) { return null; } }, asPut = (a) => { try { a ? sessionStorage.setItem(ASK, JSON.stringify(a)) : sessionStorage.removeItem(ASK); } catch (e) { /* 저장이 막힌 PC에서는 바꿔 쓸 수 없음 */ } };
+  async function call(o) { if (AS && o.key && !("as" in o)) o = { ...o, as: AS.email }; const r = await fetch(API, { method: "POST", body: JSON.stringify(o), headers: { "Content-Type": "text/plain;charset=utf-8" } }); if (!r.ok) throw new Error("NET"); return r.json(); }
+  const WHY = { wait: "허용을 기다리는 계정입니다. 관리자가 허용하면 열립니다", block: "사용이 막힌 계정입니다", token: "로그인이 끝났습니다. 다시 로그인해 주세요", login: "로그인이 끝났습니다. 다시 로그인해 주세요", gone: "보관된 파일이 없습니다", addr: "이메일 주소를 확인해 주세요", quota: "오늘 보낼 수 있는 이메일을 다 썼습니다. 내일 다시 보내 주세요", big: "파일이 커서(18MB 넘음) 이메일로 보낼 수 없습니다", aioff: "관리자가 AI 읽기를 꺼 두었습니다", nofolder: "이 고객의 폴더를 찾지 못했습니다. 신한FC에서 고객 폴더를 확인해 주세요", many: "이 고객의 폴더가 둘 이상입니다. 관리자에게 알려 주세요", as: "이 팀원으로 바꿔 쓸 수 없습니다. 맨 위에서 내 이름을 골라 주세요", ro: "이 고객은 보기만 할 수 있습니다", size: "파일이 너무 큽니다. 20MB까지 됩니다", error: "확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요" };
+  let boot = null; const pre = (o) => call(o).then((r) => (r && r.ok ? r : null), () => null), preBoot = (key, email) => { if (!boot || boot.key !== key) { const t = AS ? null : get("easyclaim.team:" + email); boot = { key, team: pre({ a: "team", key }), view: t && t.team === false ? null : pre({ a: "view", key }) }; } }; // 팀원 정보와 고객 목록을 계정 확인과 나란히 미리 받음. 고객 목록이 늦어도 팀원 정보는 먼저 씀. 받은 열쇠가 지금 열쇠와 같을 때만 씀
   const load = (s) => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.async = false; e.onload = ok; e.onerror = no; document.body.append(e); });
   const JS = ["datepick.js", "클로드AI.js", "scan.js", "mine.js", "app.js"]; for (const f of JS) { const l = document.createElement("link"); l.rel = "preload"; l.as = "script"; l.href = f + "?v=" + document.querySelector('meta[name="app-version"]').content; document.head.append(l); } // 계정을 확인하는 동안 화면 파일을 미리 받아 둠(실행은 확인한 뒤 순서대로)
   async function open(o) {
-    window.__set = o.set; window.__ai = !!o.ai; window.__email = o.email; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); preBoot(o.key, email); $("gate").hidden = true; $("app").hidden = false; $("who").title = `로그아웃 (${email})`; $("who").setAttribute("aria-label", $("who").title); $("adBtn").hidden = !o.admin;
-    if (!opened) { opened = true; const v = document.querySelector('meta[name="app-version"]').content; try { await Promise.all(JS.concat(o.admin ? "admin.js" : []).map((f) => load(f + "?v=" + v))); } catch (e) { $("app").hidden = true; $("gate").hidden = false; msg("화면을 불러오지 못했습니다. 새로고침해 주세요", true); } }
+    window.__set = o.set; window.__ai = !!o.ai; window.__email = o.email; window.__as = AS; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); preBoot(o.key, email); $("gate").hidden = true; $("app").hidden = false; $("who").title = `로그아웃 (${email})`; $("who").setAttribute("aria-label", $("who").title); $("adBtn").hidden = !o.admin || !!AS; if (o.can) people();
+    if (!opened) { opened = true; const v = document.querySelector('meta[name="app-version"]').content; try { await Promise.all(JS.concat(o.admin && !AS ? "admin.js" : []).map((f) => load(f + "?v=" + v))); } catch (e) { $("app").hidden = true; $("gate").hidden = false; msg("화면을 불러오지 못했습니다. 새로고침해 주세요", true); } }
+  }
+  // 맨 위의 이름 고르기(신한FC와 같은 방식, 사번순). 바꾸면 화면을 새로 열어 앞 사람의 고객과 서류가 섞이지 않게 함
+  async function people() {
+    const s = $("asS"), me = session.email, now = AS ? AS.email : me, opt = (e, n) => { const x = document.createElement("option"); x.value = e; x.textContent = n; x.selected = e === now; return x; }, draw = (l) => { const own = l.find((x) => x[0] === me); if (!own) l = [[me, "내 계정"], ...l]; s.replaceChildren(...l.map(([e, n]) => opt(e, e === me && own ? n + " (나)" : l.some((y) => y[1] === n && y[0] !== e) ? `${n} (${e})` : n))); };
+    draw(AS ? [[AS.email, AS.name]] : []); s.hidden = false; s.classList.toggle("on", !!AS); $("asM").hidden = !AS; $("asM").textContent = AS ? `${AS.name} FC로 쓰는 중` : ""; let L = [];
+    s.onchange = () => {
+      const to = s.value, x = L.find((v) => v[0] === to); if (to === now) return; const back = to === me;
+      if (window.__busy && window.__busy() && !confirm(`넣은 서류와 고른 것이 사라집니다. 저장하는 중인 것도 멈춥니다. ${back ? "내 계정으로 돌아갈까요?" : `${x[1]} FC로 바꿀까요?`}`)) { s.value = now; return; }
+      asPut(back ? null : { me, email: to, name: x[1] }); window.__leave = true; location.reload();
+    };
+    try { const r = await call({ a: "people", key: session.key }); if (r.ok) { L = r.list; draw(L.some((v) => v[0] === now) || now === me ? L : [[AS.email, AS.name], ...L]); } } catch (e) { console.warn("팀원 목록", e); }
   }
   function shut(t, bad) { session = null; put(ME, null); if (opened) { location.reload(); return; } $("app").hidden = true; $("gate").hidden = false; msg(t || "", bad); btns(true, bad); }
   async function enter(token) { // 구글 출입증 → 시트에서 허용 확인 → 열쇠
     msg("확인 중"); btns(false); let r; try { r = await call({ a: "login", token }); } catch (e) { msg("인터넷 연결을 확인하고 다시 눌러 주세요", true); return btns(true); }
-    if (r.ok) return open({ email: r.email, key: r.key, exp: r.exp, admin: r.admin, ai: r.ai, set: r.set }); put(ME, null); msg((r.email ? r.email + "\n" : "") + (WHY[r.why] || WHY.error), true); btns(true, true); return r;
+    if (r.ok) { AS = null; asPut(null); return open({ email: r.email, key: r.key, exp: r.exp, admin: r.admin, ai: r.ai, set: r.set, can: r.can }); } put(ME, null); msg((r.email ? r.email + "\n" : "") + (WHY[r.why] || WHY.error), true); btns(true, true); return r;
   }
   function am6() { const g = get(G); if (g && (g.login || g.exp - 3600000) < six()) { put(G, null); put(AM, day()); } }
   function login(pick) {
@@ -61,7 +74,7 @@
     if (sending || !session) return; sending = true;
     try {
       for (const x of (get(Q) || []).filter((v) => session && v.who === session.email)) {
-        const { t, who, ...o } = x, r = await call({ ...o, key: session.key }); if (!r.ok && r.why === "login" && window.__busy && window.__busy()) break; /* 일하는 중이면 남겨 두고, 다시 로그인한 뒤에 보냄 */ if (!r.ok && r.why !== "error") { stop(r.why); break; }
+        const { t, who, ...o } = x, r = await call({ ...o, as: o.as || "", key: session.key }); if (!r.ok && r.why === "as") continue; /* 바꿔 쓰기가 꺼졌으면 남겨 둠 */ if (!r.ok && r.why === "login" && window.__busy && window.__busy()) break; /* 일하는 중이면 남겨 두고, 다시 로그인한 뒤에 보냄 */ if (!r.ok && r.why !== "error") { stop(r.why); break; }
         if (r.ok) { keepQ((get(Q) || []).filter((v) => !same(v, x))); if (x.ev === "done" && window.Mine) Mine.fresh(); }
       }
     } catch (e) { /* 다음에 다시 */ } sending = false;
@@ -96,7 +109,7 @@
     why: (w) => WHY[w] || WHY.error,
     boot() { const b = boot; boot = null; return b && session && b.key === session.key ? { team: b.team, view: b.view } : {}; },
     async ask(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send(o); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷 연결을 확인해 주세요"); } if (!r.ok) throw Object.assign(new Error(WHY[r.why] || WHY.error), { why: r.why }); return r; },
-    async start(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send({ a: "log", ev: "start", ...o }); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷에 연결되어야 시작할 수 있습니다"); } if (!r.ok) { if (r.why !== "error") stop(r.why); throw new Error(WHY[r.why] || WHY.error); } },
+    async start(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send({ a: "log", ev: "start", ...o }); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷에 연결되어야 시작할 수 있습니다"); } if (!r.ok) { if (r.why !== "error" && r.why !== "as") stop(r.why); throw new Error(WHY[r.why] || WHY.error); } },
     // 만든 PDF를 관리자 드라이브로. 4MB씩, 끊기면 처음부터 두 번 더
     async upload(job, i, blob) {
       const post = async (o) => { if (!session) throw new Error(WHY.login); const r = await send({ a: "up", job, i, ...o }); if (!r.ok) throw new Error(r.why); return r; }, P = 4 * 1024 * 1024;
@@ -109,17 +122,17 @@
       const P = 4 * 1024 * 1024, up = (await Usage.ask({ a: "smpup", step: "start", size: blob.size, ...o })).up; let r = null;
       for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); r = await Usage.ask({ a: "smpup", step: "part", up, at, data }); } if (!r || !r.done) throw new Error(WHY.error); return r;
     },
-    send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email }); keepQ(q); if (ev === "done" && window.Mine) Mine.stale(); flush(); }
+    send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email, as: AS ? AS.email : "" }); keepQ(q); if (ev === "done" && window.Mine) Mine.stale(); flush(); }
   };
   async function check() { // 6시가 지났거나 허용이 풀렸으면 닫음(작업 중에는 끝날 때까지 기다림)
     if (!session || (window.__busy && window.__busy())) return; if (session.exp <= Date.now()) { am6(); return shut(); }
-    try { const r = await call({ a: "check", key: session.key }); if (!r.ok && r.why !== "error") return shut(WHY[r.why], true); if (r.ok) window.__ai = !!r.ai; flush(); } catch (e) { /* 연결이 끊긴 것은 그대로 둠 */ }
+    try { const r = await call({ a: "check", key: session.key }); if (!r.ok && r.why !== "error") return shut(WHY[r.why], true); if (r.ok && AS && r.as !== AS.email) return location.reload(); if (r.ok) window.__ai = !!r.ai; flush(); } catch (e) { /* 연결이 끊긴 것은 그대로 둠 */ }
   }
   let ck = Date.now(); setInterval(() => { if (session && (session.exp <= Date.now() || Date.now() - ck > 600000)) { ck = Date.now(); check(); } }, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ck > 60000) { ck = Date.now(); check(); } });
   (async () => {
     if (!/^(https:|\/)/.test(API)) { btns(false); return msg("준비 중입니다. 곧 로그인할 수 있습니다"); } // 서버 주소를 넣기 전
     am6(); btns(false); const s = get(ME), g = get(G);
-    if (s && s.key && s.exp > Date.now()) { preBoot(s.key, s.email); try { const r = await call({ a: "check", key: s.key }); if (r.ok) { await open({ ...s, admin: r.admin, ai: r.ai, set: r.set }); return flush(); } put(ME, null); if (r.why === "wait" || r.why === "block") { msg(s.email + "\n" + WHY[r.why], true); return btns(true, true); } } catch (e) { msg("인터넷 연결을 확인하고 새로고침해 주세요", true); return btns(true); } }
+    if (s && s.key && s.exp > Date.now()) { AS = asOf(s.email); preBoot(s.key, s.email); try { let r = await call({ a: "check", key: s.key }); if (r.ok) { if (AS && r.as !== AS.email) { AS = null; asPut(null); boot = null; r = await call({ a: "check", key: s.key }); if (!r.ok) return shut(WHY[r.why], true); alert("다른 팀원으로 바꿔 쓸 수 없어 내 계정으로 엽니다"); } await open({ ...s, admin: r.admin, ai: r.ai, set: r.set, can: r.can }); return flush(); } put(ME, null); if (r.why === "wait" || r.why === "block") { msg(s.email + "\n" + WHY[r.why], true); return btns(true, true); } } catch (e) { msg("인터넷 연결을 확인하고 새로고침해 주세요", true); return btns(true); } }
     if (g && g.token && g.exp > Date.now() + 120000) { await enter(g.token); return flush(); }
     msg(""); btns(true);
   })();
