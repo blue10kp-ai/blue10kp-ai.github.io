@@ -342,5 +342,17 @@
   }
   // 신분증으로 보이는 글자인지: AI로 보내지 않을 쪽을 고르는 데만 씀
   const idLike = (t) => /주민등록증|운전면허증|외국인등록증|국내거소신고증/.test(t || "") && /\d{6}-?[1-8*][\d*]{3,}|\d\d-\d\d-\d{6}-\d\d/.test(t || "");
-  g.Scan = { birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
+  // 어느 보험사 청구서인지: 그 양식에만 있는 글 조각(forms-key.json)이 얼마나 들어 있는지로 고름. 회사 이름은 다른 회사 양식에도 적혀 있어 하나만 나올 때만 씀. 이 PC 안에서만 읽음
+  async function whichForm(file, keys, stop) {
+    const K = Object.entries(keys).map(([n, t]) => [n, t.split(" ")]); let all = "";
+    const hit = (words) => { const t = words.map((w) => w.text).join("").replace(/[^가-힣A-Za-z0-9]/g, ""), r = K.map(([n, k]) => { const c = k.filter((x) => t.includes(x)).length; return [n, c, c / k.length]; }).sort((a, b) => b[2] - a[2]); all += t; return r[0][1] >= 5 && r[0][2] >= 0.15 && r[0][2] >= r[1][2] * 3 ? r[0][0] : ""; };
+    for await (const v of filePages(file)) {
+      if (stop()) return ""; let n = v.words ? hit(v.words) : ""; if (n) return n;
+      const w = await ocr(v.canvas); if (stop()) return ""; n = hit(w); if (n) return n;
+      if (good(w) < 30) { const r = await upright(scaled(v.canvas, Math.min(1, 2400 / Math.max(v.canvas.width, v.canvas.height)))); if (stop()) return ""; if (r) { n = hit(await ocr(rotate(v.canvas, r))); if (n) return n; } }
+      if (v.no >= 3) break;
+    }
+    const l = K.map(([n]) => n).filter((n) => all.includes(n.replace(/\(.*\)/, ""))); return l.length === 1 ? l[0] : "";
+  }
+  g.Scan = { whichForm, birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
 })(window);

@@ -78,15 +78,23 @@
     if (!confirm(`'${f.name}' 파일을 지울까요?\n\n고객 폴더에서 빠지고 관리자 드라이브 휴지통으로 갑니다. 신한FC에서도 보이지 않습니다.`)) return;
     const k = smpFor; smpBusy.add(f.id); b.disabled = true; try { await Usage.ask({ a: "smpdel", ...smpArg(), id: f.id }); toast("샘플을 지웠습니다"); if (smpFor === k) { smpL = smpL.filter((x) => x !== f); smpOn.delete(f.id); smpF.delete(f.id); } } catch (x) { toast(x.message); } smpBusy.delete(f.id); if (smpFor === k) drawSmp();
   });
+  let smTake = null; // 샘플 저장 창이 열려 있을 때 끌어다 놓은 파일을 받음
   function openSmp() {
     const D = $("smd"), c = cust, k = smpFor, day = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; };
-    D.innerHTML = `<div class="dh"><h2>${esc(c.name)} 샘플 저장</h2><button type="button" class="b" data-x>닫기</button></div><label>보험사<select class="inp" id="smC"><option value="">고르기</option>${F.forms.map((f) => f.name).sort((a, b) => a.localeCompare(b, "ko")).map((n) => `<option>${esc(n)}</option>`).join("")}</select></label><label>PDF 파일<input class="inp" type="file" id="smF" accept=".pdf,application/pdf"></label><p class="note" id="smN">고객 폴더의 보험금청구서 폴더에 저장합니다</p><div class="cf"><button type="button" class="b p" id="smGo" disabled>저장</button></div>`;
-    let busy = false; const co = () => $("smC").value, file = () => $("smF").files[0], paint = () => { $("smGo").disabled = busy || !co() || !file(); if (co()) $("smN").textContent = `${day()} - ${c.name} - ${co()} 보험금청구서(Sample)`; };
-    D.onchange = () => { if (file() && !co()) { const n = file().name.replace(/\s/g, ""), h = F.forms.map((f) => f.name).filter((x) => n.includes(x.replace(/\(.*\)/, ""))); if (h.length === 1) $("smC").value = h[0]; } paint(); }; D.oncancel = (e) => { if (busy) e.preventDefault(); }; D.querySelector("[data-x]").onclick = () => { if (!busy) D.close(); };
+    D.innerHTML = `<div class="dh"><h2>${esc(c.name)} 샘플 저장</h2><button type="button" class="b" data-x>닫기</button></div><div class="drop" id="smD"><b id="smT">청구서 PDF를 여기에 끌어다 놓으세요</b><button type="button" class="b" id="smP">파일 선택</button><input type="file" id="smF" hidden accept=".pdf,application/pdf"></div><label>보험사<select class="inp" id="smC"><option value="">고르기</option>${F.forms.map((f) => f.name).sort((a, b) => a.localeCompare(b, "ko")).map((n) => `<option>${esc(n)}</option>`).join("")}</select></label><p class="note" id="smN"></p><div class="cf"><button type="button" class="b p" id="smGo" disabled>저장</button></div>`;
+    let busy = false, f = null, turn = 0, say = "PDF를 넣으면 보험사를 읽어 찾습니다"; const co = () => $("smC").value, paint = () => { $("smGo").disabled = busy || !co() || !f; $("smN").textContent = (say ? say + (co() ? ". " : "") : "") + (co() ? `저장될 이름: ${day()} - ${c.name} - ${co()} 보험금청구서(Sample)` : ""); };
+    const take = async (l) => { // 넣은 청구서를 읽어 보험사를 고름. 읽는 동안 직접 고르면 그대로 둠
+      if (busy || !l.length) return; if (l.length > 1) return toast("한 번에 하나씩 넣어 주세요"); if (!/\.pdf$/i.test(l[0].name) && l[0].type !== "application/pdf") return toast("PDF 파일만 넣을 수 있습니다"); if (l[0].size > 20 * 1024 * 1024) return toast("파일이 너무 큽니다. 20MB까지 됩니다");
+      f = l[0]; const t = ++turn, old = () => t !== turn || !D.open || !!co(); $("smC").value = ""; $("smT").textContent = f.name; $("smP").textContent = "바꾸기"; say = "보험사를 읽는 중입니다"; paint(); let n = "", bad = "";
+      try { const r = await fetch("forms-key.json?v=" + document.querySelector('meta[name="app-version"]').content); if (!r.ok) throw new Error("보험사 자료를 받지 못했습니다"); n = await S.whichForm(f, await r.json(), old); } catch (e) { console.warn("보험사 읽기", e); bad = /비밀번호|열지 못/.test(e.message) ? e.message : ""; }
+      if (t !== turn || !D.open) return; if (bad) { f = null; $("smT").textContent = "청구서 PDF를 여기에 끌어다 놓으세요"; $("smP").textContent = "파일 선택"; say = bad; return paint(); } if (co()) { say = ""; return paint(); }
+      const by = f.name.replace(/\s/g, ""), h = n ? [] : F.forms.map((x) => x.name).filter((x) => by.includes(x.replace(/\(.*\)/, ""))); $("smC").value = n || (h.length === 1 ? h[0] : ""); if (!co()) $("smC").value = ""; say = n && co() ? "청구서에서 읽었습니다" : co() ? "파일 이름에서 찾았습니다. 맞는지 봐 주세요" : "보험사를 찾지 못했습니다. 직접 골라 주세요"; paint();
+    };
+    smTake = take; $("smP").onclick = () => { if (!busy) $("smF").click(); }; $("smF").onchange = () => { const l = [...$("smF").files]; $("smF").value = ""; take(l); }; $("smC").onchange = () => { say = ""; paint(); }; paint();
+    D.oncancel = (e) => { if (busy) e.preventDefault(); }; D.onclose = () => { turn++; }; D.querySelector("[data-x]").onclick = () => { if (!busy) D.close(); };
     $("smGo").onclick = async () => {
-      const f = file(); if (busy || !f || !co()) return; if (f.size > 20 * 1024 * 1024) return toast("파일이 너무 큽니다. 20MB까지 됩니다");
-      busy = true; paint(); $("smGo").textContent = "저장하는 중"; try { if (!(await f.slice(0, 5).text()).startsWith("%PDF")) throw new Error("PDF 파일이 아닙니다"); const r = await Usage.sample({ cid: c.id, cfc: c.fc, co: co() }, f); D.close(); toast(`저장했습니다. ${r.name}`); if (smpFor === k) { smpL.unshift({ id: r.id, name: r.name, size: f.size }); smpOn.add(r.id); drawSmp(); } } catch (e) { toast(e.message || "저장하지 못했습니다"); }
-      busy = false; if (D.open) { $("smGo").textContent = "저장"; paint(); }
+      if (busy || !f || !co()) return; busy = true; $("smC").disabled = true; paint(); $("smGo").textContent = "저장하는 중"; try { if (!(await f.slice(0, 5).text()).startsWith("%PDF")) throw new Error("PDF 파일이 아닙니다"); const r = await Usage.sample({ cid: c.id, cfc: c.fc, co: co() }, f); D.close(); toast(`저장했습니다. ${r.name}`); if (smpFor === k) { smpL.unshift({ id: r.id, name: r.name, size: f.size }); smpOn.add(r.id); drawSmp(); } } catch (e) { toast(e.message || "저장하지 못했습니다"); }
+      busy = false; if (D.open) { $("smGo").textContent = "저장"; $("smC").disabled = false; paint(); }
     }; D.showModal();
   }
   const drawCnt = () => { const n = picked.size + smpOn.size; $("coCnt").textContent = n ? (smpOn.size ? `${n}개 고름` : `${n}곳 고름`) : `${F.forms.length}곳`; };
@@ -338,10 +346,10 @@
     dragP = null; drawAll();
   });
   let dc = 0;
-  addEventListener("dragenter", (e) => { if (hasF(e)) { e.preventDefault(); dc++; $("over").hidden = false; } });
+  addEventListener("dragenter", (e) => { if (hasF(e)) { e.preventDefault(); dc++; if ($("smd").open) $("smD").classList.add("to"); else $("over").hidden = false; } });
   addEventListener("dragover", (e) => { if (hasF(e)) e.preventDefault(); });
-  addEventListener("dragleave", (e) => { if (hasF(e) && --dc <= 0) { dc = 0; $("over").hidden = true; } });
-  addEventListener("drop", (e) => { if (!hasF(e)) return; e.preventDefault(); dc = 0; $("over").hidden = true; if (building) return toast("PDF를 다 만든 뒤에 넣어 주세요"); 
+  addEventListener("dragleave", (e) => { if (hasF(e) && --dc <= 0) { dc = 0; $("over").hidden = true; if ($("smd").open) $("smD").classList.remove("to"); } });
+  addEventListener("drop", (e) => { if (!hasF(e)) return; e.preventDefault(); dc = 0; $("over").hidden = true; if ($("smd").open) { $("smD").classList.remove("to"); return smTake([...e.dataTransfer.files]); } if (building) return toast("PDF를 다 만든 뒤에 넣어 주세요"); 
     const its = [...e.dataTransfer.items].filter((i) => i.kind === "file"), fs = [...e.dataTransfer.files], hp = its.map((i) => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null)); Promise.all(hp).then((hs) => addFiles(fs, hs.length === fs.length ? hs.map((h) => (h && h.kind === "file" ? h : null)) : [])); });
   $("pick").addEventListener("click", async () => {
     if (building) return toast("PDF를 다 만든 뒤에 넣어 주세요"); if (!window.showOpenFilePicker) return $("file").click();
