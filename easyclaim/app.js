@@ -59,18 +59,19 @@
   let smpFor = "", smpL = null, smpErr = "", smpW = false; const smpOn = new Set(), smpF = new Map(), smpBusy = new Set();
   const cKey = () => (cust ? cust.fc + "|" + cust.id : ""), smpArg = () => ({ cid: cust.id, cfc: cust.fc });
   // 화면용 목록(SV)은 앱을 열 때 서버의 JSON에서 한 번에 받아 이 창 메모리에만 둠. 먼저 그것을 보여 주고, 뒤에서 그 고객 폴더를 확인해 다르면 고침. SV에 없는 고객은 아직 확인한 적 없는 고객
-  let canView = false, canFill = false, bootV = null, SV = new Map(), SVw = new Set(), smpN = 0; const smpHide = new Set(), smpUp = []; // smpN: 저장·삭제가 끝난 횟수, smpHide: 지우는 중이거나 지운 것, smpUp: 저장 중이거나 못 한 것
+  let canView = false, canFill = false, bootV = null, SV = new Map(), SVy = new Map(), SVw = new Set(), smpN = 0; const smpHide = new Set(), smpUp = []; // smpN: 저장·삭제가 끝난 횟수, smpHide: 지우는 중이거나 지운 것, smpUp: 저장 중이거나 못 한 것
+  const smpNo = (w) => (w === "nofolder" ? "저장된 샘플이 없습니다. " : "") + Usage.why(w); // SVy: 고객 폴더가 없거나 둘 이상이라고 확인된 고객. 기다리지 않고 바로 알림
   const smpRows = (l) => l.filter((x) => !smpHide.has(x[0])).map(([id, name, size]) => ({ id, name, size }));
   function loadSmp() {
-    const k = (smpFor = cKey()); smpL = k && SV.has(k) ? smpRows(SV.get(k)) : null; smpW = !!cust && SVw.has(cust.fc); smpErr = ""; smpOn.clear(); smpF.clear(); drawSmp(); if (k && canSmp) syncSmp(k, smpArg());
+    const k = (smpFor = cKey()); smpL = k && SV.has(k) ? smpRows(SV.get(k)) : null; smpW = !!cust && SVw.has(cust.fc); smpErr = k && !smpL && SVy.has(k) ? smpNo(SVy.get(k)) : ""; smpOn.clear(); smpF.clear(); drawSmp(); if (k && canSmp) syncSmp(k, smpArg());
   }
   async function syncSmp(k, arg) {
     const n = smpN; let r; try { r = await Usage.ask({ a: "smp", ...arg }); } catch (e) {
-      if (e.why === "nofolder" || e.why === "many") SV.delete(k); else if (SV.has(k)) return console.warn("샘플 확인", e); // 잠깐 연결이 끊긴 것이면 보이는 목록을 그대로 둠. 열거나 지울 때 서버가 다시 확인함
-      if (smpFor !== k) return; smpL = null; smpOn.clear(); smpErr = e.message; return drawSmp();
+      const no = e.why === "nofolder" || e.why === "many"; if (no) { SV.delete(k); SVy.set(k, e.why); } else if (SV.has(k)) return console.warn("샘플 확인", e); // 잠깐 연결이 끊긴 것이면 보이는 목록을 그대로 둠. 열거나 지울 때 서버가 다시 확인함
+      if (smpFor !== k) return; smpL = null; smpOn.clear(); smpErr = no ? smpNo(e.why) : e.message; return drawSmp();
     }
     if (n !== smpN) return syncSmp(k, arg); // 확인하는 사이 저장하거나 지웠으면 다시
-    SV.set(k, r.list); if (smpFor !== k) return; const l = smpRows(r.list), same = smpL && smpW === !!r.w && JSON.stringify(l) === JSON.stringify(smpL); smpL = l; smpW = !!r.w; smpErr = ""; if (same) return;
+    SV.set(k, r.list); SVy.delete(k); if (smpFor !== k) return; const l = smpRows(r.list), same = smpL && smpW === !!r.w && JSON.stringify(l) === JSON.stringify(smpL); smpL = l; smpW = !!r.w; smpErr = ""; if (same) return;
     const gone = [...smpOn].filter((id) => !l.some((f) => f.id === id)); gone.forEach((id) => { smpOn.delete(id); smpF.delete(id); }); if (gone.length) toast("고른 샘플이 고객 폴더에서 지워져 선택을 풀었습니다"); drawSmp();
   }
   const smpPut = (k, f) => { const x = [f.id, f.name, f.size]; if (SV.has(k)) SV.set(k, [x, ...SV.get(k).filter((y) => y[0] !== f.id)]); if (smpFor === k && smpL) smpL = [f, ...smpL.filter((y) => y.id !== f.id)].sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)); };
@@ -488,11 +489,11 @@
   let ckAt = 0; // 뒤에서 원본과 맞춰 본 때. 열려 있는 고객 고르기 창은 다시 그리지 않음(누르는 순간 줄이 밀려 다른 고객을 고르지 않게)
   const loadCust = () => clP || (clP = teamed.then(async () => { // 팀원 정보가 와야 어느 방법으로 받을지 알 수 있음(먼저 눌러도 기다림)
     const v = canView, r = bootV || (await Usage.ask({ a: v ? "view" : "cust" })); bootV = null; CL = r; if (v) { takeView(r, smpN); setTimeout(checkView, 2000); } return r; }).catch((e) => { clP = null; throw e; }));
-  function takeView(r, n) { CL = r; SVw = new Set(r.w); if (n === smpN) Object.keys(r.smp).forEach((k) => { if (!(k === smpFor && smpL)) SV.set(k, r.smp[k]); }); if (cust && smpFor === cKey() && !smpL && !smpErr && SV.has(smpFor)) { smpL = smpRows(SV.get(smpFor)); smpW = SVw.has(cust.fc); drawSmp(); } }
+  function takeView(r, n) { CL = r; SVw = new Set(r.w); if (n === smpN) Object.keys(r.smp).forEach((k) => { if (!(k === smpFor && smpL)) { SV.set(k, r.smp[k]); SVy.delete(k); } }); if (n === smpN) Object.keys(r.why || {}).forEach((k) => { if (!(k === smpFor && smpL)) { SV.delete(k); SVy.set(k, r.why[k]); } }); if (cust && smpFor === cKey() && !smpL && !smpErr && SV.has(smpFor)) { smpL = smpRows(SV.get(smpFor)); smpW = SVw.has(cust.fc); drawSmp(); } else if (cust && smpFor === cKey() && !smpL && !smpErr && SVy.has(smpFor)) { smpErr = smpNo(SVy.get(smpFor)); drawSmp(); } }
   async function checkView() { // 신한FC에서 바뀐 고객을 맞추고, 창이 닫혀 남은 지우기를 마저 함
     if (!canView || Date.now() - ckAt < 600000) return; ckAt = Date.now(); const n = smpN; try { const r = await Usage.ask({ a: "view", ck: true }); takeView(r, n); if (r.back.length) toast(`지우지 못한 샘플을 목록에 되돌렸습니다: ${r.back.join(", ")}`);
       // 아직 확인한 적 없는 고객의 샘플 목록도 미리 만들어 받음
-      for (let i = 0, more = canFill; more && i < 20; i++) { const n = smpN, r = await Usage.ask({ a: "fill" }); takeView(r, n); more = r.more; } } catch (e) { ckAt = 0; console.warn("고객 확인", e); }
+      for (let i = 0, more = canFill; more && i < 20; i++) { const n = smpN, r = await Usage.ask({ a: "fill" }); takeView(r, n); more = r.more; if (r.fail && r.fail.length) { console.warn("샘플 미리 만들기", r.fail); toast(`샘플 목록을 미리 만들지 못했습니다. ${r.fail[0]}`); } } } catch (e) { ckAt = 0; console.warn("고객 확인", e); }
   }
   function drawCust() { $("cuBtn").hidden = !canCust; $("cuBtn").textContent = cust ? "바꾸기" : "고객 고르기"; $("cuNo").hidden = !cust; if (smpFor !== cKey() || (canSmp && cust && !smpL && !smpErr)) loadSmp(); else drawSmp(); }
   const useCust = (p) => { if (cust && !p.name && !p.hand && !p.split && (!p.hint || nk(p.hint) === nk(cust.name))) { p.name = cust.name; p.byCust = 1; } };
