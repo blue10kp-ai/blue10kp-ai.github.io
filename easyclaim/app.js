@@ -332,11 +332,15 @@
     } catch (e) { console.warn("AI 읽기", e); if (my === gen) aiErr = e.message || "연결하지 못했습니다"; }
     aiing = false; drawAll(); if (my !== gen) aiAuto();
   }
+  // 이름을 못 읽은 서류: 크게 열지 않고도 옆에서 날짜·종류·이름을 고침. 이름은 [확인]이나 Enter를 눌러야 고객에게 들어감(적다 만 이름은 p.nm에 둠)
+  const unCard = (p) => `<div class="un" data-u="${p.id}">${card(p)}<div class="uf">${p.isId ? "" : `<label>진료 날짜<input class="inp" data-dp="date" data-ud value="${esc(p.date)}" placeholder="날짜 고르기" autocomplete="off"></label>`}<label>서류 종류<select class="inp" data-uk>${["신분증", ...S.KINDS].map((k) => `<option${(p.isId ? "신분증" : p.kind) === k ? " selected" : ""}>${k}</option>`).join("")}</select></label><label>고객 이름<input class="inp" data-un value="${esc(p.nm || "")}" list="unL" maxlength="20" autocomplete="off"></label><button type="button" class="b p" data-ug${(p.nm || "").trim() ? "" : " disabled"}>확인</button></div></div>`;
+  let comp = false, late = false; // 한글을 조합하는 중에는 다시 그리지 않고 끝나면 그림
   function drawDocs() {
+    if (comp) { late = true; return; } const at = document.activeElement, fo = at && at.closest && at.closest("#groups .un") && at.dataset.un != null ? [at.closest(".un").dataset.u, at.selectionStart, at.selectionEnd] : null;
     const cs = customers(), un = pages.filter((p) => !p.name), mix = mixed(), hs = cs.map(([n]) => [n, un.filter((p) => p.hint === n).length]).filter((v) => v[1]);
     const aiRow = aiing ? `<div class="ai"><small>${aiTap ? "화면을 한 번 눌러 주세요. 구글 확인 뒤 AI가 이어서 읽습니다" : `AI가 서류를 나누는 중입니다. 남은 일 ${aiLeft()}건`}</small></div>` : aiErr && aiLeft() ? `<div class="ai"><small>AI로 읽지 못했습니다. ${esc(aiErr)}</small><button type="button" class="b" data-ai>다시 읽기</button></div>` : "";
     $("s3").classList.toggle("has", pages.length > 0); let h = "";
-    if (un.length) h += `<div class="cu"><div class="cn"><mark>확인할 서류</mark><small style="padding:4px 0">${un.length}쪽</small></div><div><div class="sg">${hs.length ? `글 안에 다른 서류의 고객 이름이 있습니다. 맞는지 보고 눌러 주세요${hs.map(([n, k]) => `<button type="button" class="b p" data-hint="${esc(n)}">${esc(n)}에 ${k}쪽 넣기</button>`).join("")}</div><div class="sg">` : ""}환자 이름을 못 읽었습니다. ${window.__ai && un.some((p) => !aiOk(p)) ? "신분증일 수 있거나 종류를 모르는 쪽은 AI로 보내지 않았습니다. " : ""}${cs.length ? "모두 보내기" : "눌러서 이름을 적어 주세요"}${cs.map(([n]) => `<button type="button" class="b" data-all="${esc(n)}">${esc(n)}</button>`).join("")}</div><div class="dy" data-n="" data-d=""><div class="dt"></div><div class="ts">${un.map(card).join("")}</div></div></div></div>`;
+    if (un.length) h += `<div class="cu"><div class="cn"><mark>확인할 서류</mark><small style="padding:4px 0">${un.length}쪽</small></div><div><div class="sg">${hs.length ? `글 안에 다른 서류의 고객 이름이 있습니다. 맞는지 보고 눌러 주세요${hs.map(([n, k]) => `<button type="button" class="b p" data-hint="${esc(n)}">${esc(n)}에 ${k}쪽 넣기</button>`).join("")}</div><div class="sg">` : ""}환자 이름을 못 읽었습니다. ${window.__ai && un.some((p) => !aiOk(p)) ? "신분증일 수 있거나 종류를 모르는 쪽은 AI로 보내지 않았습니다. " : ""}${cs.length ? "모두 보내기" : "옆에 이름을 적고 확인을 눌러 주세요"}${cs.map(([n]) => `<button type="button" class="b" data-all="${esc(n)}">${esc(n)}</button>`).join("")}</div><div class="dy ud" data-n="" data-d=""><div class="ts">${un.map(unCard).join("")}</div></div><datalist id="unL">${cs.map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist></div></div>`;
     for (const [n, l] of cs) {
       const ids = l.filter((p) => p.isId), ds = l.filter((p) => !p.isId), days = [...new Set(ds.map((p) => p.date))];
       h += `<div class="cu"><div class="cn"><input class="nm" data-n="${esc(n)}" value="${esc(n)}" maxlength="20" autocomplete="off" aria-label="고객 이름"><small>${l.length}쪽</small></div><div>`; if (mix.includes(n)) h += `<div class="sg"><mark>생년월일이 다릅니다</mark> ${esc(bornIn(n).join(", "))}. 이름이 같은 다른 고객인지 확인해 주세요<button type="button" class="b" data-spl="${esc(n)}">다른 고객으로 나누기</button><button type="button" class="b" data-one="${esc(n)}">같은 고객</button></div>`;
@@ -346,7 +350,7 @@
     const lk = likes(); if (lk.length) h = `<div class="cu"><div class="cn"><mark>비슷한 서류</mark><small style="padding:4px 0">${lk.length}쌍</small></div><div class="sg">내용이 거의 같습니다. 눌러서 견주어 보고 필요 없는 쪽을 빼세요${lk.map((p) => `<button type="button" class="b" data-like="${p.id}">${esc([p.name, p.isId ? "신분증" : p.kind, p.date].filter(Boolean).join(" "))}</button>`).join("")}</div></div>` + h;
     if (outs.length) h += `<div class="cu"><div class="cn"><span class="ol">뺀 서류</span><small>${outs.length}쪽</small></div><div><div class="sg">같은 서류가 또 있어서 PDF에 넣지 않습니다. 누르면 견주어 보고 되돌릴 수 있습니다</div><div class="ts out">${outs.map((p) => card(p).replace('draggable="true" data-p', "data-out")).join("")}</div></div></div>`;
     if (pages.length) h += '<p class="note">틀리게 묶였으면 서류를 끌어 옮기거나, 이름과 날짜를 눌러 고칩니다. 서류를 누르면 크게 보고 돌리거나 뺄 수 있습니다</p>';
-    $("groups").innerHTML = aiRow + h; $("docCnt").textContent = pages.length ? `${cs.length ? `고객 ${cs.length}명, ` : ""}${pages.length}쪽` : ""; $("clearBtn").hidden = !pages.length && !reading;
+    $("groups").innerHTML = aiRow + h; if (fo) unFocus(fo[0], fo[1], fo[2]); $("docCnt").textContent = pages.length ? `${cs.length ? `고객 ${cs.length}명, ` : ""}${pages.length}쪽` : ""; $("clearBtn").hidden = !pages.length && !reading;
     $("errs").innerHTML = lost.map((l, i) => `<div class="er"><span>앞에서 만든 ${esc(l.filter((m) => !m.kept).map((m) => m.name).join(", "))}: 마무리하지 못했습니다</span><button type="button" class="b" data-kr="${i}">다시 시도</button></div>`).join("") + errs.map((e, i) => `<div class="er"><span>${esc(e)}</span><button type="button" class="tx" data-er="${i}">닫기</button></div>`).join("");
   }
   function drawSum() {
@@ -361,14 +365,22 @@
     $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; } drawSteps();
   }
   const drawAll = () => { drawDocs(); drawSum(); };
-  const S3 = $("groups");
+  const S3 = $("groups"), unOf = (t) => { const d = t.closest(".un"); return d && pages.find((p) => p.id === +d.dataset.u); };
+  function unFocus(id, a, b) { const i = S3.querySelector(`.un[data-u="${id}"] [data-un]`); if (i) { i.focus({ preventScroll: a != null }); if (a != null) i.setSelectionRange(a, b); } }
+  function unGo(p) { const v = (p.nm || "").replace(/\s+/g, ""); if (!v || building) return; const un = pages.filter((x) => !x.name), nx = un[un.indexOf(p) + 1] || un.find((x) => x !== p); p.name = v; p.hand = 1; delete p.nm; match(); drawAll(); if (nx && !nx.name) unFocus(nx.id); }
+  S3.addEventListener("compositionstart", () => { comp = true; }); S3.addEventListener("compositionend", () => { comp = false; if (late) { late = false; setTimeout(drawDocs); } });
+  S3.addEventListener("input", (e) => { if (e.target.dataset.un == null) return; const p = unOf(e.target); if (p) { p.nm = e.target.value; e.target.closest(".un").querySelector("[data-ug]").disabled = !p.nm.trim(); } });
   S3.addEventListener("change", (e) => {
-    const t = e.target; if (t.dataset.dn != null) { pages.forEach((p) => { if (p.name === t.dataset.dn && !p.isId && p.date === t.dataset.dd) { p.date = t.value; p.hand = 1; } }); return drawAll(); }
+    const t = e.target, u = unOf(t); if (u) {
+      if (building) return drawDocs(); if (t.dataset.ud != null) { u.date = t.value; delete u.ord; return drawAll(); }
+      if (t.dataset.uk != null) { const id = t.value === "신분증"; if (id || u.isId) { const k = t.value; drawDocs(); return openEd(u).then(() => { if (!E || E.p !== u) return; $("eK").value = k; $("eN").value = u.nm || ""; $("eK").dispatchEvent(new Event("change", { bubbles: true })); }); } u.kind = t.value; delete u.ord; return drawAll(); } return;
+    }
+    if (t.dataset.dn != null) { pages.forEach((p) => { if (p.name === t.dataset.dn && !p.isId && p.date === t.dataset.dd) { p.date = t.value; p.hand = 1; } }); return drawAll(); }
     if (t.classList.contains("nm")) { const v = t.value.replace(/\s+/g, "").trim(); if (v) pages.forEach((p) => { if (p.name === t.dataset.n) { p.name = v; p.hand = 1; } }); match(); drawAll(); }
   });
-  S3.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("nm")) e.target.blur(); });
+  S3.addEventListener("keydown", (e) => { if (e.key !== "Enter" || e.isComposing) return; if (e.target.classList.contains("nm")) e.target.blur(); else if (e.target.dataset.un != null) { e.preventDefault(); const p = unOf(e.target); if (p) unGo(p); } });
   S3.addEventListener("click", (e) => {
-    if (e.target.closest("[data-ai]")) return aiAuto(); const sp = e.target.closest("[data-spl],[data-one]"); if (sp) { if (building) return; if (sp.dataset.spl) return splitName(sp.dataset.spl); oks.add(okKey(sp.dataset.one)); return drawAll(); }
+    const ug = e.target.closest("[data-ug]"); if (ug) { const p = unOf(ug); return p && unGo(p); } if (e.target.closest("[data-ai]")) return aiAuto(); const sp = e.target.closest("[data-spl],[data-one]"); if (sp) { if (building) return; if (sp.dataset.spl) return splitName(sp.dataset.spl); oks.add(okKey(sp.dataset.one)); return drawAll(); }
     const hb = e.target.closest("[data-hint]"); if (hb) { pages.forEach((p) => { if (!p.name && p.hint === hb.dataset.hint) { p.name = p.hint; p.hand = 1; } }); match(); return drawAll(); } const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const o = e.target.closest("[data-out],[data-like]"); if (o) return openCmp(+(o.dataset.out || o.dataset.like)); const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
   $("errs").addEventListener("click", (e) => { const k = e.target.closest("[data-kr]"); if (k) { const l = lost.splice(+k.dataset.kr, 1)[0]; keep(l.job, l); return drawDocs(); } const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
   $("clearBtn").addEventListener("click", () => { if (building) return; if (pages.length && !confirm("넣은 서류를 화면에서 모두 비울까요? 원래 파일은 그대로 있습니다")) return; clearDocs(); });
@@ -399,9 +411,9 @@
   // ===== 서류 크게 보기·고치기 =====
   const ed = $("ed"); let E = null;
   async function openEd(p) {
-    if (!p || building || ed.open) return; E = { p, isId: p.isId, rot: p.rot, quad: p.quad && p.quad.map((q) => q.slice()), kind: p.kind, corner: p.isId };
-    ed.innerHTML = `<div class="dh"><h2>${esc(p.file)}</h2><div><button type="button" class="b" data-x>취소</button> <button type="button" class="b p" data-ok>적용</button></div></div><div class="eb"><div class="stage"></div><div class="fd">
-      <label>고객 이름<input class="inp" id="eN" list="eL" value="${esc(p.name)}" maxlength="20" autocomplete="off"><datalist id="eL">${other("").map((n) => `<option value="${esc(n)}">`).join("")}</datalist></label>
+    if (!p || building || ed.open) return; E = { p, isId: p.isId, rot: p.rot, quad: p.quad && p.quad.map((q) => q.slice()), kind: p.kind, corner: p.isId, z: 1 };
+    ed.innerHTML = `<div class="dh"><h2>${esc(p.file)}</h2><div><button type="button" class="b" data-x>취소</button> <button type="button" class="b p" data-ok>적용</button></div></div><div class="eb"><div class="sw2"><div class="stage"></div><div class="zm" role="group" aria-label="크게 보기"><button type="button" class="b" data-z="-1" aria-label="축소" title="축소">−</button><button type="button" class="b" data-z="0" id="eZ" title="화면에 맞추기">100%</button><button type="button" class="b" data-z="1" aria-label="확대" title="확대">+</button></div></div><div class="fd">
+      <label>고객 이름<input class="inp" id="eN" list="eL" value="${esc(p.name || p.nm || "")}" maxlength="20" autocomplete="off"><datalist id="eL">${other("").map((n) => `<option value="${esc(n)}">`).join("")}</datalist></label>
       <label>서류 종류<select class="inp" id="eK">${["신분증", ...S.KINDS].map((k) => `<option${(p.isId ? "신분증" : p.kind) === k ? " selected" : ""}>${k}</option>`).join("")}</select></label>
       <div id="eDw"><div class="lb">진료 날짜</div><input class="inp" id="eD" data-dp="date" value="${esc(p.date)}" autocomplete="off" aria-label="진료 날짜"></div>
       <div class="row"><button type="button" class="b" data-r="-90">왼쪽으로 돌리기</button><button type="button" class="b" data-r="90">오른쪽으로 돌리기</button></div>
@@ -409,11 +421,19 @@
       <button type="button" class="b end" data-del>이 서류 빼기</button></div></div>`;
     ed.showModal(); E.src = await S.blobCanvas(p.src); if (E && E.p === p) edDraw();
   }
+  // 확대·축소: 100%는 화면에 맞춘 크기. at은 그대로 둘 자리(누른 곳), 없으면 보이는 가운데
+  const ZS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6];
+  function edZoom(z, at) {
+    if (!E || !E.src || z === E.z) return; const st = ed.querySelector(".stage"), b = st.getBoundingClientRect(), im = st.firstChild.getBoundingClientRect(), x = at ? at.clientX : b.left + st.clientWidth / 2, y = at ? at.clientY : !st.scrollTop && !E.corner ? im.top : b.top + st.clientHeight / 2, fx = (x - im.left) / im.width, fy = (y - im.top) / im.height;
+    E.z = z; edDraw(); const n = st.firstChild.getBoundingClientRect(); st.scrollLeft += n.left + fx * n.width - x; st.scrollTop += n.top + fy * n.height - y;
+  }
+  const edStep = (d, at) => E && edZoom(d ? (d > 0 ? ZS.find((v) => v > E.z) : ZS.slice().reverse().find((v) => v < E.z)) || E.z : 1, at);
   function edDraw() {
     const st = ed.querySelector(".stage"), id = E.isId; $("eDw").hidden = id; ed.querySelector("[data-cn]").hidden = id; ed.querySelector("[data-cn]").textContent = E.corner ? "모서리 맞추기 끄기" : "모서리 맞추기";
     $("eT").textContent = E.corner ? (id ? "파란 점 네 개를 신분증 모서리에 맞추세요. 거꾸로면 돌리기를 누르세요" : "파란 점 네 개를 서류 모서리에 맞추면 반듯하게 폅니다") : "";
     if (E.corner && !E.quad) E.quad = id ? defQuad(E.src.width, E.src.height) : [[0.03, 0.03], [0.97, 0.03], [0.97, 0.97], [0.03, 0.97]].map(([x, y]) => [x * E.src.width, y * E.src.height]);
-    const view = E.corner ? E.src : S.rotate(E.src, E.rot), k = Math.min((st.clientWidth - 40) / view.width, (st.clientHeight - 40) / view.height), c = S.scaled(view, k);
+    const view = E.corner ? E.src : S.rotate(E.src, E.rot), k = Math.min((st.offsetWidth - 40) / view.width, (st.offsetHeight - 40) / view.height) * E.z, c = S.scaled(view, Math.min(1, k * (window.devicePixelRatio || 1)));
+    c.style.width = Math.floor(view.width * k) + "px"; c.style.height = Math.floor(view.height * k) + "px"; st.classList.toggle("big", E.z > 1); $("eZ").textContent = Math.round(E.z * 100) + "%"; ed.querySelector('[data-z="-1"]').disabled = E.z <= 1; ed.querySelector('[data-z="1"]').disabled = E.z >= 6;
     st.innerHTML = '<div class="im"></div>'; const im = st.firstChild; im.append(c); if (!E.corner) return;
     im.insertAdjacentHTML("beforeend", `<svg><polygon/>${"<circle r='9' tabindex='0'/>".repeat(4)}</svg>`); const pg = im.querySelector("polygon"), cs = [...im.querySelectorAll("circle")];
     const pos = () => { pg.setAttribute("points", E.quad.map((q) => q.map((v) => v * k).join()).join(" ")); cs.forEach((o, i) => { o.setAttribute("cx", E.quad[i][0] * k); o.setAttribute("cy", E.quad[i][1] * k); }); }; pos();
@@ -424,16 +444,23 @@
   ed.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b || !E || !E.src) { if (b && b.dataset.x != null) ed.close(); return; } const p = E.p;
     if (b.dataset.x != null) return ed.close();
+    if (b.dataset.z) return edStep(+b.dataset.z);
     if (b.dataset.r) { if (E.isId) E.quad = +b.dataset.r > 0 ? [E.quad[3], E.quad[0], E.quad[1], E.quad[2]] : [E.quad[1], E.quad[2], E.quad[3], E.quad[0]]; else E.rot = (E.rot + +b.dataset.r + 360) % 360; if (E.isId) toast("신분증 방향을 돌렸습니다. 적용하면 보입니다"); else if (E.corner) toast("적용하면 돌아간 모습이 보입니다"); return edDraw(); }
     if (b.dataset.cn != null) { E.corner = !E.corner; if (!E.corner) E.quad = null; return edDraw(); }
     if (b.dataset.del != null) { URL.revokeObjectURL(p.url); pages.splice(pages.indexOf(p), 1); const t = outs.find((x) => x.twin === p.id); if (t) { back(t); outs.forEach((x) => { if (x.twin === p.id) x.twin = t.id; }); toast("빼 두었던 같은 서류를 대신 넣었습니다. 필요 없으면 그것도 빼세요"); } ed.close(); return drawAll(); }
     if (b.dataset.ok != null) {
       const ch = E.isId !== p.isId || E.rot !== p.rot || JSON.stringify(E.quad) !== JSON.stringify(p.quad), k = $("eK").value; b.disabled = true; b.textContent = "정리 중";
-      if (p.kind !== k || p.date !== $("eD").value) delete p.ord; p.name = $("eN").value.replace(/\s+/g, ""); p.kind = k; p.date = E.isId ? "" : $("eD").value; p.hand = 1; p.isId = E.isId; p.rot = E.rot; p.quad = E.quad;
+      if (p.kind !== k || p.date !== $("eD").value) delete p.ord; p.name = $("eN").value.replace(/\s+/g, ""); delete p.nm; p.kind = k; p.date = E.isId ? "" : $("eD").value; p.hand = 1; p.isId = E.isId; p.rot = E.rot; p.quad = E.quad;
       try { if (ch) { await tick(); await finish(p); } } catch (x) { console.warn(x); toast("서류를 정리하지 못했습니다"); } match(); ed.close(); drawAll();
     }
   });
-  ed.addEventListener("close", () => { if (E && E.src) E.src.width = 0; E = null; ed.innerHTML = ""; });
+  // 크게 본 서류는 끌어서 옮김. Ctrl+휠, 두 번 누르기, +·-·0 단추로도 크기를 바꿈(글자를 적는 칸에서는 빼고)
+  let pan = null; ed.addEventListener("pointerdown", (e) => { const st = e.target.closest(".stage"); if (!st || !E || E.z <= 1 || e.button || e.pointerType === "touch" || e.target.tagName === "circle" || e.offsetX > st.clientWidth && e.target === st || e.offsetY > st.clientHeight && e.target === st) return; e.preventDefault(); pan = { st, x: e.clientX, y: e.clientY, l: st.scrollLeft, t: st.scrollTop }; st.setPointerCapture(e.pointerId); st.classList.add("grab"); });
+  ed.addEventListener("pointermove", (e) => { if (!pan) return; pan.st.scrollLeft = pan.l - (e.clientX - pan.x); pan.st.scrollTop = pan.t - (e.clientY - pan.y); }); const panEnd = () => { if (pan) pan.st.classList.remove("grab"); pan = null; }; ed.addEventListener("pointerup", panEnd); ed.addEventListener("pointercancel", panEnd);
+  let wh = 0; ed.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); if (!e.target.closest(".stage")) return; wh += e.deltaY; if (Math.abs(wh) < 40) return; const d = wh < 0 ? 1 : -1; wh = 0; edStep(d, e); }, { passive: false });
+  ed.addEventListener("dblclick", (e) => { if (E && e.target.closest(".stage") && e.target.tagName !== "circle") edZoom(E.z > 1 ? 1 : 2, e); });
+  ed.addEventListener("keydown", (e) => { if (!E || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName)) return; const d = { "+": 1, "=": 1, "-": -1, 0: 0 }[e.key]; if (d != null) { e.preventDefault(); edStep(d); } });
+  ed.addEventListener("close", () => { if (ed.open) return; /* 닫자마자 다시 연 창을 비우지 않게 */ pan = null; if (E && E.src) E.src.width = 0; E = null; ed.innerHTML = ""; });
   // ===== 같은 서류 나란히 보기 =====
   const cmp = $("cmp"); let C = null;
   function openCmp(id) {
@@ -527,14 +554,14 @@
     if (building || reading || aiing) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
     const cos = ordered(), cs = customers(), jobs = cs.length ? cs : cos.length ? [[cust ? cust.name : "", []]] : [], smps = (smpL || []).filter((f) => smpOn.has(f.id)), d = new Date(), sig = JSON.stringify([smps.map((f) => f.id), cos, jobs.map(([n, l]) => [n, l.map((p) => [p.id, p.date, p.kind, p.isId, p.rot, p.quad, p.ord])]), info.name, info.phone, set.nobox]), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
     if (sig === madeSig && !confirm("바뀐 내용 없이 이미 PDF를 만들었습니다. 한 번 더 만들면 파일과 기록이 하나씩 더 생깁니다.\n\n또 만들까요?")) return;
-    building = true; bt.disabled = true; clearDone(); const src = srcOf(jobs.map((j) => j[0])); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
+    building = true; bt.disabled = true; bt.textContent = "처리중"; const step = (t) => { const d = $("sum").querySelector("span"); if (d) d.textContent = t; }; clearDone(); const src = srcOf(jobs.map((j) => j[0])); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
     const who = cust || last, mine = (n, l) => who && nk(n) === nk(who.name) && (who === cust || (last.all && !l.length) || (l.length > 0 && l.every((p) => last.ids.includes(p.id)))), row = ([n, l], note) => ({ cust: n, cid: mine(n, l) ? who.id : "", cfc: who ? who.fc : "", cos: cos.join(", "), form: cos.reduce((s, c) => s + (formOf(c) || { pages: 0 }).pages, 0), doc: l.filter((p) => !p.isId).length, id: l.filter((p) => p.isId).length, treat: treatOf(l), note });
     try {
-      bt.textContent = "준비 중"; await teamed; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [], sf = [];
-      for (const f of smps) { bt.textContent = "샘플 받는 중"; try { sf.push(await smpGet(f, true)); } catch (e) { throw new Error(`샘플 청구서를 받지 못했습니다. ${e.message}`); } }
-      if (jobs.length) { await Usage.start({ job, name: info.name, rows: jobs.map((j) => row(j, "")) }); began = true; } await S.lib("pdflib"); const good = []; await newForms(); const cut = cos.filter((c) => !formOf(c)); if (cut.length) throw new Error(`${cut.join("·")} 청구서가 양식 목록에서 빠졌습니다. 고른 보험사를 확인하고 다시 눌러 주세요`); for (const c of cos) { bt.textContent = `${c} 준비 중`; try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
+      step("준비 중"); await teamed; let dir = null; try { dir = await Folder.allowed(); } catch (e) { console.warn(e); } const used = [], sf = [];
+      for (const f of smps) { step("샘플 받는 중"); try { sf.push(await smpGet(f, true)); } catch (e) { throw new Error(`샘플 청구서를 받지 못했습니다. ${e.message}`); } }
+      if (jobs.length) { await Usage.start({ job, name: info.name, rows: jobs.map((j) => row(j, "")) }); began = true; } await S.lib("pdflib"); const good = []; await newForms(); const cut = cos.filter((c) => !formOf(c)); if (cut.length) throw new Error(`${cut.join("·")} 청구서가 양식 목록에서 빠졌습니다. 고른 보험사를 확인하고 다시 눌러 주세요`); for (const c of cos) { step(`${c} 준비 중`); try { await formPages(c); good.push(c); } catch (e) { console.warn(c, e); bad.push(c); } }
       if (bad.length) throw new Error(`${bad.join("·")} 청구서를 준비하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요`);
-      for (let i = 0; i < jobs.length; i++) { const [n, l] = jobs[i]; let name = [ymd, n, info.name, "보험금청구서"].filter(Boolean).map(safe).join(" - ") + ".pdf"; if (dir) { name = await Folder.freeName(dir, name, used); used.push(name); } const by = await buildPdf(good, l, name.replace(/\.pdf$/, ""), (t) => { bt.textContent = jobs.length > 1 ? `${i + 1}/${jobs.length} ${t}` : t; }); const f = new File([by], name, { type: "application/pdf" }); made.push({ name, url: URL.createObjectURL(f), blob: f, size: f.size, id: l.some((p) => p.isId), treat: treatOf(l), docs: l.some((p) => !p.isId) }); await tick(); }
+      for (let i = 0; i < jobs.length; i++) { const [n, l] = jobs[i]; let name = [ymd, n, info.name, "보험금청구서"].filter(Boolean).map(safe).join(" - ") + ".pdf"; if (dir) { name = await Folder.freeName(dir, name, used); used.push(name); } const by = await buildPdf(good, l, name.replace(/\.pdf$/, ""), (t) => { step(jobs.length > 1 ? `${i + 1}/${jobs.length} ${t}` : t); }); const f = new File([by], name, { type: "application/pdf" }); made.push({ name, url: URL.createObjectURL(f), blob: f, size: f.size, id: l.some((p) => p.isId), treat: treatOf(l), docs: l.some((p) => !p.isId) }); await tick(); }
       if (jobs.length) Usage.send("done", { job, name: info.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
       made.smp = []; for (const f of sf) made.smp.push({ name: dir ? await Folder.freeName(dir, f.name, used) : f.name, blob: f, url: URL.createObjectURL(f) }); const all = made.concat(made.smp); // 샘플은 받은 파일 그대로 저장만 함
       let inDir = 0; if (dir) for (const m of all) { try { await Folder.write(dir, m.name, m.blob); if (!(await Folder.same(dir, m.name, m.blob))) throw new Error("저장된 파일이 다름"); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
