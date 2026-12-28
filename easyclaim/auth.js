@@ -16,7 +16,7 @@
   const load = (s) => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.async = false; e.onload = ok; e.onerror = no; document.body.append(e); });
   const JS = ["datepick.js", "클로드AI.js", "scan.js", "mine.js", "app.js"]; for (const f of JS) { const l = document.createElement("link"); l.rel = "preload"; l.as = "script"; l.href = f + "?v=" + document.querySelector('meta[name="app-version"]').content; document.head.append(l); } // 계정을 확인하는 동안 화면 파일을 미리 받아 둠(실행은 확인한 뒤 순서대로)
   async function open(o) {
-    window.__set = o.set; window.__ai = !!o.ai; window.__email = o.email; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); preBoot(o.key, email); $("gate").hidden = true; $("app").hidden = false; $("who").textContent = "로그아웃"; $("who").title = email; $("adBtn").hidden = !o.admin;
+    window.__set = o.set; window.__ai = !!o.ai; window.__email = o.email; session = { email: o.email, key: o.key, exp: o.exp }; const email = o.email; put(ME, session); preBoot(o.key, email); $("gate").hidden = true; $("app").hidden = false; $("who").title = `로그아웃 (${email})`; $("who").setAttribute("aria-label", $("who").title); $("adBtn").hidden = !o.admin;
     if (!opened) { opened = true; const v = document.querySelector('meta[name="app-version"]').content; try { await Promise.all(JS.concat(o.admin ? "admin.js" : []).map((f) => load(f + "?v=" + v))); } catch (e) { $("app").hidden = true; $("gate").hidden = false; msg("화면을 불러오지 못했습니다. 새로고침해 주세요", true); } }
   }
   function shut(t, bad) { session = null; put(ME, null); if (opened) { location.reload(); return; } $("app").hidden = true; $("gate").hidden = false; msg(t || "", bad); btns(true, bad); }
@@ -49,6 +49,8 @@
   });
   $("gBtn").addEventListener("click", () => login(false)); $("gOther").addEventListener("click", () => login(true));
   $("who").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 보험사가 사라집니다. 모든 앱에서 로그아웃할까요?")) return; } else if (!confirm("모든 앱에서 로그아웃됩니다")) return; window.__leave = true; put(G, null); shut(); });
+  // 새로고침: 화면을 다시 엶. 넣은 것이 있으면 한 번만 물어봄(__leave로 창 닫기 경고가 또 뜨지 않게)
+  $("reB").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 것이 사라집니다. 저장하는 중인 것도 멈춥니다. 새로고침할까요?")) return; window.__leave = true; } location.reload(); });
   // 사용 기록: 시작은 바로 적혀야 진행하고, 결과는 못 보내면 이 PC에 잠깐 두었다가 다시 보냄
   const Q = "easyclaim.queue"; let sending = false;
   let run = null; const flush = () => (run = (run || Promise.resolve()).then(() => (navigator.locks ? navigator.locks.request(Q, flush1) : flush1())).catch((e) => console.warn("기록 보내기", e))); // 두 탭이 같은 줄을 함께 보내지 않게 한 번에 한 탭만
