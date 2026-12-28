@@ -75,7 +75,7 @@
   let re = null;
   function relogin() {
     return re || (re = new Promise((ok, no) => {
-      const D = document.createElement("dialog"), me = session.email; D.innerHTML = '<div class="dh"><h2>다시 로그인해 주세요</h2></div><p>로그인이 끝났습니다. 넣은 서류는 그대로 있습니다. 같은 계정으로 로그인하면 이어서 합니다</p><p class="note" role="status"></p><div class="cf" style="gap:8px"><button type="button" class="b" data-other>서류를 지우고 다른 계정으로</button> <button type="button" class="b" data-x>나중에</button> <button type="button" class="b p" data-ok>Google 계정으로 로그인</button></div>';
+      const D = document.createElement("dialog"), me = session.email; D.innerHTML = '<div class="dh"><h2>다시 로그인해 주세요</h2></div><p>로그인이 끝났습니다. 넣은 서류는 그대로 있습니다. 같은 계정으로 로그인하면 이어서 합니다</p><p class="note" role="status"></p><div class="cf" style="gap:8px"><button type="button" class="b dng" data-other>서류를 지우고 다른 계정으로</button> <button type="button" class="b" data-x>나중에</button> <button type="button" class="b p" data-ok>Google 계정으로 로그인</button></div>';
       const say = (t) => { D.querySelector(".note").textContent = t; }, end = (e) => { D.close(); D.remove(); re = null; e ? no(e) : ok(); }; say(me); document.body.append(D); D.showModal();
       D.addEventListener("cancel", (e) => { e.preventDefault(); end(new Error(WHY.login)); }); D.querySelector("[data-x]").onclick = () => end(new Error(WHY.login));
       D.querySelector("[data-other]").onclick = () => { if (!confirm("넣은 서류가 이 화면에서 모두 사라집니다. 원래 파일은 그대로 있습니다.\n\n다른 계정으로 로그인할까요?")) return; put(ME, null); put(G, null); session = null; window.__leave = true; location.reload(); };

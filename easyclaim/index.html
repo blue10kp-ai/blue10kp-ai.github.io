@@ -21,12 +21,12 @@
 <body>
 <section id="gate" class="gate"><h2>쉽다보험금청구</h2><p>청구서와 병원 서류를 PDF 하나로</p><div class="lm" id="gMsg" role="status">확인 중</div><button type="button" class="b p" id="gBtn" hidden>Google 계정으로 로그인</button><button type="button" class="b" id="gOther" hidden>다른 계정으로 로그인</button></section>
 <div class="app" id="app" hidden>
-  <header><h1 id="ttl">쉽다보험금청구</h1><div><button type="button" class="b" id="mnBtn">청구기록</button> <button type="button" class="b" id="adBtn" hidden>관리자</button> <button type="button" class="b ic" id="reB" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button> <button type="button" class="b ic" id="who" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></div></header>
+  <header><h1 id="ttl">쉽다보험금청구</h1><div><button type="button" class="b" id="mnBtn">청구기록</button> <button type="button" class="b" id="adBtn" hidden>관리자</button> <button type="button" class="b ic" id="reB" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button> <button type="button" class="b ic dng" id="who" aria-label="로그아웃" title="로그아웃"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></div></header>
   <div id="mine" hidden></div>
   <div id="admin" hidden></div>
   <main id="work">
     <section id="s1">
-      <h2><div class="h3l"><i class="stn">1</i>내 정보<small id="meSum" hidden></small></div><span class="h3r"><button type="button" class="b" id="meB" hidden></button><span class="px">병원 위임장·동의서<button type="button" class="b" id="pxNo">빈 양식만</button><button type="button" class="b" id="pxBtn">정보 채워서</button><button type="button" class="b" id="pxMl" hidden>이메일로</button></span></span></h2>
+      <h2><div class="h3l"><i class="stn">1</i>내 정보<small id="meSum" hidden></small><button type="button" class="b" id="meB" hidden></button></div><span class="h3r"><span class="px">병원 위임장·동의서<button type="button" class="b" id="pxNo">빈 양식만</button><button type="button" class="b" id="pxBtn">정보 채워서</button><button type="button" class="b" id="pxMl" hidden>이메일로</button></span></span></h2>
       <div class="me">
         <label>이름<input id="myName" class="inp" autocomplete="off" maxlength="10" placeholder="홍길동"></label>
         <label>연락처<input id="myPhone" class="inp" autocomplete="off" inputmode="tel" maxlength="14" placeholder="010-0000-0000"></label>
@@ -35,14 +35,14 @@
         <div class="ad sv"><label>주소<input id="myAddr" class="inp" autocomplete="off" maxlength="60"></label><button type="button" class="b p" id="saveB">저장</button></div>
         <div class="bx"><div class="lb">청구서 위쪽에 들어갈 박스</div><div class="pv" id="boxPv"></div><label class="ck"><input type="checkbox" id="boxOn" checked>청구서에 박스 넣기</label></div>
       </div>
-      <div class="fdr"><span>파일 저장 위치 <b id="fdN">다운로드</b></span><button type="button" class="b" id="fdB" hidden>바꾸기</button><button type="button" class="tx" id="fdR" hidden>다운로드로 되돌리기</button><label class="ck"><input type="checkbox" id="delSrc">PDF로 만든 뒤 원본 파일 지우기</label></div>
+      <div class="fdr"><span>파일 저장 위치 <b id="fdN">다운로드</b></span><button type="button" class="b" id="fdB" hidden>바꾸기</button><button type="button" class="b" id="fdR" hidden>다운로드로 되돌리기</button><label class="ck"><input type="checkbox" id="delSrc">PDF로 만든 뒤 원본 파일 지우기</label></div>
     </section>
     <section id="sc" hidden>
-      <h2><div class="h3l"><i class="stn">2</i>고객 선택<small id="cuSum"></small></div><span class="h3r"><button type="button" class="tx" id="cuNo" hidden>고르기 취소</button><button type="button" class="b" id="cuBtn" hidden>고객 고르기</button></span></h2>
+      <h2><div class="h3l"><i class="stn">2</i>고객 선택<small id="cuSum"></small><button type="button" class="b" id="cuBtn" hidden>고객 고르기</button><button type="button" class="b" id="cuNo" hidden>고르기 취소</button></div></h2>
     </section>
     <section id="s2"><h2><div class="h3l"><i class="stn">2</i><span class="ht" id="coT">보험사 청구서</span></div><span id="coCnt"></span></h2><div id="smp" hidden></div><div id="cos"></div></section>
     <section id="s3">
-      <h2><div class="h3l"><i class="stn">3</i>청구 서류</div><span class="h3r"><span id="docCnt"></span><button type="button" class="tx" id="clearBtn" hidden>모두 비우기</button></span></h2>
+      <h2><div class="h3l"><i class="stn">3</i>청구 서류</div><span class="h3r"><span id="docCnt"></span><button type="button" class="b dng" id="clearBtn" hidden>모두 비우기</button></span></h2>
       <div class="drop" id="drop"><b>서류를 여기에 끌어다 놓으세요</b><span>PDF, 사진, 팩스 파일(TIF)</span><button type="button" class="b" id="pick">파일 선택</button><input type="file" id="file" multiple hidden accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.webp,.bmp,image/*"></div>
       <div id="prog" class="prog" role="status" hidden></div>
       <div id="errs"></div>

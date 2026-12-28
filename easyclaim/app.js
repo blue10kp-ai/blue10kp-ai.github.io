@@ -80,7 +80,7 @@
     catch (e) { u.bad = e.message || "저장하지 못했습니다"; toast(`${u.c.name} 샘플을 저장하지 못했습니다. ${u.bad}`); if (smpFor === u.k) syncSmp(u.k, { cid: u.c.id, cfc: u.c.fc }); } u.on = false; drawSmp();
   }
   function drawSmp() {
-    const E = $("smp"); E.hidden = !canCust || !canSmp; if (!E.hidden) E.innerHTML = `<div class="smh"><span>${cust ? esc(cust.name) + " " : ""}고객용 샘플 청구서</span>${cust && smpL && smpW ? '<button type="button" class="b" data-smadd>샘플 저장</button>' : ""}</div>` + (!cust ? '<p class="note">고객을 고르면 그 고객의 샘플 청구서가 나옵니다</p>' : smpUp.map((u, i) => (u.k !== cKey() ? "" : `<div class="c up"><label title="${esc(u.name)}"><span>${u.bad ? "저장하지 못함" : "저장 중"} · ${esc(u.name)}</span></label>${u.bad ? `<button type="button" class="tx" data-smu="${i}">다시</button><button type="button" class="tx" data-smq="${i}">빼기</button>` : ""}</div>`)).join("") + (smpErr ? `<p class="note">${esc(smpErr)} <button type="button" class="b" data-smre>다시 불러오기</button></p>` : !smpL ? '<p class="note">고객 폴더를 확인하는 중입니다</p>' : smpL.length ? smpL.map((f, i) => `<div class="c${smpOn.has(f.id) ? " on" : ""}"><label title="${esc(f.name)}"><input type="checkbox" data-sm="${i}"${smpOn.has(f.id) ? " checked" : ""}><span>${esc(f.name.replace(/\.pdf$/i, ""))}</span></label><button type="button" class="tx" data-smo="${i}">열기</button>${smpW ? `<button type="button" class="tx" data-smx="${i}">삭제</button>` : ""}</div>`).join("") : '<p class="note">저장된 샘플이 없습니다</p>')); drawCnt(); drawSum();
+    const E = $("smp"); E.hidden = !canCust || !canSmp; if (!E.hidden) E.innerHTML = `<div class="smh"><span>${cust ? esc(cust.name) + " " : ""}고객용 샘플 청구서</span>${cust && smpL && smpW ? '<button type="button" class="b" data-smadd>샘플 저장</button>' : ""}</div>` + (!cust ? '<p class="note">고객을 고르면 그 고객의 샘플 청구서가 나옵니다</p>' : smpUp.map((u, i) => (u.k !== cKey() ? "" : `<div class="c up"><label title="${esc(u.name)}"><span>${u.bad ? "저장하지 못함" : "저장 중"} · ${esc(u.name)}</span></label>${u.bad ? `<button type="button" class="tx" data-smu="${i}">다시</button><button type="button" class="tx dng" data-smq="${i}">빼기</button>` : ""}</div>`)).join("") + (smpErr ? `<p class="note">${esc(smpErr)} <button type="button" class="b" data-smre>다시 불러오기</button></p>` : !smpL ? '<p class="note">고객 폴더를 확인하는 중입니다</p>' : smpL.length ? smpL.map((f, i) => `<div class="c${smpOn.has(f.id) ? " on" : ""}"><label title="${esc(f.name)}"><input type="checkbox" data-sm="${i}"${smpOn.has(f.id) ? " checked" : ""}><span>${esc(f.name.replace(/\.pdf$/i, ""))}</span></label><button type="button" class="tx" data-smo="${i}">열기</button>${smpW ? `<button type="button" class="tx dng" data-smx="${i}">삭제</button>` : ""}</div>`).join("") : '<p class="note">저장된 샘플이 없습니다</p>')); drawCnt(); drawSum();
   }
   async function smpGet(f, dl) { // 받은 파일은 이 창 메모리에만 둠. 고객을 바꾸면 버림
     if (smpF.has(f.id)) return smpF.get(f.id); const k = smpFor, r = await Usage.ask({ a: "smpget", ...smpArg(), id: f.id, dl: !!dl }), b = new File([Uint8Array.from(atob(r.data), (x) => x.charCodeAt(0))], f.name, { type: "application/pdf" }); if (smpFor === k) smpF.set(f.id, b); return b;
@@ -440,7 +440,7 @@
       <div id="eDw"><div class="lb">진료 날짜</div><input class="inp" id="eD" data-dp="date" value="${esc(p.date)}" autocomplete="off" aria-label="진료 날짜"></div>
       <div class="row"><button type="button" class="b" data-r="-90">왼쪽으로 돌리기</button><button type="button" class="b" data-r="90">오른쪽으로 돌리기</button></div>
       <button type="button" class="b" data-cn></button><p class="note" id="eT" style="margin:0"></p>
-      <button type="button" class="b end" data-del>이 서류 빼기</button></div></div>`;
+      <button type="button" class="b dng end" data-del>이 서류 빼기</button></div></div>`;
     ed.showModal(); E.src = await S.blobCanvas(p.src); if (E && E.p === p) edDraw();
   }
   // 확대·축소: 100%는 화면에 맞춘 크기. at은 그대로 둘 자리(누른 곳), 없으면 보이는 가운데
@@ -488,7 +488,7 @@
   const cmp = $("cmp"); let C = null;
   function openCmp(id) {
     if (building || cmp.open) return; const b = [...pages, ...outs].find((p) => p.id === id), a = b && pages.find((p) => p.id === (b.twin || b.like)); if (!a) return; const out = outs.includes(b); C = { a, b, out, u: [a, b].map((p) => URL.createObjectURL(p.out)) };
-    const col = (p, i, t) => `<div><div class="ct"><b>${t}</b><span title="${esc(p.file)}">${esc(p.file)}</span></div><div class="ci"><img src="${C.u[i]}" alt="${esc(p.file)}"></div>${out ? "" : `<button type="button" class="b" data-rm="${i}">이 서류 빼기</button>`}</div>`;
+    const col = (p, i, t) => `<div><div class="ct"><b>${t}</b><span title="${esc(p.file)}">${esc(p.file)}</span></div><div class="ci"><img src="${C.u[i]}" alt="${esc(p.file)}"></div>${out ? "" : `<button type="button" class="b dng" data-rm="${i}">이 서류 빼기</button>`}</div>`;
     cmp.innerHTML = `<div class="dh"><h2>${out ? "같은 서류" : "같은 서류인지 확인"}</h2><button type="button" class="b" data-x>닫기</button></div><div class="cg">${col(a, 0, out ? "넣는 서류" : "서류 1")}${col(b, 1, out ? "뺀 서류" : "서류 2")}</div><div class="cf">${out ? '<button type="button" class="b" data-bk>뺀 서류도 넣기</button>' : '<button type="button" class="b" data-both>다른 서류라 둘 다 넣기</button>'}</div>`; cmp.showModal();
   }
   cmp.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !C) return; const d = b.dataset; if (d.rm != null) drop(...(+d.rm ? [C.b, C.a] : [C.a, C.b])); else if (d.bk != null) back(C.b); else if (d.both != null) delete C.b.like; cmp.close(); drawAll(); });
@@ -520,7 +520,7 @@
     if (list.del) await wipe(list); list.say = [bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다", list.del1].filter(Boolean).join(". "); list.bad = bad > 0;
     if (!bad && list.mail) await mailAll(list, say); keeping--; list.busy = 0; say(list.say, bad > 0); if (made !== list) { if (bad) { lost.push(list); toast("앞에서 만든 PDF를 마무리하지 못했습니다"); drawDocs(); } else if (list.del) toast(list.del1 || list.say); }
     if (list.del && list.left.some((x) => AGAIN.includes(x[1])) && $("kp") && made === list) {
-      $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b" id="kpD">원본 지우기</button>'); $("kpD").onclick = async (e) => { if (list.busy) return;
+      $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b dng" id="kpD">원본 지우기</button>'); $("kpD").onclick = async (e) => { if (list.busy) return;
         if (list.left.some((x) => x[1] === WAIT) && !confirm("저장된 PDF를 열어 모든 쪽이 있는 것을 확인하셨나요?\n\n확인을 누르면 원본 파일을 이 PC에서 지웁니다. 휴지통에 남지 않아 되돌릴 수 없습니다.")) return;
         list.busy = 1; e.target.disabled = true; await wipe(list, true); list.busy = 0; list.say = list.del1; say(list.say, list.bad); };
     }
@@ -553,7 +553,7 @@
   }
   // done: 고른 뒤 할 일. f0: 처음에 찾아 둘 이름. off: 지금 맞춘 고객이 있을 때 푸는 일
   function openCust(done, f0, off) {
-    const D = $("cst"); D.innerHTML = `<div class="dh"><h2>고객 고르기</h2><div class="at">${off ? '<button type="button" class="b" data-off>매칭 풀기</button>' : ""}<button type="button" class="b" data-x>닫기</button></div></div><input class="inp" id="cuF" placeholder="이름이나 생년월일 6자리" value="${esc(f0 || "")}" autocomplete="off" aria-label="고객 찾기"><div id="cuL" class="cul" role="status">고객을 불러오는 중입니다</div>`;
+    const D = $("cst"); D.innerHTML = `<div class="dh"><h2>고객 고르기</h2><div class="at">${off ? '<button type="button" class="b dng" data-off>매칭 풀기</button>' : ""}<button type="button" class="b" data-x>닫기</button></div></div><input class="inp" id="cuF" placeholder="이름이나 생년월일 6자리" value="${esc(f0 || "")}" autocomplete="off" aria-label="고객 찾기"><div id="cuL" class="cul" role="status">고객을 불러오는 중입니다</div>`;
     let l = []; const list = () => {
       if (!CL) return; const f = nk($("cuF").value).replace(/-/g, ""); l = CL.list.filter((r) => !f || nk(r[1]).includes(f) || (/^\d+$/.test(f) && r[2].startsWith(f.length === 8 ? f.slice(2) : f))).sort((a, b) => a[1].localeCompare(b[1], "ko") || a[2].localeCompare(b[2]));
       $("cuL").innerHTML = (CL.miss.length ? `<p>${esc(CL.miss.join(", "))} FC 고객은 불러오지 못했습니다</p>` : "") + (l.length ? l.slice(0, 50).map((r, i) => `<button type="button" data-i="${i}"><b>${esc(r[1])}</b><span>${esc(r[2] || "생년월일 없음")}</span><span>${esc(r[3])} FC</span></button>`).join("") + (l.length > 50 ? `<p>${l.length.toLocaleString("ko-KR")}명 중 50명입니다. 이름을 적어 찾아 주세요</p>` : "") : `<p>${f ? "맞는 고객이 없습니다" : "볼 수 있는 고객이 없습니다"}</p>`);
