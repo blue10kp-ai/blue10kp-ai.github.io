@@ -114,8 +114,8 @@
     async upload(job, i, blob) {
       const post = async (o) => { if (!session) throw new Error(WHY.login); const r = await send({ a: "up", job, i, ...o }); if (!r.ok) throw new Error(r.why); return r; }, P = 4 * 1024 * 1024;
       for (let n = 0; ; n++) try {
-        await flush(); if ((await post({ step: "start", size: blob.size })).done) return;
-        for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); await post({ step: "part", at, data }); } return;
+        await flush(); const s = await post({ step: "start", size: blob.size }); if (s.done) return s.at; let z = null;
+        for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); z = await post({ step: "part", at, data }); } return z && z.at; // 보관한 곳 { in, why }. 예전 서버는 알려 주지 않음
       } catch (e) { if (n >= 2 || e.message === WHY.login) throw e; await new Promise((r) => setTimeout(r, 1500 * (n + 1))); }
     },
     async sample(o, blob) { // 고객용 샘플 청구서 저장: 4MB씩. 끊기면 처음부터 다시 누름(반쯤 올라간 것은 파일로 남지 않음)

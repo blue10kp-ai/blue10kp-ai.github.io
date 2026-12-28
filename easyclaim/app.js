@@ -513,12 +513,17 @@
     const [n, left] = await dropSrc(list, sure); list.gone = (list.gone || 0) + n; list.left = left; const by = new Map(); left.forEach(([f, w]) => by.set(w, (by.get(w) || []).concat(f)));
     list.del1 = [list.gone ? `원본 파일 ${list.gone}개를 지웠습니다` : "", left.length ? `원본 파일 ${left.length}개는 지우지 않았습니다. ${[...by].map(([w, l]) => `${w}: ${l.slice(0, 5).join(", ")}${l.length > 5 ? ` 등 ${l.length}개` : ""}`).join(" / ")}` : ""].filter(Boolean).join(". ");
   }
+  // 신한FC 고객 폴더에 넣었는지 알림(팀원만). 못 넣은 것은 까닭과 할 일을 알려 줌
+  const putMsg = (l) => {
+    if (!canCust || !l.some((m) => m.at)) return []; const n = l.filter((m) => m.at && m.at.in === "고객").length, no = l.filter((m) => m.at && !m.at.in), w = no.find((m) => m.at.why);
+    return [n ? `${l.length > 1 ? `${n}개를 ` : ""}고객 폴더에도 넣고 청구기록을 남겼습니다` : "", w ? `고객 폴더에 넣지 못했습니다. ${Usage.why(w.at.why)}` : no.length ? "고객을 고르지 않아 고객 폴더에는 넣지 않았습니다. 청구기록에서 [고객 매칭]을 하면 들어갑니다" : ""].filter(Boolean);
+  };
   // 만든 PDF를 관리자 드라이브에 보관(뒤에서). 끝나기 전에 창을 닫으면 물어봄
   let keeping = 0;
   async function keep(job, list) {
     if (list.busy) return; list.busy = 1; keeping++; list.bad = false; const say = (t, again) => { if (made !== list) return; const k = $("kp"); if (k) k.innerHTML = esc(t) + (again ? ' <button type="button" class="b" id="kpA">다시 시도</button>' : ""); if (again && k) $("kpA").onclick = () => keep(job, list); };
-    let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `마무리하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
-    if (list.del) await wipe(list); list.say = [bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다", list.del1].filter(Boolean).join(". "); list.bad = bad > 0;
+    let bad = 0; for (let i = 0; i < list.length; i++) { if (list[i].kept) continue; list.say = `마무리하는 중 ${i + 1}/${list.length}. 끝날 때까지 창을 닫지 마세요`; say(list.say); try { list[i].at = await Usage.upload(job, i, list[i].blob); list[i].kept = 1; } catch (e) { console.warn(e); bad++; } }
+    if (list.del) await wipe(list); list.say = [bad ? `${bad}개를 마무리하지 못했습니다` : "모두 끝났습니다", ...putMsg(list), list.del1].filter(Boolean).join(". "); list.bad = bad > 0;
     if (!bad && list.mail) await mailAll(list, say); keeping--; list.busy = 0; say(list.say, bad > 0); if (made !== list) { if (bad) { lost.push(list); toast("앞에서 만든 PDF를 마무리하지 못했습니다"); drawDocs(); } else if (list.del) toast(list.del1 || list.say); }
     if (list.del && list.left.some((x) => AGAIN.includes(x[1])) && $("kp") && made === list) {
       $("kp").insertAdjacentHTML("beforeend", ' <button type="button" class="b dng" id="kpD">원본 지우기</button>'); $("kpD").onclick = async (e) => { if (list.busy) return;
@@ -569,7 +574,7 @@
   window.CustMatch = {
     can: () => canCust, cell: (name, k) => (k ? `${esc(k[1])}<small style="display:block">${esc([k[2], k[3] + " FC"].filter(Boolean).join(", "))}</small>` : esc(name)),
     open(o, after) {
-      const go = async (c) => { try { const r = await Usage.ask({ a: "match", job: o.job, i: o.i, at: o.at, who: o.who, id: c ? c.id : "", fc: c ? c.fc : "" }); after(r.link); toast(c ? `${c.name} 고객과 매칭했습니다` : "매칭을 풀었습니다"); } catch (e) { toast(e.message); } };
+      const go = async (c) => { try { const r = await Usage.ask({ a: "match", job: o.job, i: o.i, at: o.at, who: o.who, id: c ? c.id : "", fc: c ? c.fc : "" }); after(r.link, r.at); const p = r.at || {}; toast((c ? `${c.name} 고객과 매칭했습니다` : "매칭을 풀었습니다") + (p.in === "고객" ? ". PDF도 고객 폴더에 넣었습니다" : c && p.why ? `. PDF는 고객 폴더에 넣지 못했습니다. ${Usage.why(p.why)}` : "")); } catch (e) { toast(e.message); } };
       const n = nk(o.name), has = !CL || CL.list.some((r) => nk(r[1]).includes(n)); openCust(go, has ? o.name : "", o.link ? () => go(null) : null);
     }
   }; $("cuNo").addEventListener("click", () => setCust(null)); drawCust();
