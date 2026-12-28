@@ -64,3 +64,4 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{f
 #s1.fold h2,#sc h2{margin:0}#s1.fold .me,#s1.fold .fdr{display:none}#s1 .h3r{gap:16px}#s1 .px{font-size:13px;font-weight:400;color:var(--t2)}
 .smh{display:flex;justify-content:space-between;align-items:center;min-height:32px;font-size:13px;color:var(--t2)}.smh .b{color:var(--t1)}#smp:not([hidden])+#cos h3:first-child{margin-top:16px}#smp .note{margin:4px 0 0}#smp .c .tx{color:var(--t2)}#smp .c label{min-width:0}#smp .c span{overflow:hidden;text-overflow:ellipsis}
 #smd{width:min(440px,92vw)}#smGo:disabled{opacity:.4}#smd label{display:block;margin-top:16px;font-size:13px;color:var(--t2)}#smd .drop{margin-top:16px;text-align:center}#smd .drop b{overflow-wrap:anywhere}#smd .drop.to{border-color:var(--accent);background:var(--accent-weak)}#smd .note{margin:8px 0 0;overflow-wrap:anywhere}#smd .cf{margin-top:20px}
+#smp .up{opacity:.7}

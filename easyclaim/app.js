@@ -40,9 +40,9 @@
   $("boxOn").addEventListener("change", (e) => { set.nobox = !e.target.checked; save(); drawBoxPv(); drawSum(); });
   // 팀원 정보: 로그인한 본인 것을 엷은 글씨(placeholder)로 보여 주고, 칸을 비워 두면 그 값을 씀. 이 PC에 사본을 두어 다음에는 바로 보임
   drawMe();
-  const teamed = (async () => { try { const r = await Usage.ask({ a: "team" }), m = r.me; canCust = !!r.cust; canSmp = canCust && !!r.smp; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; base.team = canCust; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
+  const teamed = (async () => { try { const r = await Usage.ask({ a: "team" }), m = r.me; canCust = !!r.cust; canSmp = canCust && !!r.smp; canView = canSmp && !!r.view; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; base.team = canCust; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
     const sq = (t) => (t || "").replace(/[\s,]/g, ""); if (base.addr && !set.adr) { set.adr = true; if (set.addr && sq(base.addr).startsWith(sq(set.addr))) set.addr = ""; save(); } // 처음 한 번: 예전에 저장된 주소가 팀원 정보 주소의 앞부분뿐이면(동·호수 빠짐) 전체 주소를 씀
-    drawMe(); foldMe(); drawCos(); drawSum(); drawCust(); if (canCust) setTimeout(() => loadCust().catch((e) => console.warn("고객 목록", e)), 1500); } catch (e) { console.warn("팀원 정보", e); } })();
+    drawMe(); foldMe(); drawCos(); drawSum(); drawCust(); if (canCust) setTimeout(() => loadCust().catch((e) => console.warn("고객 목록", e)), canView ? 0 : 1500); } catch (e) { console.warn("팀원 정보", e); } })();
 
   // ===== 단계: 팀원이면 1 내 정보, 2 고객 선택, 3 보험사 청구서 선택, 4 청구 서류, 5 시작. 팀원이 아니면 1, 2, 3 =====
   let meOpen = true; const meOk = () => !!info.name && telOk();
@@ -58,25 +58,43 @@
   // ===== 고객용 샘플 청구서(팀원): 고객 폴더 › 보험금청구 › 보험금청구서의 PDF. 저장된 그대로 내려받기만 하고 박스를 넣거나 다른 서류와 묶지 않음 =====
   let smpFor = "", smpL = null, smpErr = "", smpW = false; const smpOn = new Set(), smpF = new Map(), smpBusy = new Set();
   const cKey = () => (cust ? cust.fc + "|" + cust.id : ""), smpArg = () => ({ cid: cust.id, cfc: cust.fc });
-  async function loadSmp() {
-    const k = (smpFor = cKey()); smpL = null; smpErr = ""; smpOn.clear(); smpF.clear(); drawSmp(); if (!k || !canSmp) return;
-    try { const r = await Usage.ask({ a: "smp", ...smpArg() }); if (smpFor !== k) return; smpL = r.list.map(([id, name, size]) => ({ id, name, size })); smpW = !!r.w; } catch (e) { if (smpFor !== k) return; smpErr = e.message; } drawSmp();
+  // 화면용 목록(SV)은 앱을 열 때 서버의 JSON에서 한 번에 받아 이 창 메모리에만 둠. 먼저 그것을 보여 주고, 뒤에서 그 고객 폴더를 확인해 다르면 고침. SV에 없는 고객은 아직 확인한 적 없는 고객
+  let canView = false, SV = new Map(), SVw = new Set(), smpN = 0; const smpHide = new Set(), smpUp = []; // smpN: 저장·삭제가 끝난 횟수, smpHide: 지우는 중이거나 지운 것, smpUp: 저장 중이거나 못 한 것
+  const smpRows = (l) => l.filter((x) => !smpHide.has(x[0])).map(([id, name, size]) => ({ id, name, size }));
+  function loadSmp() {
+    const k = (smpFor = cKey()); smpL = k && SV.has(k) ? smpRows(SV.get(k)) : null; smpW = !!cust && SVw.has(cust.fc); smpErr = ""; smpOn.clear(); smpF.clear(); drawSmp(); if (k && canSmp) syncSmp(k, smpArg());
+  }
+  async function syncSmp(k, arg) {
+    const n = smpN; let r; try { r = await Usage.ask({ a: "smp", ...arg }); } catch (e) {
+      if (e.why === "nofolder" || e.why === "many") SV.delete(k); else if (SV.has(k)) return console.warn("샘플 확인", e); // 잠깐 연결이 끊긴 것이면 보이는 목록을 그대로 둠. 열거나 지울 때 서버가 다시 확인함
+      if (smpFor !== k) return; smpL = null; smpOn.clear(); smpErr = e.message; return drawSmp();
+    }
+    if (n !== smpN) return syncSmp(k, arg); // 확인하는 사이 저장하거나 지웠으면 다시
+    SV.set(k, r.list); if (smpFor !== k) return; const l = smpRows(r.list), same = smpL && smpW === !!r.w && JSON.stringify(l) === JSON.stringify(smpL); smpL = l; smpW = !!r.w; smpErr = ""; if (same) return;
+    const gone = [...smpOn].filter((id) => !l.some((f) => f.id === id)); gone.forEach((id) => { smpOn.delete(id); smpF.delete(id); }); if (gone.length) toast("고른 샘플이 고객 폴더에서 지워져 선택을 풀었습니다"); drawSmp();
+  }
+  const smpPut = (k, f) => { const x = [f.id, f.name, f.size]; if (SV.has(k)) SV.set(k, [x, ...SV.get(k).filter((y) => y[0] !== f.id)]); if (smpFor === k && smpL) smpL = [f, ...smpL.filter((y) => y.id !== f.id)].sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)); };
+  async function sendSmp(u) { // 샘플 저장: 화면에는 바로 '저장 중'으로 보이고, 다 올라간 뒤에만 목록에 넣음
+    u.bad = ""; u.on = true; drawSmp(); try { const r = await Usage.sample({ cid: u.c.id, cfc: u.c.fc, co: u.co }, u.f); smpUp.splice(smpUp.indexOf(u), 1); smpN++; smpPut(u.k, { id: r.id, name: r.name, size: u.f.size }); if (smpFor === u.k && smpL) smpOn.add(r.id); toast(`저장했습니다. ${r.name}`); }
+    catch (e) { u.bad = e.message || "저장하지 못했습니다"; toast(`${u.c.name} 샘플을 저장하지 못했습니다. ${u.bad}`); if (smpFor === u.k) syncSmp(u.k, { cid: u.c.id, cfc: u.c.fc }); } u.on = false; drawSmp();
   }
   function drawSmp() {
-    const E = $("smp"); E.hidden = !canCust || !canSmp; if (!E.hidden) E.innerHTML = `<div class="smh"><span>${cust ? esc(cust.name) + " " : ""}고객용 샘플 청구서</span>${cust && smpL && smpW ? '<button type="button" class="b" data-smadd>샘플 저장</button>' : ""}</div>` + (!cust ? '<p class="note">고객을 고르면 그 고객의 샘플 청구서가 나옵니다</p>' : smpErr ? `<p class="note">${esc(smpErr)} <button type="button" class="b" data-smre>다시 불러오기</button></p>` : !smpL ? '<p class="note">불러오는 중입니다</p>' : smpL.length ? smpL.map((f, i) => `<div class="c${smpOn.has(f.id) ? " on" : ""}"><label title="${esc(f.name)}"><input type="checkbox" data-sm="${i}"${smpOn.has(f.id) ? " checked" : ""}><span>${esc(f.name.replace(/\.pdf$/i, ""))}</span></label><button type="button" class="tx" data-smo="${i}">열기</button>${smpW ? `<button type="button" class="tx" data-smx="${i}">삭제</button>` : ""}</div>`).join("") : '<p class="note">저장된 샘플이 없습니다</p>'); drawCnt(); drawSum();
+    const E = $("smp"); E.hidden = !canCust || !canSmp; if (!E.hidden) E.innerHTML = `<div class="smh"><span>${cust ? esc(cust.name) + " " : ""}고객용 샘플 청구서</span>${cust && smpL && smpW ? '<button type="button" class="b" data-smadd>샘플 저장</button>' : ""}</div>` + (!cust ? '<p class="note">고객을 고르면 그 고객의 샘플 청구서가 나옵니다</p>' : smpUp.map((u, i) => (u.k !== cKey() ? "" : `<div class="c up"><label title="${esc(u.name)}"><span>${u.bad ? "저장하지 못함" : "저장 중"} · ${esc(u.name)}</span></label>${u.bad ? `<button type="button" class="tx" data-smu="${i}">다시</button><button type="button" class="tx" data-smq="${i}">빼기</button>` : ""}</div>`)).join("") + (smpErr ? `<p class="note">${esc(smpErr)} <button type="button" class="b" data-smre>다시 불러오기</button></p>` : !smpL ? '<p class="note">고객 폴더를 확인하는 중입니다</p>' : smpL.length ? smpL.map((f, i) => `<div class="c${smpOn.has(f.id) ? " on" : ""}"><label title="${esc(f.name)}"><input type="checkbox" data-sm="${i}"${smpOn.has(f.id) ? " checked" : ""}><span>${esc(f.name.replace(/\.pdf$/i, ""))}</span></label><button type="button" class="tx" data-smo="${i}">열기</button>${smpW ? `<button type="button" class="tx" data-smx="${i}">삭제</button>` : ""}</div>`).join("") : '<p class="note">저장된 샘플이 없습니다</p>')); drawCnt(); drawSum();
   }
   async function smpGet(f, dl) { // 받은 파일은 이 창 메모리에만 둠. 고객을 바꾸면 버림
     if (smpF.has(f.id)) return smpF.get(f.id); const k = smpFor, r = await Usage.ask({ a: "smpget", ...smpArg(), id: f.id, dl: !!dl }), b = new File([Uint8Array.from(atob(r.data), (x) => x.charCodeAt(0))], f.name, { type: "application/pdf" }); if (smpFor === k) smpF.set(f.id, b); return b;
   }
   $("smp").addEventListener("change", (e) => { const f = e.target.dataset.sm != null && smpL[+e.target.dataset.sm]; if (!f) return; if (building) { e.target.checked = !e.target.checked; return; } if (e.target.checked) smpOn.add(f.id); else smpOn.delete(f.id); e.target.closest(".c").classList.toggle("on", e.target.checked); drawCnt(); drawSum(); });
   $("smp").addEventListener("click", async (e) => {
-    const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (d.smre != null) return loadSmp(); if (d.smadd != null) return openSmp(); const f = smpL && smpL[+(d.smo || d.smx)]; if (!f || smpBusy.has(f.id) || building) return;
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (d.smre != null) return loadSmp(); if (d.smadd != null) return openSmp(); const u = smpUp[+(d.smu || d.smq)]; if (u) { if (u.on) return; if (d.smu != null) return sendSmp(u); smpUp.splice(smpUp.indexOf(u), 1); return drawSmp(); } const f = smpL && smpL[+(d.smo || d.smx)]; if (!f || smpBusy.has(f.id) || building) return;
     if (d.smo != null) {
       const w = window.open("", "_blank"); if (!w) return toast("새 탭이 막혔습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 골라 주세요");
       smpBusy.add(f.id); try { w.location.href = URL.createObjectURL(await smpGet(f)); } catch (x) { w.close(); toast(x.message); } smpBusy.delete(f.id); return;
     }
     if (!confirm(`'${f.name}' 파일을 지울까요?\n\n고객 폴더에서 빠지고 관리자 드라이브 휴지통으로 갑니다. 신한FC에서도 보이지 않습니다.`)) return;
-    const k = smpFor; smpBusy.add(f.id); b.disabled = true; try { await Usage.ask({ a: "smpdel", ...smpArg(), id: f.id }); toast("샘플을 지웠습니다"); if (smpFor === k) { smpL = smpL.filter((x) => x !== f); smpOn.delete(f.id); smpF.delete(f.id); } } catch (x) { toast(x.message); } smpBusy.delete(f.id); if (smpFor === k) drawSmp();
+    const k = smpFor, arg = smpArg(); smpBusy.add(f.id); smpHide.add(f.id); smpL = smpL.filter((x) => x.id !== f.id); smpOn.delete(f.id); smpF.delete(f.id); drawSmp(); // 화면에서 먼저 빼고, 못 지웠으면 되돌림
+    try { await Usage.ask({ a: "smpdel", ...arg, id: f.id }); smpN++; if (SV.has(k)) SV.set(k, SV.get(k).filter((x) => x[0] !== f.id)); toast("샘플을 지웠습니다"); }
+    catch (x) { smpN++; smpHide.delete(f.id); if (x.why === "gone") { if (SV.has(k)) SV.set(k, SV.get(k).filter((y) => y[0] !== f.id)); toast(x.message); } else { smpPut(k, f); toast(`지우지 못해 목록에 되돌렸습니다. ${x.message}`); } syncSmp(k, arg); } smpBusy.delete(f.id); if (smpFor === k) drawSmp();
   });
   let smTake = null; // 샘플 저장 창이 열려 있을 때 끌어다 놓은 파일을 받음
   function openSmp() {
@@ -93,8 +111,8 @@
     smTake = take; $("smP").onclick = () => { if (!busy) $("smF").click(); }; $("smF").onchange = () => { const l = [...$("smF").files]; $("smF").value = ""; take(l); }; $("smC").onchange = () => { say = ""; paint(); }; paint();
     D.oncancel = (e) => { if (busy) e.preventDefault(); }; D.onclose = () => { turn++; }; D.querySelector("[data-x]").onclick = () => { if (!busy) D.close(); };
     $("smGo").onclick = async () => {
-      if (busy || !f || !co()) return; busy = true; $("smC").disabled = true; paint(); $("smGo").textContent = "저장하는 중"; try { if (!(await f.slice(0, 5).text()).startsWith("%PDF")) throw new Error("PDF 파일이 아닙니다"); const r = await Usage.sample({ cid: c.id, cfc: c.fc, co: co() }, f); D.close(); toast(`저장했습니다. ${r.name}`); if (smpFor === k) { smpL.unshift({ id: r.id, name: r.name, size: f.size }); smpOn.add(r.id); drawSmp(); } } catch (e) { toast(e.message || "저장하지 못했습니다"); }
-      busy = false; if (D.open) { $("smGo").textContent = "저장"; $("smC").disabled = false; paint(); }
+      if (busy || !f || !co()) return; busy = true; $("smC").disabled = true; paint(); try { if (!(await f.slice(0, 5).text()).startsWith("%PDF")) throw new Error("PDF 파일이 아닙니다"); const u = { k, c, co: co(), f, bad: "", name: `${day()} - ${c.name} - ${co()} 보험금청구서(Sample)` }; smpUp.unshift(u); D.close(); sendSmp(u); } catch (e) { toast(e.message || "저장하지 못했습니다"); }
+      busy = false; if (D.open) { $("smC").disabled = false; paint(); }
     }; D.showModal();
   }
   const drawCnt = () => { const n = picked.size + smpOn.size; $("coCnt").textContent = n ? (smpOn.size ? `${n}개 고름` : `${n}곳 고름`) : `${F.forms.length}곳`; };
@@ -467,11 +485,16 @@
   const lost = []; let made = []; function clearDone() { if (made.bad) lost.push(made); (made.smp || []).concat(made).forEach((m) => URL.revokeObjectURL(m.url)); made = []; $("done").hidden = true; }
   // ===== 고객 고르기: 팀원에게만. 신한FC에서 볼 수 있는 고객 가운데 하나를 고르면 이름을 못 읽은 서류가 그 고객으로 들어가고, 서류 없이 청구서만 만들 때 그 이름을 씀. 목록은 이 창 메모리에만 둠 =====
   let CL = null, clP = null; const nk = (t) => String(t || "").replace(/\s+/g, "").toLowerCase();
-  const loadCust = () => clP || (clP = Usage.ask({ a: "cust" }).then((r) => (CL = r)).catch((e) => { clP = null; throw e; }));
+  let ckAt = 0; // 뒤에서 원본과 맞춰 본 때. 열려 있는 고객 고르기 창은 다시 그리지 않음(누르는 순간 줄이 밀려 다른 고객을 고르지 않게)
+  const loadCust = () => clP || (clP = Usage.ask({ a: canView ? "view" : "cust" }).then((r) => { CL = r; if (canView) { takeView(r, smpN); setTimeout(checkView, 2000); } return r; }).catch((e) => { clP = null; throw e; }));
+  function takeView(r, n) { CL = r; SVw = new Set(r.w); if (n === smpN) Object.keys(r.smp).forEach((k) => { if (!(k === smpFor && smpL)) SV.set(k, r.smp[k]); }); if (cust && smpFor === cKey() && !smpL && !smpErr && SV.has(smpFor)) { smpL = smpRows(SV.get(smpFor)); smpW = SVw.has(cust.fc); drawSmp(); } }
+  async function checkView() { // 신한FC에서 바뀐 고객을 맞추고, 창이 닫혀 남은 지우기를 마저 함
+    if (!canView || Date.now() - ckAt < 600000) return; ckAt = Date.now(); const n = smpN; try { const r = await Usage.ask({ a: "view", ck: true }); takeView(r, n); if (r.back.length) toast(`지우지 못한 샘플을 목록에 되돌렸습니다: ${r.back.join(", ")}`); } catch (e) { ckAt = 0; console.warn("고객 확인", e); }
+  }
   function drawCust() { $("cuBtn").hidden = !canCust; $("cuBtn").textContent = cust ? "바꾸기" : "고객 고르기"; $("cuNo").hidden = !cust; if (smpFor !== cKey() || (canSmp && cust && !smpL && !smpErr)) loadSmp(); else drawSmp(); }
   const useCust = (p) => { if (cust && !p.name && !p.hand && !p.split && (!p.hint || nk(p.hint) === nk(cust.name))) { p.name = cust.name; p.byCust = 1; } };
   function setCust(c) {
-    if (building) return; pages.forEach((p) => { if (p.byCust && !p.hand) p.name = ""; delete p.byCust; }); cust = c; last = null; match(); pages.forEach(useCust); clearDone(); drawCust(); drawAll();
+    if (building) return; pages.forEach((p) => { if (p.byCust && !p.hand) p.name = ""; delete p.byCust; }); const again = c && canSmp && smpL && cKey() === c.fc + "|" + c.id; cust = c; last = null; match(); pages.forEach(useCust); clearDone(); drawCust(); if (again) syncSmp(smpFor, smpArg()); drawAll();
     const no = c ? pages.filter((p) => nk(p.name) !== nk(c.name)).length : 0; if (no) toast(`이름이 다른 서류 ${no}쪽은 따로 두었습니다. 같은 고객이면 끌어 옮겨 주세요`);
   }
   // done: 고른 뒤 할 일. f0: 처음에 찾아 둘 이름. off: 지금 맞춘 고객이 있을 때 푸는 일
@@ -484,7 +507,7 @@
     const pick = (i) => { const r = l[i]; if (!r) return; D.close(); done({ id: r[0], name: r[1], birth: r[2], fc: r[3] }); };
     D.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) D.close(); else if (b.dataset.off != null) { D.close(); off(); } else if (b.dataset.i) pick(+b.dataset.i); };
     $("cuF").addEventListener("input", list); $("cuF").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && l.length === 1) pick(0); });
-    D.showModal(); $("cuF").focus(); loadCust().then(list, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
+    D.showModal(); $("cuF").focus(); if (CL) checkView(); loadCust().then(list, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
   }
   $("cuBtn").addEventListener("click", () => openCust(setCust));
   // 내 기록·관리자 기록의 [고객 매칭]: o = { job, i, at, who, name(서류에서 읽은 이름), link }
@@ -563,8 +586,8 @@
   });
 
   // ===== 시작 준비 =====
-  addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping || lost.length)) { e.preventDefault(); e.returnValue = ""; } });
-  window.__busy = () => aiing || pages.length > 0 || reading > 0 || building || keeping > 0 || lost.length > 0 || picked.size > 0 || smpBusy.size > 0 || !!cust || !!document.querySelector("dialog[open]"); window.__toast = toast; window.__redraw = drawAll;
+  addEventListener("beforeunload", (e) => { if (!window.__leave && (pages.length || reading || building || keeping || lost.length || smpUp.length)) { e.preventDefault(); e.returnValue = ""; } });
+  window.__busy = () => aiing || pages.length > 0 || reading > 0 || building || keeping > 0 || lost.length > 0 || picked.size > 0 || smpBusy.size > 0 || smpUp.length > 0 || !!cust || !!document.querySelector("dialog[open]"); window.__toast = toast; window.__redraw = drawAll;
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   fetch("forms.json?v=" + (document.querySelector('meta[name="app-version"]').content)).then((r) => r.json()).then((j) => { F = j; drawCos(); drawSum(); newForms(); setInterval(newForms, 1800000); }).catch(() => { $("cos").textContent = "보험사 목록을 받지 못했습니다. 새로고침해 주세요"; });
   drawAll();

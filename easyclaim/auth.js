@@ -89,7 +89,7 @@
   }
   function stop(why) { put(ME, null); if (why === "login") put(G, null); session = null; window.__leave = true; alert(WHY[why] || WHY.error); location.reload(); }
   window.Usage = {
-    async ask(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send(o); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷 연결을 확인해 주세요"); } if (!r.ok) throw new Error(WHY[r.why] || WHY.error); return r; },
+    async ask(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send(o); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷 연결을 확인해 주세요"); } if (!r.ok) throw Object.assign(new Error(WHY[r.why] || WHY.error), { why: r.why }); return r; },
     async start(o) { if (!session) throw new Error(WHY.login); let r; try { r = await send({ a: "log", ev: "start", ...o }); } catch (e) { throw new Error(e.message === WHY.login ? WHY.login : "인터넷에 연결되어야 시작할 수 있습니다"); } if (!r.ok) { if (r.why !== "error") stop(r.why); throw new Error(WHY[r.why] || WHY.error); } },
     // 만든 PDF를 관리자 드라이브로. 4MB씩, 끊기면 처음부터 두 번 더
     async upload(job, i, blob) {
