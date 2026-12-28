@@ -62,7 +62,7 @@
     try {
       for (const x of (get(Q) || []).filter((v) => session && v.who === session.email)) {
         const { t, who, ...o } = x, r = await call({ ...o, key: session.key }); if (!r.ok && r.why === "login" && window.__busy && window.__busy()) break; /* 일하는 중이면 남겨 두고, 다시 로그인한 뒤에 보냄 */ if (!r.ok && r.why !== "error") { stop(r.why); break; }
-        if (r.ok) keepQ((get(Q) || []).filter((v) => !same(v, x)));
+        if (r.ok) { keepQ((get(Q) || []).filter((v) => !same(v, x))); if (x.ev === "done" && window.Mine) Mine.fresh(); }
       }
     } catch (e) { /* 다음에 다시 */ } sending = false;
   }
@@ -109,7 +109,7 @@
       const P = 4 * 1024 * 1024, up = (await Usage.ask({ a: "smpup", step: "start", size: blob.size, ...o })).up; let r = null;
       for (let at = 0; at < blob.size; at += P) { const data = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(",") + 1)); f.onerror = no; f.readAsDataURL(blob.slice(at, at + P)); }); r = await Usage.ask({ a: "smpup", step: "part", up, at, data }); } if (!r || !r.done) throw new Error(WHY.error); return r;
     },
-    send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email }); keepQ(q); flush(); }
+    send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email }); keepQ(q); if (ev === "done" && window.Mine) Mine.stale(); flush(); }
   };
   async function check() { // 6시가 지났거나 허용이 풀렸으면 닫음(작업 중에는 끝날 때까지 기다림)
     if (!session || (window.__busy && window.__busy())) return; if (session.exp <= Date.now()) { am6(); return shut(); }

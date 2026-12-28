@@ -42,7 +42,7 @@
   drawMe();
   const teamed = (async () => { try { const bt = Usage.boot(), r = (await bt.team) || (await Usage.ask({ a: "team" })), m = r.me; canCust = !!r.cust; canSmp = canCust && !!r.smp; canView = canSmp && !!r.view; canFill = canView && !!r.fill; bootV = (canView && bt.view) || null; base = m ? { name: m.name || "", phone: phoneFmt(m.phone || ""), birth: m.birth || "", addr: m.addr || "" } : {}; base.team = canCust; try { localStorage.setItem(BK, JSON.stringify(base)); } catch (e) { /* 다음에 다시 받음 */ }
     const sq = (t) => (t || "").replace(/[\s,]/g, ""); if (base.addr && !set.adr) { set.adr = true; if (set.addr && sq(base.addr).startsWith(sq(set.addr))) set.addr = ""; save(); } // 처음 한 번: 예전에 저장된 주소가 팀원 정보 주소의 앞부분뿐이면(동·호수 빠짐) 전체 주소를 씀
-    drawMe(); foldMe(meHand || (meOpen && $("s1").contains(document.activeElement))); drawCos(); drawSum(); drawCust(); if (canCust) setTimeout(() => loadCust().catch((e) => console.warn("고객 목록", e)), canView ? 0 : 1500); } catch (e) { console.warn("팀원 정보", e); } })();
+    drawMe(); foldMe(meHand || (meOpen && $("s1").contains(document.activeElement))); drawCos(); drawSum(); drawCust(); const next = () => setTimeout(() => Mine.pre(), 300); if (canCust) setTimeout(() => loadCust().catch((e) => console.warn("고객 목록", e)).then(next), canView ? 0 : 1500); else next(); /* 첫 화면에 필요한 것을 다 받은 뒤 내 기록을 미리 받음 */ } catch (e) { console.warn("팀원 정보", e); } })();
 
   // ===== 단계: 팀원이면 1 내 정보, 2 고객 선택, 3 보험사 청구서 선택, 4 청구 서류, 5 시작. 팀원이 아니면 1, 2, 3 =====
   const meOk = () => !!info.name && telOk(); let meOpen = !(canCust && meOk()), meHand = false; // 이 PC에 둔 팀원 정보로 처음부터 접어 둠. meHand: 사용자가 직접 펼침(팀원 정보가 와도 접지 않음)
