@@ -68,5 +68,5 @@
   }
   M.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (d.per) { per = d.per; if (key() === "3개월" && C["3개월"] && C["3개월"].ver === ver) { err = ""; draw(); } else get(); } else if (d.re != null) { get(true); run[key()].show = 1; say(); } else if (d.so) { const i = +d.so; so = so[0] === i ? [i, -so[1]] : [i, i === 0 || i === 3 ? -1 : 1]; list(); } else if (d.o) { const r = find1(d.o); if (r) open1(r); } else if (d.m) { const r = find1(d.m); if (r) CustMatch.open({ job: r[6], i: r[7], at: r[0], name: r[1], link: r[8] }, (k) => { fix.set(d.m, { link: k, at: ++seq }); for (const c of Object.values(C)) for (const x of c.log) if (idOf(x) === d.m) x[8] = k; if (on()) list(); }); } });
   M.addEventListener("input", (e) => { if (e.target.id === "mF") { find = e.target.value; list(); } });
-  View.add("mine", "mnBtn", "내 기록", () => get());
+  View.add("mine", "mnBtn", "청구기록", () => get());
 })();

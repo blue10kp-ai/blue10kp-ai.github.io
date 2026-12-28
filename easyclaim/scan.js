@@ -310,7 +310,7 @@
     const ls = lines(words || []), all = ls.map((l) => l.t).join("\n"); let kind = "기타", at = 1e9;
     for (const [k, re] of KIND) { const m = re.exec(all); if (m) { const ln = all.slice(0, m.index).split("\n").length; const v = ln + (k === "처방전" || k === "검사결과" || k === "신분증" ? 4 : 0); if (v < at) { at = v; kind = k; } } }
     if (kind === "신분증" && all.length > 400) kind = "기타";
-    return { kind, name: kind === "신분증" ? idName(ls) : (names(ls)[0] || [""])[0], date: kind === "신분증" ? "" : dates(ls, now), text: ls.map((l) => l.t).join("\n"), nums: numsOf(words || []), good: good(words || []) };
+    return { kind, name: kind === "신분증" ? idName(ls) : (names(ls)[0] || [""])[0], date: kind === "신분증" ? "" : dates(ls, now), text: ls.map((l) => l.t).join("\n"), raw: rawOf(words || []), nums: numsOf(words || []), good: good(words || []) };
   }
 
   // ---- 같은 서류 찾기 ----
@@ -358,17 +358,24 @@
   }
   // 신분증으로 보이는 글자인지: AI로 보내지 않을 쪽을 고르는 데만 씀
   const idLike = (t) => /주민등록증|운전면허증|외국인등록증|국내거소신고증/.test(t || "") && /\d{6}-?[1-8*][\d*]{3,}|\d\d-\d\d-\d{6}-\d\d/.test(t || "");
+  const rawOf = (words) => words.map((w) => w.text).join("").replace(/[^가-힣A-Za-z0-9]/g, ""), keysOf = (keys) => Object.entries(keys).map(([n, t]) => [n, t.split(" ")]);
+  const hitForm = (t, K) => { const r = K.map(([n, k]) => { const c = k.filter((x) => t.includes(x)).length; return [n, c, c / k.length]; }).sort((a, b) => b[2] - a[2]); return r.length > 1 && r[0][1] >= 5 && r[0][2] >= 0.15 && r[0][2] >= r[1][2] * 3 ? r[0][0] : ""; };
+  const oneName = (t, K) => { const l = K.map(([n]) => n).filter((n) => t.includes(n.replace(/\(.*\)/, ""))); return l.length === 1 ? l[0] : ""; };
+  // 넣은 서류 한 쪽이 어느 보험사 청구서인지(모르면 빈 값). 회사 이름만으로는 제목이 청구서일 때만 고름
+  // 둘째 쪽부터는 쪽마다 뽑은 글 조각(forms-page.json)으로 봄
+  const hitPage = (t, P) => { const by = new Map(); for (const [n, k] of P) { const l = k.split(" "), c = l.filter((x) => t.includes(x)).length; if (!by.has(n) || by.get(n)[0] < c) by.set(n, [c, c / l.length]); } const r = [...by].sort((a, b) => b[1][0] - a[1][0]); return r.length > 1 && r[0][1][0] >= 5 && r[0][1][1] >= 0.2 && r[0][1][0] >= r[1][1][0] * 3 ? r[0][0] : ""; };
+  const pageForm = (raw, keys, P, claim) => { const K = keysOf(keys); return hitForm(raw, K) || hitPage(raw, P) || (claim ? oneName(raw, K) : ""); };
   // 어느 보험사 청구서인지: 그 양식에만 있는 글 조각(forms-key.json)이 얼마나 들어 있는지로 고름. 회사 이름은 다른 회사 양식에도 적혀 있어 하나만 나올 때만 씀. 이 PC 안에서만 읽음
   async function whichForm(file, keys, stop) {
-    const K = Object.entries(keys).map(([n, t]) => [n, t.split(" ")]); let all = "";
-    const hit = (words) => { const t = words.map((w) => w.text).join("").replace(/[^가-힣A-Za-z0-9]/g, ""), r = K.map(([n, k]) => { const c = k.filter((x) => t.includes(x)).length; return [n, c, c / k.length]; }).sort((a, b) => b[2] - a[2]); all += t; return r[0][1] >= 5 && r[0][2] >= 0.15 && r[0][2] >= r[1][2] * 3 ? r[0][0] : ""; };
+    const K = keysOf(keys); let all = "";
+    const hit = (words) => { const t = rawOf(words); all += t; return hitForm(t, K); };
     for await (const v of filePages(file)) {
       if (stop()) return ""; let n = v.words ? hit(v.words) : ""; if (n) return n;
       const w = await ocr(v.canvas); if (stop()) return ""; n = hit(w); if (n) return n;
       if (good(w) < 30) { const r = await upright(scaled(v.canvas, Math.min(1, 2400 / Math.max(v.canvas.width, v.canvas.height)))); if (stop()) return ""; if (r) { n = hit(await ocr(rotate(v.canvas, r))); if (n) return n; } }
       if (v.no >= 3) break;
     }
-    const l = K.map(([n]) => n).filter((n) => all.includes(n.replace(/\(.*\)/, ""))); return l.length === 1 ? l[0] : "";
+    return oneName(all, K);
   }
-  g.Scan = { whichForm, birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), LANES, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
+  g.Scan = { whichForm, pageForm, birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), LANES, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
 })(window);

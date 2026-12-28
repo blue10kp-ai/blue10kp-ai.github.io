@@ -6,7 +6,7 @@ button,input,select{font:inherit;color:inherit}
 :where(button:not(:disabled),a[href],select:not(:disabled),label:has(>input[type=checkbox]),input[type=checkbox],[data-act],.card,summary){cursor:pointer}:where(button:disabled){cursor:default}
 :focus-visible{outline:2px solid var(--t1);outline-offset:2px}
 .app{max-width:1120px;margin:0 auto;padding:0 16px}
-header{display:flex;align-items:center;justify-content:space-between;height:56px}h1{font-size:17px;font-weight:600;margin:0}
+header{position:sticky;top:0;z-index:6;flex:none;background:var(--bg);display:flex;align-items:center;justify-content:space-between;height:56px}h1{font-size:17px;font-weight:600;margin:0}
 section{padding:16px;margin-bottom:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 h2{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;margin:0 0 12px}h2 span{font-size:13px;font-weight:400;color:var(--t2)}.h3r{display:flex;align-items:center;gap:12px}.px{display:flex;align-items:center;gap:8px}.h3r span:empty{display:none}.h3r .b{color:var(--t1)}
 .b{height:32px;padding:0 12px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:8px;background:var(--surface);transition:border-color .15s var(--ease)}.b:hover:not(:disabled){border-color:var(--line2)}.b:disabled{color:var(--t3)}.b.p{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
@@ -67,3 +67,9 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{f
 #smp .up{opacity:.7}
 .b.ic{width:32px;padding:0;display:inline-grid;place-items:center;vertical-align:top}.ic svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.b.ic[hidden]{display:none}
 .dy.ud{display:block}.ud .ts{gap:16px 24px}.un{display:flex;align-items:flex-start;gap:12px}.uf{display:grid;gap:8px;width:168px;align-content:start}.uf label{font-size:12px;color:var(--t2)}.uf .inp{height:32px;margin-top:2px;padding:0 8px;font-size:13px}.uf .b.p:disabled{background:var(--raised);color:var(--t3)}
+/* 맨 위 제목 줄과 맨 아래 시작 줄은 늘 보임. 창이 열려 있으면 뒤 화면은 움직이지 않고, 스크롤 막대 자리는 늘 비워 두어 화면마다 폭이 같음 */
+html{scrollbar-gutter:stable;scroll-padding:64px 0 112px}html:has(dialog[open]){overflow:hidden}
+.app{display:flex;flex-direction:column;min-height:100vh}footer{margin-top:auto}footer::after{content:"";position:absolute;left:-1px;right:-1px;top:100%;height:9px;background:var(--bg)}.done{max-height:36vh;overflow:auto}
+#mine:not([hidden]){flex:1;display:flex;flex-direction:column}#mine>section{flex:1}
+.bk{display:flex;align-items:center;gap:8px;padding:16px 0 12px;border-bottom:1px solid var(--line)}.bk label{width:124px;padding:0;font-size:13px;color:var(--t2)}.bk .inp{width:160px;height:32px;margin:0;font-size:14px}.bk .b.p:disabled{background:var(--raised);color:var(--t3)}
+.dt select{width:136px;border:1px solid transparent;border-radius:6px;background:none;padding:2px 1px;font-weight:600}.dt select:hover,.dt select:focus{border-color:var(--line2);background:var(--raised)}.dt select option,.uf option{background:var(--surface)}
