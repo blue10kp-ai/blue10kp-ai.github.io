@@ -558,16 +558,16 @@
     const no = c ? pages.filter((p) => nk(p.name) !== nk(c.name)).length : 0; if (no) toast(`이름이 다른 서류 ${no}쪽은 따로 두었습니다. 같은 고객이면 끌어 옮겨 주세요`);
   }
   // done: 고른 뒤 할 일. f0: 처음에 찾아 둘 이름. off: 지금 맞춘 고객이 있을 때 푸는 일
-  function openCust(done, f0, off) {
+  function openCust(done, f0, off, get) { // get: 다른 사람의 고객 목록을 받을 때(관리자가 그 사람의 기록을 매칭)
     const D = $("cst"); D.innerHTML = `<div class="dh"><h2>고객 고르기</h2><div class="at">${off ? '<button type="button" class="b dng" data-off>매칭 풀기</button>' : ""}<button type="button" class="b" data-x>닫기</button></div></div><input class="inp" id="cuF" placeholder="이름이나 생년월일 6자리" value="${esc(f0 || "")}" autocomplete="off" aria-label="고객 찾기"><div id="cuL" class="cul" role="status">고객을 불러오는 중입니다</div>`;
-    let l = []; const list = () => {
-      if (!CL) return; const f = nk($("cuF").value).replace(/-/g, ""); l = CL.list.filter((r) => !f || nk(r[1]).includes(f) || (/^\d+$/.test(f) && r[2].startsWith(f.length === 8 ? f.slice(2) : f))).sort((a, b) => a[1].localeCompare(b[1], "ko") || a[2].localeCompare(b[2]));
-      $("cuL").innerHTML = (CL.miss.length ? `<p>${esc(CL.miss.join(", "))} FC 고객은 불러오지 못했습니다</p>` : "") + (l.length ? l.slice(0, 50).map((r, i) => `<button type="button" data-i="${i}"><b>${esc(r[1])}</b><span>${esc(r[2] || "생년월일 없음")}</span><span>${esc(r[3])} FC</span></button>`).join("") + (l.length > 50 ? `<p>${l.length.toLocaleString("ko-KR")}명 중 50명입니다. 이름을 적어 찾아 주세요</p>` : "") : `<p>${f ? "맞는 고객이 없습니다" : "볼 수 있는 고객이 없습니다"}</p>`);
+    let l = [], src = null; const list = () => {
+      const C = get ? src : CL; if (!C) return; const f = nk($("cuF").value).replace(/-/g, ""); l = C.list.filter((r) => !f || nk(r[1]).includes(f) || (/^\d+$/.test(f) && r[2].startsWith(f.length === 8 ? f.slice(2) : f))).sort((a, b) => a[1].localeCompare(b[1], "ko") || a[2].localeCompare(b[2]));
+      $("cuL").innerHTML = (C.miss.length ? `<p>${esc(C.miss.join(", "))} FC 고객은 불러오지 못했습니다</p>` : "") + (l.length ? l.slice(0, 50).map((r, i) => `<button type="button" data-i="${i}"><b>${esc(r[1])}</b><span>${esc(r[2] || "생년월일 없음")}</span><span>${esc(r[3])} FC</span></button>`).join("") + (l.length > 50 ? `<p>${l.length.toLocaleString("ko-KR")}명 중 50명입니다. 이름을 적어 찾아 주세요</p>` : "") : `<p>${f ? "맞는 고객이 없습니다" : C.own === "" ? ($("asS").hidden ? "내 이름으로 된 고객 목록이 없습니다. 관리자에게 알려 주세요" : "내 이름으로 된 고객 목록이 없습니다. 맨 위에서 팀원을 고르면 그 팀원의 고객이 나옵니다") : "볼 수 있는 고객이 없습니다"}</p>`);
     };
     const pick = (i) => { const r = l[i]; if (!r) return; D.close(); done({ id: r[0], name: r[1], birth: r[2], fc: r[3] }); };
     D.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) D.close(); else if (b.dataset.off != null) { D.close(); off(); } else if (b.dataset.i) pick(+b.dataset.i); };
     $("cuF").addEventListener("input", list); $("cuF").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && l.length === 1) pick(0); });
-    D.showModal(); $("cuF").focus(); if (CL) checkView(); loadCust().then(list, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
+    D.showModal(); $("cuF").focus(); if (CL && !get) checkView(); (get || loadCust()).then((r) => { src = r; list(); }, (e) => { $("cuL").innerHTML = `<p>고객을 불러오지 못했습니다. ${esc(e.message)}</p>`; });
   }
   $("cuBtn").addEventListener("click", () => openCust(setCust));
   // 내 기록·관리자 기록의 [고객 매칭]: o = { job, i, at, who, name(서류에서 읽은 이름), link }
@@ -575,7 +575,7 @@
     can: () => canCust, cell: (name, k) => (k ? `${esc(k[1])}<small style="display:block">${esc([k[2], k[3] + " FC"].filter(Boolean).join(", "))}</small>` : esc(name)),
     open(o, after) {
       const go = async (c) => { try { const r = await Usage.ask({ a: "match", job: o.job, i: o.i, at: o.at, who: o.who, id: c ? c.id : "", fc: c ? c.fc : "" }); after(r.link, r.at); const p = r.at || {}; toast((c ? `${c.name} 고객과 매칭했습니다` : "매칭을 풀었습니다") + (p.in === "고객" ? ". PDF도 고객 폴더에 넣었습니다" : c && p.why ? `. PDF는 고객 폴더에 넣지 못했습니다. ${Usage.why(p.why)}` : "")); } catch (e) { toast(e.message); } };
-      const n = nk(o.name), has = !CL || CL.list.some((r) => nk(r[1]).includes(n)); openCust(go, has ? o.name : "", o.link ? () => go(null) : null);
+      const n = nk(o.name), other = o.who && o.who !== window.__email, has = other || !CL || CL.list.some((r) => nk(r[1]).includes(n)); openCust(go, has ? o.name : "", o.link ? () => go(null) : null, other ? Usage.ask({ a: "cust", who: o.who }) : null);
     }
   }; $("cuNo").addEventListener("click", () => setCust(null)); drawCust();
   const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
