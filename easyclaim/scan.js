@@ -224,12 +224,28 @@
   }
 
   // ---- 글자 읽기(이 PC 안에서) ----
-  const wk = {};
-  const worker = (k) => wk[k] || (wk[k] = (async () => { await lib("tess"); return k === "osd" ? Tesseract.createWorker("osd", 0, { legacyCore: true, legacyLang: true }) : Tesseract.createWorker("kor", 1); })().catch((e) => { wk[k] = null; throw e; }));
+  let osdW = null; const osd = () => osdW || (osdW = lib("tess").then(() => Tesseract.createWorker("osd", 0, { legacyCore: true, legacyLang: true })).catch((e) => { osdW = null; throw e; }));
+  // 한글 읽기 일꾼을 3개까지 함께 씀. 코어나 메모리가 적은 PC는 줄임. 첫 일꾼이 준비된 뒤에 더 만들어 글자 자료를 여러 번 받지 않음. 만들다 실패하면 비워 두어 다음에 다시 만듦
+  const LANES = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1, (navigator.deviceMemory || 8) <= 2 ? 1 : (navigator.deviceMemory || 8) <= 4 ? 2 : 3)), men = []; let max = LANES, wait = [], rest = 0;
+  const wake = () => { const l = wait; wait = []; l.forEach((f) => f()); };
+  async function hire() {
+    for (;;) {
+      const m = men.find((x) => x.w && !x.busy); if (m) { m.busy = true; return m; }
+      if (men.length < max && (!men.length || men.some((x) => x.w))) {
+        const n = { busy: true, w: null }; men.push(n);
+        try { await lib("tess"); n.w = await Tesseract.createWorker("kor", 1); wake(); return n; }
+        catch (e) { men.splice(men.indexOf(n), 1); max = men.length || LANES; wake(); if (!men.length) throw e; continue; } // 더 만들지 못하면 있는 일꾼으로 계속
+      }
+      await new Promise((ok) => wait.push(ok));
+    }
+  }
+  function free(m, bad) { // 읽다가 고장 난 일꾼은 버리고, 1분 동안 쉬면 하나만 남겨 메모리를 돌려줌
+    m.busy = false; if (bad) { men.splice(men.indexOf(m), 1); try { m.w.terminate(); } catch (e) { /* 이미 멈춤 */ } } wake(); clearTimeout(rest); rest = setTimeout(() => { if (men.some((x) => x.busy)) return; men.splice(1).forEach((x) => x.w.terminate()); max = LANES; }, 60000);
+  }
   const good = (w) => w.reduce((s, v) => s + (/^[가-힣]{2,}/.test(v.text) && v.cf > 60 ? (v.text.length * v.cf) / 100 : 0), 0); // 바로 읽힌 한글의 양
   async function upright(c) { // 바로 세울 시계방향 각도. 판별이 흐리면 네 방향으로 읽어 보고 한글이 가장 잘 읽히는 쪽
     try {
-      const s = scaled(c, Math.min(1, 1600 / Math.max(c.width, c.height))); let d = {}; try { d = (await (await worker("osd")).detect(s)).data || {}; } catch (e) { /* 아래로 */ }
+      const s = scaled(c, Math.min(1, 1600 / Math.max(c.width, c.height))); let d = {}; try { d = (await (await osd()).detect(s)).data || {}; } catch (e) { /* 아래로 */ }
       if (d.orientation_confidence >= 4 && d.orientation_degrees === 0) return 0;
       const q = clean(s); let best = [0, 0]; const tall = c.height >= c.width; for (const r of tall ? [0, 180, 90, 270] : [0, 90, 270, 180]) { const v = good(await ocr(rotate(q, r), "6", 1300)); if (v > best[1] * 1.15 + 1) best = [r, v]; if (v > 10) break; }
       return best[0];
@@ -242,7 +258,7 @@
     for (let i = 0; i < n; i++) if (er[i]) im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; const o = canvas(W, H); ctx(o).putImageData(im, 0, 0); return o;
   }
   async function ocr(c, psm, sz) { // → [{text,x0,y0,x1,y1}] (c 픽셀)
-    const k = Math.min(2, (sz || 1900) / Math.min(c.width, c.height)), s = noRules(Math.abs(k - 1) < 0.05 ? c : scaled(c, k)), w = await worker("kor"); await w.setParameters({ tessedit_pageseg_mode: psm || "6", preserve_interword_spaces: "1" }); const d = (await w.recognize(s)).data, q = c.width / s.width;
+    const k = Math.min(2, (sz || 1900) / Math.min(c.width, c.height)), m = await hire(); let d, q, bad = true; try { const s = noRules(Math.abs(k - 1) < 0.05 ? c : scaled(c, k)); q = c.width / s.width; await m.w.setParameters({ tessedit_pageseg_mode: psm || "6", preserve_interword_spaces: "1" }); d = (await m.w.recognize(s)).data; bad = false; } finally { free(m, bad); }
     return (d.words || []).filter((v) => v.confidence > 20).map((v) => ({ text: v.text, cf: v.confidence, x0: v.bbox.x0 * q, y0: v.bbox.y0 * q, x1: v.bbox.x1 * q, y1: v.bbox.y1 * q }));
   }
 
@@ -354,5 +370,5 @@
     }
     const l = K.map(([n]) => n).filter((n) => all.includes(n.replace(/\(.*\)/, ""))); return l.length === 1 ? l[0] : "";
   }
-  g.Scan = { whichForm, birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), worker, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
+  g.Scan = { whichForm, birthOf, idLike, treat, sig, twin, tidy, good, idName: (w) => idName(lines(w)), LANES, noRules, lib, canvas, ctx, toBlob, scaled, rotate, blobCanvas, openPdf, pdfPage, filePages, clean, grayOf, warp, warpDoc, findCard, cardImage, upright, ocr, understand, KINDS, CARD };
 })(window);

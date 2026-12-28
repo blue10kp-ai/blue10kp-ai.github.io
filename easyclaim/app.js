@@ -175,31 +175,50 @@
   }
   function addFiles(list, hs) {
     const fs = [...list]; fs.forEach((f, i) => srcs.set(f, { h: hs && hs[i], n: 0 })); if (!fs.length) return; reading += fs.length; const my = gen; drawAll();
-    fs.forEach((f) => { queue = queue.then(() => (my === gen ? readFile(f, my) : null)).catch((e) => { console.warn(e); if (srcs.has(f)) srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }).then(() => { if (my === gen) { reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: info.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: [now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "", outs.length ? `같은 서류 ${outs.length}쪽 뺌` : ""].filter(Boolean).join(", ") }] }); } drawAll(); if (!reading) aiAuto(); } }); });
+    fs.forEach((f) => { queue = queue.then(() => (my === gen ? openFile(f, my) : null)).catch((e) => e || new Error("")).then((e) => { line = line.then(() => { // 파일의 쪽을 모두 넣은 뒤
+      if (my !== gen) return; if (e) { console.warn(e); srcs.get(f).bad = 1; errs.push(`${f.name}: ${e.message || "열지 못했습니다"}`); }
+      reading--; if (!reading) { prog(""); const now = pages.filter((p) => !p.logged); now.forEach((p) => { p.logged = 1; }); if (now.length) Usage.send("add", { name: info.name, rows: [{ cust: [...new Set(now.map((p) => p.name).filter(Boolean))].join(", "), doc: now.filter((p) => !p.isId).length, id: now.filter((p) => p.isId).length, note: [now.some((p) => !p.name) ? `이름 못 읽음 ${now.filter((p) => !p.name).length}쪽` : "", outs.length ? `같은 서류 ${outs.length}쪽 뺌` : ""].filter(Boolean).join(", ") }] }); } drawAll(); if (!reading) aiAuto();
+    }).catch((x) => console.error(x)); }); });
   }
-  async function readFile(f, my) {
-    prog(`${f.name} 여는 중`);
+  // 파일을 차례로 열어 쪽마다 번호를 매기고, 읽기는 S.LANES쪽까지 함께, 화면에 넣기(line)는 넣은 순서대로 하나씩. 한 쪽이 실패해도 나머지 쪽은 넣고 그 파일은 bad로 남김(원본을 지우지 않게)
+  let line = Promise.resolve(), lanes = 0, laneQ = []; const doing = [];
+  const lane = async () => { while (lanes >= S.LANES) await new Promise((ok) => laneQ.push(ok)); lanes++; }, unlane = () => { lanes--; const l = laneQ; laneQ = []; l.forEach((f) => f()); };
+  const say = () => { if (doing.length) prog(`${doing[0]} 읽는 중${reading > 1 ? ` · 남은 파일 ${reading - 1}개` : ""}`); };
+  async function openFile(f, my) {
+    if (!doing.length) prog(`${f.name} 여는 중`);
     for await (const v of S.filePages(f)) {
-      if (my !== gen) return; const lab = v.of > 1 ? `${f.name} ${v.no}/${v.of}쪽` : f.name; prog(`${lab} 읽는 중${reading > 1 ? ` · 남은 파일 ${reading - 1}개` : ""}`); await tick();
-      srcs.get(f).n++; const p = { id: ++seq, from: f, file: lab, rot: 0, quad: null, name: "", date: "", kind: "기타", isId: false };
-      p.src = await S.toBlob(v.canvas, "image/jpeg", 0.93); let u = null;
-      try {
-        if (v.words) { u = S.understand(v.words); const cd = S.findCard(v.canvas); p.cardish = !!cd || u.kind === "신분증"; if (cd && u.kind === "신분증") { p.isId = true; p.quad = cd.quad; } }
-        else {
-          const cd = S.findCard(v.canvas), full = !cd && Math.abs(Math.max(v.canvas.width, v.canvas.height) / Math.min(v.canvas.width, v.canvas.height) - S.CARD) < 0.16 && Math.abs(Math.max(v.canvas.width, v.canvas.height) / Math.min(v.canvas.width, v.canvas.height) - 1.414) > 0.04; p.cardish = !!(cd || full);
-          if (cd || full) { // 카드 모양이 있으면 펴서 신분증인지 읽어 봄
-            const W = v.canvas.width, H = v.canvas.height, q = cd ? cd.quad : W > H ? [[0, 0], [W, 0], [W, H], [0, H]] : [[0, H], [0, 0], [W, 0], [W, H]], c0 = S.warp(v.canvas, q, 1275, 825);
-            let bt = null; for (const r of [0, 180]) { const w = await S.ocr(S.rotate(c0, r)), t = S.understand(w), g = S.good(w) + (t.kind === "신분증" ? 100 : 0); if (!bt || g > bt.g) bt = { r, w, t, g }; if (t.kind === "신분증") break; }
-            const sure = bt.t.kind === "신분증" || /\d{6}-?[1-8][\d*]{3,}/.test(bt.t.text); // 글자로 확인됐거나, 모양이 뚜렷한 카드인데 병원 서류 글자가 없을 때
-            if (bt.t.text.length < 260 && !/영수|처방|진료|금액|합계/.test(bt.t.text) && (sure || (cd && cd.score > 0.85))) { u = { ...bt.t, kind: "신분증", name: S.idName(bt.w) || bt.t.name }; p.isId = true; p.quad = bt.r ? [q[2], q[3], q[0], q[1]] : q; }
-          }
-          if (!p.isId) { const c = S.scaled(v.canvas, Math.min(1, 2400 / Math.max(v.canvas.width, v.canvas.height))); p.rot = await S.upright(c); u = S.understand(await S.ocr(S.tidy(S.rotate(c, p.rot)))); if (u.kind === "신분증") { p.isId = true; p.quad = cd ? cd.quad : null; } }
-        }
-      } catch (e) { console.warn("글자 읽기", e); if (!errs.some((x) => /^글자 읽기/.test(x))) errs.push("글자 읽기 도구를 쓰지 못해 이름과 날짜를 직접 넣어야 합니다"); }
+      if (my !== gen) return; const lab = v.of > 1 ? `${f.name} ${v.no}/${v.of}쪽` : f.name; srcs.get(f).n++;
+      const p = { id: ++seq, from: f, file: lab, rot: 0, quad: null, name: "", date: "", kind: "기타", isId: false }; doing.push(lab); say(); await tick(); await lane();
+      const job = (my === gen ? readPage(p, v, my) : Promise.resolve()).then(() => null, (e) => e || new Error("")).then((e) => { v.canvas.width = 0; unlane(); return e; });
+      line = line.then(async () => {
+        const e = await job; if (my !== gen) { if (p.url) URL.revokeObjectURL(p.url); return; } doing.shift(); say();
+        if (e) { console.warn(e); srcs.get(f).bad = 1; errs.push(`${lab}: ${e.message || "읽지 못했습니다"}`); return drawAll(); }
+        pages.push(p); match(); useCust(p); twins(p); drawAll(); await tick();
+      }).catch((x) => console.error(x));
       if (my !== gen) return;
-      if (u) { if (S.idLike(u.text)) p.cardish = true; p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; p.nums = u.nums; p.birth = S.birthOf(u.text); p.words = !!v.words; p.good = v.words ? 1e6 : u.good || 0; }
-      await finish(p, v.canvas); v.canvas.width = 0; pages.push(p); match(); useCust(p); twins(p); drawAll(); await tick();
     }
+  }
+  const HOSP = /환자|진료|처방|영수|금액|합계|병원|의원/;
+  async function readPage(p, v, my) { // 한 쪽 읽기. 다른 쪽과 함께 돌므로 pages와 화면은 건드리지 않음
+    p.src = await S.toBlob(v.canvas, "image/jpeg", 0.93); let u = null; const off = () => my !== gen;
+    try {
+      if (v.words) { u = S.understand(v.words); const cd = S.findCard(v.canvas); p.cardish = !!cd || u.kind === "신분증"; if (cd && u.kind === "신분증") { p.isId = true; p.quad = cd.quad; } }
+      else {
+        const W = v.canvas.width, H = v.canvas.height, R = Math.max(W, H) / Math.min(W, H), cd = S.findCard(v.canvas), full = !cd && Math.abs(R - S.CARD) < 0.16 && Math.abs(R - 1.414) > 0.04; p.cardish = !!(cd || full);
+        const c = S.scaled(v.canvas, Math.min(1, 2400 / Math.max(W, H))), rot = await S.upright(c); if (off()) return; const b = S.understand(await S.ocr(S.tidy(S.rotate(c, rot)))); c.width = 0; if (off()) return;
+        // 책상 위 종이도 카드 모양으로 보임. 글이 길고 병원 서류 말이 있으면 카드로 다시 읽지 않음(제목은 흐리게 읽힐 수 있어 보지 않음)
+        if ((cd || full) && !(b.text.length >= 120 && b.kind !== "신분증" && HOSP.test(b.text) && !S.idLike(b.text))) { // 카드 모양이 있으면 펴서 신분증인지 읽어 봄
+          const q = cd ? cd.quad : W > H ? [[0, 0], [W, 0], [W, H], [0, H]] : [[0, H], [0, 0], [W, 0], [W, H]], c0 = S.warp(v.canvas, q, 1275, 825);
+          let bt = null; for (const r of [0, 180]) { const w = await S.ocr(S.rotate(c0, r)); if (off()) return; const t = S.understand(w), g = S.good(w) + (t.kind === "신분증" ? 100 : 0); if (!bt || g > bt.g) bt = { r, w, t, g }; if (t.kind === "신분증") break; }
+          const sure = bt.t.kind === "신분증" || /\d{6}-?[1-8][\d*]{3,}/.test(bt.t.text); // 글자로 확인됐거나, 모양이 뚜렷한 카드인데 병원 서류 글자가 없을 때
+          if (bt.t.text.length < 260 && !/영수|처방|진료|금액|합계/.test(bt.t.text) && (sure || (cd && cd.score > 0.85))) { u = { ...bt.t, kind: "신분증", name: S.idName(bt.w) || bt.t.name }; p.isId = true; p.quad = bt.r ? [q[2], q[3], q[0], q[1]] : q; }
+        }
+        if (!p.isId) { p.rot = rot; u = b; if (u.kind === "신분증") { p.isId = true; p.quad = cd ? cd.quad : null; } }
+      }
+    } catch (e) { console.warn("글자 읽기", e); if (!off() && !errs.some((x) => /^글자 읽기/.test(x))) errs.push("글자 읽기 도구를 쓰지 못해 이름과 날짜를 직접 넣어야 합니다"); }
+    if (off()) return;
+    if (u) { if (S.idLike(u.text)) p.cardish = true; p.kind = u.kind; p.name = u.name; p.date = p.isId ? "" : u.date; p.text = u.text; p.nums = u.nums; p.birth = S.birthOf(u.text); p.words = !!v.words; p.good = v.words ? 1e6 : u.good || 0; }
+    await finish(p, v.canvas);
   }
   // 보호자·의사 이름으로 적힌 것이면 환자가 아닐 수 있음 → 사람이 고르게 둠
   const kin = (t, n) => { for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) if (/보호자|대리인|신청인|위임|수임|의사|의료인|주치|담당|원장|대표|약사|예금주|부모|가족/.test(t.slice(Math.max(0, i - 14), i)) || /^.{0,3}(어머니|아버지|모친|부친|배우자|보호자|원장|의사|약사)/.test(t.slice(i + n.length))) return true; return false; };
@@ -334,7 +353,7 @@
     const hb = e.target.closest("[data-hint]"); if (hb) { pages.forEach((p) => { if (!p.name && p.hint === hb.dataset.hint) { p.name = p.hint; p.hand = 1; } }); match(); return drawAll(); } const a = e.target.closest("[data-all]"); if (a) { pages.forEach((p) => { if (!p.name) { p.name = a.dataset.all; p.hand = 1; } }); return drawAll(); } const o = e.target.closest("[data-out],[data-like]"); if (o) return openCmp(+(o.dataset.out || o.dataset.like)); const c = e.target.closest("[data-p]"); if (c) openEd(pages.find((p) => p.id === +c.dataset.p)); });
   $("errs").addEventListener("click", (e) => { const k = e.target.closest("[data-kr]"); if (k) { const l = lost.splice(+k.dataset.kr, 1)[0]; keep(l.job, l); return drawDocs(); } const b = e.target.closest("[data-er]"); if (b) { errs.splice(+b.dataset.er, 1); drawDocs(); } });
   $("clearBtn").addEventListener("click", () => { if (building) return; if (pages.length && !confirm("넣은 서류를 화면에서 모두 비울까요? 원래 파일은 그대로 있습니다")) return; clearDocs(); });
-  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = 0; srcs.clear(); errs = []; reading = 0; cust = last = null; oks.clear(); drawCust(); prog(""); clearDone(); drawAll(); }
+  function clearDocs() { gen++; [...pages, ...outs].forEach((p) => URL.revokeObjectURL(p.url)); pages.length = outs.length = doing.length = 0; srcs.clear(); errs = []; reading = 0; cust = last = null; oks.clear(); drawCust(); prog(""); clearDone(); drawAll(); }
   // 끌어서 옮기기(고객·날짜·순서) + 파일 끌어다 놓기
   let dragP = null; const hasF = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
   S3.addEventListener("dragstart", (e) => { const c = e.target.closest("[data-p]"); if (!c) return; dragP = pages.find((p) => p.id === +c.dataset.p); c.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
