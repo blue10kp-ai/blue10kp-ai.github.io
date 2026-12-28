@@ -2,9 +2,10 @@
 // 화면 파일(html)은 항상 네트워크 먼저 → 새 버전이 바로 보임. 오프라인이면 마지막 저장본.
 // 다른 주소(PDF·글자 읽기 도구)는 가로채지 않음. 고객 서류는 저장하지 않음.
 const C = 'easyclaim-html-v21';
+const MINE = 'easyclaim-'; // 같은 주소의 다른 앱(신한FC 등) 저장본은 지우지 않음
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== C) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith(MINE) && k !== C) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener('fetch', (e) => {
