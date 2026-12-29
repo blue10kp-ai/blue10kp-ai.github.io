@@ -376,7 +376,8 @@
     else { b = cs.length ? cs.map(([n, d]) => `${n} ${fp + d.length}쪽`).join(", ") : `${cust ? cust.name + " " : ""}청구서 ${fp}쪽`; s = [l.length ? `${l.join("·")} 청구서 ${fp}쪽${hasBox() ? "" : "(박스 없음)"}` : cn ? "" : "서류만 정리", cn ? `넣은 청구서 ${cn}쪽` : "", cs.some(([, d]) => d.some((p) => p.isId)) ? "신분증" : "", pages.some((p) => !p.isId && !isCl(p)) ? "날짜순 서류" : ""].filter(Boolean).join(", "); if (cs.length > 1) s = "고객마다 " + s; if (outs.length) s += `. 같은 서류 ${outs.length}쪽은 뺌`; if (likes().length) s += `. 비슷한 서류 ${likes().length}쌍은 확인해 주세요`; }
     if (smpOn.size && ok && (l.length || pages.length)) s += `. 샘플 청구서 ${smpOn.size}개는 그대로 내려받음`;
     if (reading) { b = "서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; } else if (aiing) { b = aiTap ? "화면을 한 번 눌러 주세요" : "AI가 서류를 읽는 중입니다"; s = "다 읽으면 시작할 수 있습니다"; }
-    $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; if (!building) { $("start").disabled = !ok; $("start").textContent = "시작"; } drawSteps();
+    const re = isMade(); if (re) { b = "모두 내려받았습니다"; s = "내용을 바꾸면 [시작]으로 돌아옵니다"; }
+    $("sum").innerHTML = `<b>${esc(b)}</b><span>${esc(s)}</span>`; $("anew").hidden = !re; if (!building) { $("start").disabled = !ok && !re; $("start").textContent = re ? "다시 다운" : "시작"; } drawSteps();
   }
   const drawAll = () => { drawDocs(); drawSum(); };
   const S3 = $("groups"), unOf = (t) => { const d = t.closest(".un"); return d && pages.find((p) => p.id === +d.dataset.u); };
@@ -581,8 +582,22 @@
     }
   }; $("cuNo").addEventListener("click", () => setCust(null)); drawCust();
   const safe = (s) => s.replace(/[\\/:*?"<>|]/g, "").trim();
+  // 다 만든 뒤 바뀐 것이 없으면 [시작]은 [다시 다운](만든 파일을 그대로 다시 저장. 기록과 보관은 늘지 않음)이 되고 [다시 청구]가 나옴
+  function snap() { return JSON.stringify([ordered(), [...smpOn], pages.map((p) => [p.id, p.name, p.date, p.kind, p.co, p.isId, p.rot, p.quad, p.ord]), outs.length, info.name, info.phone, set.nobox]); }
+  function isMade() { return !building && !reading && !aiing && !!made.snap && made.snap === snap(); }
+  const down = async (l) => { for (const m of l) { const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (l.length > 1) await new Promise((r) => setTimeout(r, 350)); } };
+  async function redown() {
+    const l = made, all = l.concat(l.smp || []), bt = $("start"); if (l.re) return; l.re = 1; bt.disabled = true; let dir = null, was = 0, n = 0; const rest = [], used = [];
+    try { try { dir = await Folder.allowed(); } catch (e) { console.warn(e); }
+      for (const m of all) { if (!dir) { rest.push(m); continue; } try { if (await Folder.same(dir, m.name, m.blob).catch(() => false)) { was++; continue; } const nm = await Folder.freeName(dir, m.name, used); used.push(nm); await Folder.write(dir, nm, m.blob); if (!(await Folder.same(dir, nm, m.blob))) throw new Error("저장된 파일이 다름"); n++; } catch (e) { console.warn(e); rest.push(m); } }
+      if (made === l) { await down(rest); toast([n ? `${n}개를 '${dir.name}' 폴더에 다시 저장했습니다` : "", was ? `${was}개는 '${dir.name}' 폴더에 그대로 있습니다` : "", rest.length ? `${rest.length}개를 다운로드 폴더에 다시 저장했습니다` : ""].filter(Boolean).join(". ")); }
+    } finally { l.re = 0; drawSum(); }
+  }
+  $("anew").addEventListener("click", () => { // 처음부터: 고객, 보험사, 샘플, 서류를 비움. 내 정보와 고정은 그대로. 보관은 뒤에서 이어짐
+    if (building || made.re) return; if ($("kpD") && !confirm("아직 지우지 않은 원본 파일이 있습니다. 넘어가면 이 화면에서는 지울 수 없습니다.\n\n다시 청구할까요?")) return; picked.clear(); madeSig = ""; clearDocs(); drawCos(); drawSum(); scrollTo({ top: 0 });
+  });
   $("start").addEventListener("click", async () => {
-    if (building || reading || aiing) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
+    if (isMade()) return redown(); if (building || reading || aiing) return; const mailTo = set.mail ? $("emTo").value.trim() || window.__email : ""; if (mailTo && !mailOk(mailTo)) { $("emTo").focus(); return toast("이메일 주소를 확인해 주세요"); }
     const cos = ordered(), cs = customers(), jobs = cs.length ? cs : cos.length ? [[cust ? cust.name : "", []]] : [], smps = (smpL || []).filter((f) => smpOn.has(f.id)), d = new Date(), sig = JSON.stringify([smps.map((f) => f.id), cos, jobs.map(([n, l]) => [n, l.map((p) => [p.id, p.date, p.kind, p.co, p.isId, p.rot, p.quad, p.ord])]), info.name, info.phone, set.nobox]), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`, bt = $("start");
     if (sig === madeSig && !confirm("바뀐 내용 없이 이미 PDF를 만들었습니다. 한 번 더 만들면 파일과 기록이 하나씩 더 생깁니다.\n\n또 만들까요?")) return;
     building = true; bt.disabled = true; bt.textContent = "처리중"; const step = (t) => { const d = $("sum").querySelector("span"); if (d) d.textContent = t; }; clearDone(); const src = srcOf(jobs.map((j) => j[0])); const bad = [], job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); let began = false;
@@ -596,14 +611,14 @@
       if (jobs.length) Usage.send("done", { job, name: info.name, rows: jobs.map((j, i) => row(j, made[i].name)) });
       made.smp = []; for (const f of sf) made.smp.push({ name: dir ? await Folder.freeName(dir, f.name, used) : f.name, blob: f, url: URL.createObjectURL(f) }); const all = made.concat(made.smp); // 샘플은 받은 파일 그대로 저장만 함
       let inDir = 0; if (dir) for (const m of all) { try { await Folder.write(dir, m.name, m.blob); if (!(await Folder.same(dir, m.name, m.blob))) throw new Error("저장된 파일이 다름"); m.saved = 1; inDir++; } catch (e) { console.warn(e); } }
-      for (const m of all) { if (m.saved) continue; const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.append(a); a.click(); a.remove(); if (all.length > 1) await new Promise((r) => setTimeout(r, 350)); }
+      await down(all.filter((m) => !m.saved));
       made.job = job; made.dir = dir; made.src = src; made.mail = mailTo; $("emTo").value = ""; made.del = set.wipe && made.src.length > 0; if (jobs.length) keep(job, made); else made.say = "모두 끝났습니다";
       let blocked = 0; if (!mailTo) for (const m of made) { let w = null; try { w = window.open(m.url, "_blank"); } catch (e) { /* 막힘 */ } if (!w) blocked++; }
       madeSig = sig; cos.forEach((c) => { set.use[c] = (set.use[c] || 0) + 1; }); save(); drawCos();
       $("done").innerHTML = `<p>${inDir ? `${inDir}개를 '${esc(dir.name)}' 폴더에` : ""}${inDir && inDir < all.length ? ", " : ""}${inDir < all.length ? `${all.length - inDir}개를 다운로드 폴더에` : ""} 저장했습니다${blocked ? `. 브라우저가 새 탭 ${blocked}개를 막았습니다. 주소창 오른쪽의 팝업 표시에서 '항상 허용'을 고르면 다음부터 모두 열립니다` : ""}</p>${made.map((m, i) => `<div><span>${esc(m.name)}${m.docs ? `<small>${esc(m.treat || "치료 내용을 읽지 못했습니다")}</small>` : ""}</span><button type="button" class="b" data-o="${i}">열기</button>${MAIL ? `<button type="button" class="b" data-m="${i}">이메일로</button>` : ""}</div>`).join("")}${made.smp.map((m, i) => `<div><span>${esc(m.name)}<small>샘플 청구서 그대로</small></span><button type="button" class="b" data-so="${i}">열기</button></div>`).join("")}${`<p id="kp">${esc(made.say || "")}</p>` + (made.some((m) => m.id) ? "<p>신분증을 8.5 × 5.5cm로 인쇄하려면 인쇄 창에서 크기를 '실제 크기'(100%)로 고르세요</p>" : "")}`; $("done").hidden = false; if (jobs.length && !made.busy) keep(job, made);
-      last = who && { ...who, all: !cs.length, ids: jobs.filter(([n, l]) => mine(n, l)).flatMap(([, l]) => l.map((p) => p.id)) }; cust = null; pages.forEach((p) => { delete p.byCust; }); drawCust(); // 다음에 넣는 서류가 앞 고객으로 들어가지 않게 고른 고객을 풂
+      last = who && { ...who, all: !cs.length, ids: jobs.filter(([n, l]) => mine(n, l)).flatMap(([, l]) => l.map((p) => p.id)) }; cust = null; pages.forEach((p) => { delete p.byCust; }); drawCust(); made.ok = 1; // 다음에 넣는 서류가 앞 고객으로 들어가지 않게 고른 고객을 풂
     } catch (e) { console.warn(e); if (began) Usage.send("fail", { job, name: info.name, rows: jobs.map((j) => row(j, String(e.message || "오류").slice(0, 100))) }); errs.push(e.message || "PDF를 만들지 못했습니다"); toast(e.message || "PDF를 만들지 못했습니다"); }
-    building = false; drawAll();
+    building = false; if (made.ok) made.snap = snap(); drawAll();
   });
   $("done").addEventListener("click", (e) => { const b = e.target.closest("[data-o]"); if (b) window.open(made[+b.dataset.o].url, "_blank"); const so = e.target.closest("[data-so]"); if (so) window.open(made.smp[+so.dataset.so].url, "_blank"); const m = e.target.closest("[data-m]"); if (m) openMail(made, +m.dataset.m); });
 
