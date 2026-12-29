@@ -78,3 +78,19 @@ html{scrollbar-gutter:stable;scroll-padding:64px 0 112px}html:has(dialog[open]){
 h2 .h3l .b{margin-left:4px;color:var(--t1)}h2 .h3l .b+.b{margin-left:-4px}h2{min-height:32px}.team .go{gap:12px}.team .go .em{margin-right:12px}
 .tl{display:flex;align-items:center;gap:12px}.as{height:32px;max-width:150px;padding:0 8px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:8px;background:var(--surface);vertical-align:top}.as:hover{border-color:var(--line2)}.as.on{border-color:var(--warn);color:var(--warn)}.as option{background:var(--surface);color:var(--t1)}
 td input.cb{width:18px;height:18px;margin:0;display:block;accent-color:var(--accent)}
+.ic .moon{display:none}:root[data-theme="light"] .ic .sun{display:none}:root[data-theme="light"] .ic .moon{display:block}
+:root[data-theme="light"]{color-scheme:light;--bg:#F3F4F7;--surface:#FFFFFF;--raised:#E7EAEF;--line:rgba(20,30,50,.12);--line2:rgba(20,30,50,.34);--t1:#151A22;--t2:#454D5A;--t3:#5C6472;--accent:#1F4E8C;--accent-ink:#FFFFFF;--accent-weak:rgba(31,78,140,.10);--accent-line:rgba(31,78,140,.45);--ok:#17693B;--warn:#8F5200;--bad:#B23224}
+:root[data-theme="light"] :is(.c,.ck) input:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8'%3E%3Cpath d='M2.5 6.2 5 8.7 9.6 3.6'/%3E%3C/svg%3E")}
+:root[data-theme="light"] mark{background:rgba(143,82,0,.12)}
+:root[data-theme="light"] #pxC{background:#E9EFF8}
+:root[data-theme="light"] footer{box-shadow:0 8px 24px rgba(20,30,50,.14)}
+:root[data-theme="light"] .stage polygon{fill:rgba(31,78,140,.12)}
+:root[data-theme="light"] .stage circle{stroke:#FFFFFF}
+:root[data-theme="light"] dialog::backdrop{background:rgba(10,15,25,.45)}
+:where(:root[data-theme="light"]) :is(.inp,.dp-face)::placeholder{color:var(--t3);opacity:1}
+:root[data-theme="light"] :is(.me,.em,#mail) .inp::placeholder{opacity:1}
+:root[data-theme="light"] .th{outline-color:var(--line2)}
+:root[data-theme="light"] .card:hover .th{outline-color:var(--t2)}
+:root[data-theme="light"] :is(.stage,.ci){background:var(--raised)}
+:root[data-theme="light"]:has(dialog[open]){background:#8A8D93}
+:root[data-theme="light"] .ci img{outline:1px solid var(--line2);outline-offset:-1px}
