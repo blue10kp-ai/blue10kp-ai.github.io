@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 화면 그리기 전에 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("chacha.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#ffffff":"#171B22")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="70">
+<meta name="app-version" content="71">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -38,10 +38,10 @@
 }
 :root[data-theme="light"]{
   color-scheme:light;
-  --bg:#F4F5F7;--surface:#FFFFFF;--raised:#F0F2F5;--line:rgba(20,30,50,.10);
-  --t1:#151A22;--t2:#4B5361;--t3:#6B7382;
-  --accent:#1F4E8C;--accent-ink:#FFFFFF;--accent-weak:rgba(31,78,140,.08);
-  --ok:#1D7A46;--warn:#A8620B;--bad:#C0392B
+  --bg:#F3F4F7;--surface:#FFFFFF;--raised:#E7EAEF;--line:rgba(20,30,50,.12);
+  --t1:#151A22;--t2:#454D5A;--t3:#5C6472;
+  --accent:#1F4E8C;--accent-ink:#FFFFFF;--accent-weak:rgba(31,78,140,.10);
+  --ok:#17693B;--warn:#8F5200;--bad:#B23224;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{overscroll-behavior-y:none}
@@ -109,7 +109,10 @@ header{position:sticky;top:0;z-index:5;background:var(--surface);color:var(--t1)
 /* 버튼: 작은 윤곽 버튼, 주요 버튼은 강조색 테두리·글자 */
 .btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:30px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--t2);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;transition:background-color var(--t-fast) var(--ease)}
 .btn:active{background:var(--raised)}
-.btn.pri{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:active{background:var(--accent);opacity:.85}
+.btn.pri:disabled{background:var(--raised);border-color:var(--line);color:var(--t3);opacity:1}
+.login .btn.pri{background:var(--surface);color:var(--accent)}
 .btn.sm{height:24px;padding:0 9px;font-size:12px;font-weight:700;color:var(--accent)}
 .btn.dng{color:var(--bad)}
 .btn:disabled{opacity:.4}
@@ -199,6 +202,12 @@ header small+.hbtn{margin-left:8px}
 .embed .login{margin-top:22vh}
 :where(button:not(:disabled),a[href],[role="button"],[onclick],[data-act]:not(.modal),summary,select:not(:disabled),label:has(> input[type="checkbox"],> input[type="radio"]),input[type="checkbox"]:not(:disabled),input[type="radio"]:not(:disabled),input[type="file"],input[type="date"]:not(:disabled)){cursor:pointer}
 :where(button:disabled,select:disabled){cursor:default}
+/* 박아 둔 색을 라이트에서만 바꿈. 다크 값은 원래 줄에 그대로 둠 */
+:root[data-theme="light"] .btn.sm.pinbtn{color:var(--ok);border-color:var(--ok)}
+:root[data-theme="light"] .btn.sm.pinbtn.on{color:var(--ok);background:rgba(23,105,59,.12)}
+:root[data-theme="light"] .btn.sm.delbtn{color:var(--bad);border-color:var(--bad)}
+:root[data-theme="light"] #logoutBtn{color:var(--bad)}
+:root[data-theme="light"] .cmap .leaflet-control-attribution{opacity:1}
 </style>
 </head>
 <body>
