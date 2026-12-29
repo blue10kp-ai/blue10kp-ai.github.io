@@ -63,6 +63,10 @@
   $("gBtn").addEventListener("click", () => login(false)); $("gOther").addEventListener("click", () => login(true));
   $("who").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 보험사가 사라집니다. 모든 앱에서 로그아웃할까요?")) return; } else if (!confirm("모든 앱에서 로그아웃됩니다")) return; window.__leave = true; put(G, null); shut(); });
   // 새로고침: 화면을 다시 엶. 넣은 것이 있으면 한 번만 물어봄(__leave로 창 닫기 경고가 또 뜨지 않게)
+  // 앱 설치: 브라우저가 주는 설치 창을 잡아 두었다가 누르면 엶. 설치된 앱 창에서는 숨김. 설치 창을 안 주면(이미 설치했거나 다른 브라우저) 방법을 알림
+  let inst = null; $("inB").hidden = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst = e; }); addEventListener("appinstalled", () => { inst = null; $("inB").hidden = true; });
+  $("inB").addEventListener("click", () => { if (!inst) return window.__toast && window.__toast("이미 설치했으면 바탕 화면이나 시작 메뉴에서 열어 주세요. 아니면 크롬이나 엣지의 주소창 오른쪽 설치 아이콘을 눌러 주세요"); const e = inst; inst = null; e.prompt(); });
   $("reB").addEventListener("click", () => { if (window.__busy && window.__busy()) { if (!confirm("넣은 서류와 고른 것이 사라집니다. 저장하는 중인 것도 멈춥니다. 새로고침할까요?")) return; window.__leave = true; } location.reload(); });
   // 사용 기록: 시작은 바로 적혀야 진행하고, 결과는 못 보내면 이 PC에 잠깐 두었다가 다시 보냄
   const Q = "easyclaim.queue"; let sending = false;
