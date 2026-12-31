@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("teamcook.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#f4f4f5":"#141415")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="150">
+<meta name="app-version" content="151">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -230,7 +230,7 @@ a.btn{text-decoration:none}
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
-const VER="1.5.0"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
+const VER="1.5.1"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
 const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (소문자로, 여러 개면 쉼표로 추가)
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive"; // PC 세션들이 쓴 파일을 읽어야 해서 drive (차차차·신한FC와 같은 권한)
@@ -601,6 +601,8 @@ async function readTeam(force){ // 바뀐 때만 다시 받음
 async function loadTeam(force){const g=gen;try{const t=await readTeam(force);if(t&&g===gen){team=t;if(teamEdit)syncTeam()}}catch(e){if(e.message==="GOOGLE_AUTH")throw e}}
 const pwOf=id=>{const p=people().find(x=>x.id===id);if(!p||!team)return"";const m=team.find(x=>x.name===p.name);return m?m.pw:""};
 const noOf=id=>{const p=people().find(x=>x.id===id);if(!p||!team)return"";const m=team.find(x=>x.name===p.name);return m?m.no:""};
+// 설정의 사람별 업무는 사번순 (2026-12-31 사용자 지시). 사번을 모르면 맨 뒤에 작업목록 순서대로
+const byNo=()=>people().map((p,i)=>({p,i,n:/^\d+$/.test(noOf(p.id).trim())?+noOf(p.id):Infinity})).sort((a,b)=>a.n===b.n?a.i-b.i:a.n-b.n).map(x=>x.p);
 function teamList(){
   return people().map(p=>{const m=(team||[]).find(x=>x.name===p.name);return{name:p.name,role:pRole(p.id),has:!!m,no:m?m.no:"",pw:m?m.pw:""}});
 }
@@ -695,7 +697,7 @@ function settingsSheet(){
   sheet(`<h3>설정</h3>
    <label class="opt"><input type="checkbox" id="optDark"${dark?" checked":""}${window.__forceTheme?" disabled":""}>다크 모드</label>
    <div class="jobs"><div class="jh"><span>사람별 업무</span>${JOBS.map(j=>`<span>${j[1]}</span>`).join("")}</div>
-    ${people().map(p=>`<div class="jr"><span>${pNameH(p.id)}</span>${JOBS.map(j=>`<label><input type="checkbox" data-job="${esc(p.id)}|${j[0]}"${jobOn(p.id,j[0])?" checked":""} aria-label="${esc(p.name)} ${j[1]} 업데이트"></label>`).join("")}</div>`).join("")}
+    ${byNo().map(p=>`<div class="jr"><span>${pNameH(p.id)}</span>${JOBS.map(j=>`<label><input type="checkbox" data-job="${esc(p.id)}|${j[0]}"${jobOn(p.id,j[0])?" checked":""} aria-label="${esc(p.name)} ${j[1]} 업데이트"></label>`).join("")}</div>`).join("")}
     <div class="small muted" id="jobMsg" style="margin-top:4px">체크된 사람만 주소록 업데이트·밸류업DB 업데이트를 해요</div></div>
    <div class="opt"><span style="flex:1">마지막으로 읽은 시각 ${lastRead?hm(lastRead):"–"}</span><button class="btn sec sm" data-act="reload">${I("refresh",14)}새로 읽기</button></div>
    ${EMBED||isStandalone()?"":`<div class="opt"><span style="flex:1" class="t2 small">홈 화면에 추가하면 앱처럼 열려요. 안드로이드 크롬은 메뉴의 '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'</span>${deferredInstall?`<button class="btn sec sm" data-act="install">앱 설치</button>`:""}</div>`}
@@ -707,7 +709,7 @@ function settingsSheet(){
     <h4>팀원정보</h4><p>위 바의 사람 아이콘을 누르면 팀원 이름·사번·SOL 비번이 보여요. 칸을 눌러 바로 고치고 [저장]을 누르면 팀 폴더의 팀원 파일에 고친 칸만 저장돼요. 그 칸이 다른 곳에서 먼저 바뀌었으면 덮지 않고 알려 줘요. 저장하기 전에 로그인이 만료되면, 같은 계정으로 다시 로그인했을 때 고치던 내용이 이어져요. 할 일 목록의 담당 묶음 제목에서 이름 오른쪽에 사번(주황 글씨)과 SOL 비번(파란 글씨)이 보여요.</p>
     <h4>조회 끝 · 뒤에서 진행 중</h4><p>로그인해서 조회만 끝나면 그 일은 주황 반쪽 표시(조회 끝 · 반영 중)가 되고, 그 사람 줄에 "로그인 끝 · 반영 N"이 보여요. 로그인 몫이 끝난 사람은 끝난 것으로 봐서 접혀요. 세션이 뒤에서 하고 있는 일은 날짜 카드 밑 "뒤에서 진행 중"에 한 줄씩(누구 · 무슨 일 · 세션 · 시작 시각) 보이고, 끝나면 사라져요. 10분 넘게 소식이 없으면 빨갛게 바뀌어요. 하는 중인 일은 주황으로 천천히 깜빡이고, 끝나면 초록 체크로 바뀌어요.</p>
     <h4>담당 묶음 접기</h4><p>할 일을 다 끝낸 사람은 저절로 접히고, 지금 일을 하는 사람(로그인 기다리는 사람과 진행 중인 사람)은 모두 펼쳐져요. 두 사람 일을 동시에 하면 둘 다 펼쳐지고, 하는 사람이 없으면 아직 안 끝난 첫 사람이 펼쳐져요. 위의 막대와 아래 할 일 목록은 같은 로그인 차례 순이에요. 이름 줄을 누르면 직접 접고 펼 수 있어요.</p>
-    <h4>사람별 업무</h4><p>설정의 사람별 업무에서 주소록·밸류업DB 칸을 체크한 사람만 그 업데이트를 해요. 주소록을 끄면 그 사람의 "주소록 업데이트 목록" 일이 빠지고, 밸류업DB를 끄면 조회 일 이름에서 DB가 빠져요. 누르면 바로 작업목록에 저장돼요.</p>
+    <h4>사람별 업무</h4><p>설정의 사람별 업무에서 주소록·밸류업DB 칸을 체크한 사람만 그 업데이트를 해요. 주소록을 끄면 그 사람의 "주소록 업데이트 목록" 일이 빠지고, 밸류업DB를 끄면 조회 일 이름에서 DB가 빠져요. 누르면 바로 작업목록에 저장돼요. 이름은 사번순이에요.</p>
     <h4>다른 날 보기</h4><p>위의 요일 줄에서 날짜를 누르면 그날로 가요. 휴대폰에서는 화면을 옆으로 밀면 하루씩 움직이고, 밀어서 다른 주로도 갈 수 있어요. [오늘로]를 누르면 오늘로 돌아와요. 한 주는 일요일부터예요.</p>
     <h4>새로 읽기</h4><p>화면이 열려 있으면 1분마다 새로 읽어요. 앱으로 돌아올 때도 다시 읽어요. 읽지 못한 날은 "진행 기록을 읽지 못했어요"라고 보여요. 바로 읽으려면 위 바의 둥근 화살표(새로고침)를 누르세요. 읽는 동안 화살표가 돌아요. 앱이 새로 배포되면 저절로 새 화면으로 바뀌어요(다시 볼 때·10분마다).</p>
     <h4>로그인</h4><p>한 번 로그인하면 다른 앱(신한FC·차차차 등)도 함께 열려요. 로그아웃하면 모든 앱에서 로그아웃돼요. 매일 오전 6시가 지나면 모든 앱이 저절로 로그아웃되고, 다음 로그인 때 계정 고르기 창이 떠요.</p>
