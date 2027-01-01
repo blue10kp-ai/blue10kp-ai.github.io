@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>문서</title>
+<link rel="stylesheet" href="docs.css?v=1">
+</head>
+<body>
+<header class="top"><div class="top-row"><h1 id="title">문서</h1><a class="top-btn" id="openDrive" target="_blank" rel="noopener" hidden>드라이브에서 열기</a><button type="button" class="top-btn" id="close" hidden>닫기</button><button type="button" class="top-btn" id="logout" hidden>로그아웃</button></div></header>
+<main class="wrap" id="list">
+  <section class="part">
+    <div class="part-head"><h2>공개 문서</h2><span class="note">누구나 읽습니다</span></div>
+    <div class="card">
+      <!-- 공개 문서를 더하려면 아래 한 줄을 복사해 주소, 제목, 설명을 바꾼다 -->
+      <a class="doc" href="shlife-guide/"><span><b>신한FC 사용 설명서</b><small>팀에서 쓰는 앱의 화면별 사용법</small></span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    </div>
+  </section>
+  <section class="part">
+    <div class="part-head"><h2>제한 문서</h2><span class="note">허용된 구글 계정만 읽습니다</span></div>
+    <div id="spaces"></div>
+    <div class="card gate" id="gate"><p class="note" id="why" role="status">허용된 구글 계정으로 로그인하면 목록이 나옵니다.</p><button type="button" class="main-btn" id="login">Google 계정으로 로그인</button></div>
+  </section>
+</main>
+<script src="docs.js?v=1" defer></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body>
+</html>

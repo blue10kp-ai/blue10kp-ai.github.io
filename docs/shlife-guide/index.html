@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<!-- 누구나 보는 글이다. 고객과 팀원 정보, 권한, 파일 위치, 관리자 기능은 적지 않는다.
+     항목 하나가 <details> 하나다. data-also에는 찾기에만 쓰는 낱말을 적는다. 앱이 바뀌면 그 항목과 아래 "기준" 날짜를 고친다 -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>신한FC 사용 설명서</title>
+<link rel="stylesheet" href="../docs.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="top-row"><h1>신한FC 사용 설명서</h1><a class="top-btn" href="../">문서 목록</a></div>
+  <label class="find"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="find" autocomplete="off" placeholder="설명 찾기" aria-label="설명 찾기"></label>
+</header>
+<main class="wrap guide">
+  <p class="note">팀에서 직접 만들어 쓰는 앱의 설명서입니다. 신한라이프의 공식 문서가 아닙니다. 2027년 1월 2일 기준입니다.</p>
+  <section class="group" id="start">
+    <h2>시작하기</h2>
+    <div class="card">
+      <details data-also="구글 계정 승인 권한">
+        <summary><span>앱 열고 로그인하기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>크롬이나 사파리에서 앱을 열고 구글 계정으로 로그인합니다. 승인된 계정만 들어갑니다.</li>
+          <li>승인되지 않았다는 안내가 나오면 팀장에게 말씀해 주세요. 계정을 잘못 골랐으면 <b>[다른 계정으로 로그인]</b>을 누릅니다.</li>
+          <li>구글 창에 권한 체크 칸이 나오면 모두 체크해 주세요. 빠진 권한이 있으면 <b>[구글 연결 (권한 추가)]</b>를 한 번 더 누릅니다.</li>
+        </ul>
+      </details>
+      <details data-also="다시 연결 로그아웃 6시">
+        <summary><span>로그인이 끊겼을 때</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>로그인은 한 시간쯤 이어집니다. 끊기면 <b>[다시 연결]</b>을 한 번 누릅니다.</li>
+          <li>매일 오전 6시가 지나면 로그아웃되고, 다음 로그인 때 구글 계정을 고릅니다.</li>
+          <li>오른쪽 위 전원 단추가 로그아웃입니다. 누르면 같은 로그인을 쓰는 다른 앱도 함께 로그아웃됩니다.</li>
+          <li>폰을 여럿이 쓰면 다 쓴 뒤 꼭 로그아웃해 주세요. 이 폰에 둔 자료가 지워집니다.</li>
+        </ul>
+      </details>
+      <details data-also="홈 화면 아이폰 안드로이드">
+        <summary><span>폰에 앱으로 설치하기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>안드로이드 크롬은 설정 화면의 <b>[앱 설치]</b>를 누릅니다. 단추가 없으면 브라우저 메뉴에서 앱 설치를 고릅니다.</li>
+          <li>아이폰 사파리는 공유를 누르고 홈 화면에 추가를 고릅니다.</li>
+        </ul>
+      </details>
+      <details data-also="업데이트 당겨서">
+        <summary><span>새로고침과 새 버전</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>화면 맨 위에서 아래로 당겼다 놓으면 새로고침됩니다. 오른쪽 위 새로고침 단추도 같습니다.</li>
+          <li>새 버전이 나오면 저절로 바뀌고 보던 화면으로 돌아옵니다. 글을 쓰거나 고치는 중이면 끝날 때까지 기다립니다.</li>
+        </ul>
+      </details>
+      <details data-also="인터넷 끊김 되돌리기">
+        <summary><span>저장되는 방식</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>고객 정보와 상담기록은 폰에 먼저 저장하고 구글 드라이브에는 뒤에서 올립니다.</li>
+          <li>인터넷이 끊기거나 앱을 닫아도 다음에 열 때 이어서 올립니다.</li>
+          <li>다른 곳에서 같은 칸을 먼저 고쳤으면 덮어쓰지 않고 알려 드립니다.</li>
+          <li>목록에서 고객을 옮기면 잠깐 <b>[되돌리기]</b>가 나옵니다.</li>
+        </ul>
+      </details>
+      <details data-also="PC 아이패드 폴드">
+        <summary><span>폰과 넓은 화면</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>화면 폭에 맞춰 모양이 저절로 바뀝니다. 넓은 화면에서는 고객 목록이 왼쪽에 남고, 세일즈 목록은 표로 나옵니다.</li>
+          <li>위쪽 새로고침 옆의 화면 단추로 직접 바꿀 수 있고, 고른 모양은 그 기기에 기억됩니다.</li>
+          <li>전화, 문자, 가입설계동의는 폰에서 씁니다. PC에서는 눌리지 않습니다.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <section class="group" id="dash">
+    <h2>대시보드</h2>
+    <div class="card">
+      <details data-also="건수 CMIP CANP 월납 환산">
+        <summary><span>이달 실적</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>이번 달 건수, CMIP(월납환산보험료), CANP를 봅니다.</li>
+          <li>이번 달 청약에서 철회와 거절을 빼고, 여러 사람이 나눈 계약은 기여율만큼 더합니다.</li>
+          <li>회사 정산과 조금 다를 수 있습니다.</li>
+        </ul>
+      </details>
+      <details data-also="지난달 이번달">
+        <summary><span>청약상태</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>이번 달과 지난달 청약이 어떤 상태인지 최근 순서로 봅니다.</li>
+        </ul>
+      </details>
+      <details data-also="진도 막대">
+        <summary><span>이달목표 이행 점수</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>이달목표 고객 가운데 얼마나 진행했는지를 100점으로 보여 줍니다.</li>
+          <li>이관은 통화, 따행은 쿠폰발송, DB는 AP까지 하면 한 것으로 셉니다.</li>
+          <li>그 아래에 계약진행 인원이 단계별로 나옵니다.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <section class="group" id="schedule">
+    <h2>일정</h2>
+    <div class="card">
+      <details data-also="Today Week Month 시간표">
+        <summary><span>하루, 주, 달로 보기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>위의 Today, Week, Month로 바꾸고, 화면을 좌우로 밀면 앞뒤 날짜로 넘어갑니다.</li>
+          <li>Today는 시간표입니다. 영업 일정은 왼쪽, 비영업 일정은 오른쪽에 나옵니다.</li>
+          <li>두 손가락을 위아래로 벌리면 시간 폭이 늘어나 겹친 글씨가 잘 보입니다.</li>
+          <li>보일 캘린더는 설정에서 고릅니다.</li>
+        </ul>
+      </details>
+      <details data-also="추가 등록 장소">
+        <summary><span>일정 넣기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>오른쪽 위 추가 단추를 누르고 <b>[일정]</b>을 고릅니다. 제목, 캘린더, 날짜, 시간, 장소를 넣습니다.</li>
+          <li>시간표 왼쪽의 시간 줄을 누르면 그 시각으로 바로 넣을 수 있습니다.</li>
+          <li>날짜 칸을 누르면 달력이 뜹니다.</li>
+        </ul>
+      </details>
+      <details data-also="마이크 음성">
+        <summary><span>말로 일정 넣기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>오른쪽 아래 둥근 마이크를 누르고 말한 뒤 <b>[완료]</b>를 누릅니다. 말하다 쉬어도 끝나지 않습니다.</li>
+          <li>예: "홍길동 AP, 목요일 12시, 순천 카페"</li>
+          <li>확인 카드에서 고칠 것을 고치고 <b>[일정 넣기]</b>를 눌러야 캘린더에 들어갑니다.</li>
+          <li>1분 동안 말이 없거나 화면을 끄면 저절로 끝납니다.</li>
+        </ul>
+      </details>
+      <details data-also="수정 삭제 종일">
+        <summary><span>일정 고치기와 지우기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>시간표에서 일정을 누르면 카드 창이 열립니다. 일정 칸을 한 번 더 누르면 <b>[수정]</b>과 <b>[삭제]</b>가 나옵니다.</li>
+          <li><b>[수정]</b>에서 종일을 체크하거나 풀어 종일 일정과 시간 일정을 서로 바꿉니다.</li>
+          <li>카드 창은 바깥을 누르면 닫힙니다.</li>
+        </ul>
+      </details>
+      <details data-also="선택 무시 동명이인 미팅장소">
+        <summary><span>일정과 고객 잇기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>제목에 등록된 고객 이름이 있으면 고객 카드가 붙습니다.</li>
+          <li>같은 이름이 여럿이면 <b>[선택]</b>으로 고르고, 상관없는 고객이면 <b>[무시]</b>를 누릅니다. <b>[다시 선택]</b>으로 바꿀 수 있습니다.</li>
+          <li>고객을 고르면 미팅장소가 일정 장소에 들어갑니다. 미팅장소가 없으면 주소가 들어갑니다. 이미 적어 둔 장소는 바꾸지 않습니다.</li>
+        </ul>
+      </details>
+      <details data-also="비영업 거리">
+        <summary><span>영업 일정과 이동 시간</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>카드의 <b>[영업]</b>이나 <b>[비영업]</b>을 누르면 서로 바뀝니다. 단추 글자는 지금 상태입니다.</li>
+          <li>영업 일정 사이에는 이동 거리와 시간이 나옵니다. 이동 시간이 모자라면 경고 표시가 붙습니다.</li>
+          <li>Today 맨 아래의 오늘 동선에서 하루 길을 지도로 봅니다.</li>
+        </ul>
+      </details>
+      <details data-also="GO 테슬라 내비 지도">
+        <summary><span>길찾기와 차로 주소 보내기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>장소 옆 <b>[지도]</b>를 누르면 지도가 열립니다.</li>
+          <li><b>[GO]</b>를 누르면 공유 창이 열립니다. Tesla를 고르면 차 내비게이션으로 주소가 갑니다.</li>
+          <li>테슬라 앱이 폰에 있고 로그인되어 있어야 합니다. PC에서는 주소를 복사합니다.</li>
+        </ul>
+      </details>
+      <details data-also="구글 태스크 마감">
+        <summary><span>할 일</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>일정 화면 위에 그날 마감인 구글 할 일이 나옵니다. 네모를 누르면 완료됩니다.</li>
+          <li>오늘 화면에는 밀린 할 일과 날짜 없는 할 일도 나옵니다.</li>
+          <li>일정은 <b>[할 일로]</b>, 할 일은 <b>[일정으로]</b>를 눌러 서로 옮깁니다.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <section class="group" id="customer">
+    <h2>고객</h2>
+    <div class="card">
+      <details data-also="검색 마이크 이름 전화번호 증권번호">
+        <summary><span>고객 찾기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>아래 검색창에 이름, 연락처, 주소, 미팅장소, 증권번호를 넣습니다. 마이크를 눌러 말해도 됩니다.</li>
+          <li>한 명만 나오면 바로 고객 정보가 열립니다.</li>
+        </ul>
+      </details>
+      <details data-also="수정 실제생일 음력">
+        <summary><span>고객 정보 보기와 고치기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>정보, 계약, 분석, 상담, 청구, 자료 탭으로 나뉩니다.</li>
+          <li><b>[수정]</b>을 눌러 고치고 저장합니다.</li>
+          <li>실제생일은 양력인지 음력인지 고르고 달력에서 날짜를 고릅니다.</li>
+          <li>주소 옆 위치 단추를 누르면 카카오맵이 열립니다.</li>
+        </ul>
+      </details>
+      <details data-also="메모 통화안됨 전화 시도">
+        <summary><span>상담기록</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>고객 줄의 글자 부분을 누르면 상담기록 칸이 펼쳐집니다. 적고 <b>[저장]</b>을 누릅니다.</li>
+          <li>전화나 문자를 누르면 시도한 기록이 저절로 남습니다. 받지 않았으면 <b>[통화안됨]</b>을 누릅니다.</li>
+          <li>각 기록은 <b>[수정]</b>과 <b>[삭제]</b>로 고치거나 지웁니다.</li>
+          <li>고객 정보의 상담 탭과 일정의 고객 카드에서도 같은 기록을 봅니다.</li>
+        </ul>
+      </details>
+      <details data-also="요약 보장요약 미가입 확인 안 됨">
+        <summary><span>보장 분석 보기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>분석 탭 맨 위에 사망, 3대진단, 수술, 입원, 간병 보장이 요약되어 있습니다.</li>
+          <li>"미가입"은 그 보장이 없다는 뜻이고, "확인 안 됨"은 문서에서 읽지 못했다는 뜻입니다.</li>
+          <li><b>[요약]</b>이 있으면 제안 요약서를 날짜별로 열고 내려받을 수 있습니다.</li>
+          <li>첨부자료는 누르면 열리고, 오른쪽 단추로 받습니다.</li>
+        </ul>
+      </details>
+      <details data-also="소개찾기">
+        <summary><span>소개자와 트로피</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>고객 정보의 <b>[수정]</b>에서 소개, 아님, 모름을 고릅니다. 소개면 소개자 이름을 적고 나온 후보에서 고릅니다.</li>
+          <li>소개해 준 고객 이름 앞에는 트로피가 붙습니다. 1~2명은 동, 3~4명은 은, 5명부터 금입니다.</li>
+          <li>고객 화면의 <b>[소개찾기]</b>에서 아직 소개자를 확인하지 않은 고객을 한꺼번에 정리합니다.</li>
+        </ul>
+      </details>
+      <details data-also="문자 링크 본인 명의">
+        <summary><span>가입설계동의 받기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>고객 화면의 <b>[가입설계동의]</b>를 누르고 <b>[문자 보내기]</b>나 <b>[이 폰에서 하기]</b>를 고릅니다.</li>
+          <li>문자 보내기는 휴대폰 번호를 넣으면 안내 문구가 채워진 문자 앱이 열립니다.</li>
+          <li>고객 본인 명의의 휴대폰이어야 합니다.</li>
+        </ul>
+      </details>
+      <details data-also="개인정보 가족력 저축">
+        <summary><span>첫미팅 브리핑</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>고객 화면의 <b>[첫미팅]</b>을 누르고 고객을 고르면, 함께 보며 채우는 화면이 열립니다.</li>
+          <li>개인정보, 보험, 가족력, 저축과 재산 증식 순서입니다.</li>
+        </ul>
+      </details>
+      <details data-also="청구서 파일">
+        <summary><span>보험금 청구와 자료</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>쉽다보험금청구에서 만든 청구서는 청구 탭에 나옵니다.</li>
+          <li>자료 탭에서는 그 고객의 파일을 봅니다.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <section class="group" id="sales">
+    <h2>세일즈</h2>
+    <div class="card">
+      <details data-also="따행 이관 DB 통화 AP PC 계약 검색 정렬">
+        <summary><span>이달목표</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>따행, 이관, DB 목록을 골라 봅니다.</li>
+          <li>고객 줄의 통화, AP, PC, 계약 칩을 누르면 지금 단계가 저장됩니다. 켜진 칩을 다시 누르면 지울지 묻습니다.</li>
+          <li><b>[전화]</b>나 <b>[문자]</b> 칸을 체크하면 그 달에 아직 하지 않은 고객만 나옵니다.</li>
+          <li>검색창은 쓰는 대로 걸러집니다. 정렬은 이름, 유입일, 지역, 단계로 바꿉니다.</li>
+        </ul>
+      </details>
+      <details data-also="완료 보관 신규 선택 되돌리기">
+        <summary><span>끝난 고객 옮기기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>따행과 이관은 <b>[완료]</b>, DB는 <b>[보관]</b>을 누르면 목록에서 빠집니다. 고객 정보는 지워지지 않습니다.</li>
+          <li>위의 칩을 눌러 옮긴 고객을 보고 <b>[신규]</b>로 되돌립니다.</li>
+          <li><b>[선택]</b>을 누르면 여러 명을 골라 한꺼번에 옮깁니다.</li>
+        </ul>
+      </details>
+      <details data-also="고객등록 전화 AP PC 계약 분석보기">
+        <summary><span>계약진행</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>가입설계동의를 한 고객이 나옵니다. 진행, 보관, 완료로 나뉩니다.</li>
+          <li>고객등록, 전화, AP, PC, 계약 가운데 지금 단계를 누릅니다. 계약을 누르면 완료로 옮겨집니다.</li>
+          <li><b>[분석보기]</b>가 있으면 그 고객의 분석 탭이 바로 열립니다.</li>
+        </ul>
+      </details>
+      <details data-also="최적동선 지도 출발 회사 집 점심">
+        <summary><span>동선관리</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>날짜를 고르면 그날 영업 일정의 길과 이동 시간이 나옵니다.</li>
+          <li><b>[추가]</b>에서 만날 고객을 담고 <b>[최적동선 제안]</b>을 누르면 이동이 가장 짧은 순서를 찾습니다. 한 번에 8명까지 담습니다.</li>
+          <li>출발과 도착, 미팅 시간, 점심 시간을 정할 수 있습니다. 오른쪽 손잡이를 끌면 순서가 바뀝니다.</li>
+          <li><b>[일정에 넣기]</b>나 <b>[저장]</b>을 눌러야 캘린더가 바뀝니다.</li>
+        </ul>
+      </details>
+      <details data-also="마이크 말하기 채우기">
+        <summary><span>말로 동선 짜기</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>동선관리의 <b>[추가]</b>에서 <b>[말하기]</b>를 누릅니다.</li>
+          <li>예: "순천에 홍길동, 여수에 홍길순 만날 건데 회사 2시 출발"</li>
+          <li>말하지 않은 것은 미팅 1시간, 회사 출발로 채웁니다. 이름이 같은 고객이 여럿이면 고르게 합니다.</li>
+          <li>AI에는 고객 이름을 가려서 보냅니다. 목록에 없거나 잘못 들은 이름은 가려지지 않을 수 있습니다.</li>
+        </ul>
+      </details>
+      <details data-also="엑셀 PDF 지난달 기간">
+        <summary><span>보고서</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>사람, 유형, 기간을 고르면 명단이 만들어집니다. <b>[지난달]</b>이나 <b>[이번달]</b>을 누르면 기간이 바로 바뀝니다.</li>
+          <li>엑셀이나 PDF로 받습니다.</li>
+        </ul>
+      </details>
+      <details data-also="안내장 교육 서식 공유">
+        <summary><span>자료</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>팀이 함께 보는 파일 목록입니다. 이름으로 찾거나 분류를 고릅니다.</li>
+          <li>줄을 누르면 열리고, <b>[공유]</b>를 누르면 카카오톡이나 문자로 보냅니다.</li>
+        </ul>
+      </details>
+      <details data-also="테마 문구 이미지 나에게 테스트 안함 제외">
+        <summary><span>고객문자</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>고객 화면의 <b>[고객문자]</b>를 누르면 오늘 보낼 고객이 테마별로 나옵니다.</li>
+          <li><b>[나에게 테스트]</b>로 내 번호에 먼저 보내 보세요.</li>
+          <li><b>[문자]</b>를 누르면 문구가 채워진 문자 앱이 열립니다. 보내기는 직접 누릅니다.</li>
+          <li><b>[이미지 등록]</b>으로 테마마다 그림 한 장을 넣습니다. 이때는 <b>[번호 복사하고 보내기]</b>를 누르고, 문자 앱에서 받는 사람 칸에 번호를 붙여 넣습니다.</li>
+          <li>이번에만 뺄 고객은 <b>[안함]</b>, 앞으로도 뺄 고객은 <b>[제외]</b>를 누릅니다.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <section class="group" id="settings">
+    <h2>설정</h2>
+    <div class="card">
+      <details data-also="다크 모드 오른손 밝게 어둡게">
+        <summary><span>화면</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li><b>[다크 모드]</b>를 체크하면 어두운 화면, 풀면 밝은 화면입니다.</li>
+          <li><b>[오른손 모드]</b>는 메뉴와 단추를 오른쪽으로 모읍니다. 그 폰에만 적용됩니다.</li>
+        </ul>
+      </details>
+      <details data-also="Show 일정 정보">
+        <summary><span>구글 캘린더</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>Show를 켠 캘린더만 일정 화면에 나옵니다.</li>
+          <li>일정을 켜면 영업 일정으로 쓰고, 정보를 켜면 일정 제목에서 고객을 찾습니다.</li>
+        </ul>
+      </details>
+      <details>
+        <summary><span>저장</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul>
+          <li>바꾼 것이 있으면 아래 <b>[저장]</b>이 켜집니다. 한 번 누르면 바뀐 것이 모두 저장됩니다.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <div class="none" id="none" role="status" hidden><p class="note"></p><button type="button" class="top-btn" style="margin:0 auto">모두 보기</button></div>
+</main>
+<nav class="menu" aria-label="앱 메뉴별 설명"><div>
+  <a href="#start"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>시작</a>
+  <a href="#dash"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>대시보드</a>
+  <a href="#schedule"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>일정</a>
+  <a href="#customer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>고객</a>
+  <a href="#sales"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20"/></svg>세일즈</a>
+  <a href="#settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>설정</a>
+</div></nav>
+<script src="guide.js?v=1" defer></script>
+</body>
+</html>

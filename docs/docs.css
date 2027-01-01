@@ -1,0 +1,75 @@
+/* 문서 공간 공통 모양. 색과 글자 크기는 새 신한FC(shlife-next)와 같다 */
+:root{color-scheme:dark;--bg:#0F1217;--surface:#171B22;--raised:#1E232B;--line:rgba(255,255,255,.09);--t1:#E8EBF0;--t2:#A5ADBA;--accent:#7FAEF0;--accent-ink:#0F1217;--accent-weak:rgba(127,174,240,.12);--bad:#EF7A6C;--mark:rgba(224,160,74,.32);--font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#F4F5F7;--surface:#FFF;--raised:#F0F2F5;--line:rgba(20,30,50,.1);--t1:#151A22;--t2:#4B5361;--accent:#1F4E8C;--accent-ink:#FFF;--accent-weak:rgba(31,78,140,.08);--bad:#C0392B;--mark:rgba(224,160,74,.34)}}
+*{box-sizing:border-box}
+html{scroll-padding-top:112px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--t1);font:400 15px/1.6 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0}
+button:not(:disabled),a,summary{cursor:pointer}
+button:disabled{opacity:.5}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top-row{display:flex;align-items:center;gap:8px;max-width:760px;height:48px;margin:0 auto;padding:0 4px 0 16px}
+.top h1{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-btn{display:flex;align-items:center;min-height:44px;padding:0 12px;color:var(--accent);font-size:13px;white-space:nowrap}
+.wrap{max-width:760px;margin:0 auto;padding:12px 16px 32px}
+.note{color:var(--t2);font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+
+/* 문서 목록 */
+.part{margin-top:20px}
+.part:first-child{margin-top:4px}
+.part-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.part-head h2{font-size:15px;font-weight:600}
+.doc{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;text-align:left}
+.doc+.doc{border-top:1px solid var(--line)}
+.doc b{display:block;font-weight:500;line-height:1.4}
+.doc small{display:block;color:var(--t2);font-size:12px;line-height:1.5}
+.doc>span{flex:1;min-width:0}
+.doc svg{color:var(--t2)}
+.gate{padding:14px;text-align:center}
+.gate .note{margin-bottom:10px}
+.main-btn{min-height:44px;padding:0 18px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:15px;font-weight:600}
+.msg{padding:12px 14px;color:var(--t2);font-size:13px}
+.msg.bad{color:var(--bad)}
+.space+.space{margin-top:14px}
+.space h3{margin-bottom:4px;color:var(--t2);font-size:13px;font-weight:500}
+
+/* 제한 문서 읽기 */
+body.reading{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.paper{flex:1;width:100%;max-width:900px;margin:0 auto;border:0;background:#FFF;color-scheme:light}
+p.paper{background:none}
+
+/* 설명서 */
+.find{display:flex;align-items:center;gap:8px;max-width:728px;height:40px;margin:0 auto 8px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--t2)}
+.find input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--t1);font-size:16px}
+.find:focus-within{outline:2px solid var(--accent)}
+@media (max-width:760px){.find{margin:0 16px 8px}}
+.guide{padding-bottom:96px}
+.group{margin-top:22px}
+.group>h2{margin-bottom:6px;font-size:17px;font-weight:600}
+details+details{border-top:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 14px;font-weight:500;line-height:1.4;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span{flex:1}
+summary svg{color:var(--t2);transition:transform .15s}
+details[open] summary svg{transform:rotate(180deg)}
+details ul{padding:0 14px 12px}
+details li{position:relative;padding:3px 0 3px 14px;color:var(--t2)}
+details li::before{content:"";position:absolute;left:2px;top:14px;width:4px;height:4px;border-radius:2px;background:var(--t2)}
+details li b{color:var(--t1);font-weight:600}
+.none{padding:24px 0;text-align:center}
+.menu{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.menu div{display:flex;max-width:760px;margin:0 auto}
+.menu a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:54px;color:var(--t2);font-size:11px;line-height:1.3}
+.menu a[aria-current]{color:var(--accent);font-weight:600}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media (prefers-reduced-motion:reduce){summary svg{transition:none}}
+@media print{.top,.menu{display:none}.card{border:0}body{background:#FFF;color:#000}}
