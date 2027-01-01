@@ -229,7 +229,8 @@
         if (!usable(a)) return say("드라이브 읽기를 허용해야 더 볼 수 있습니다. 다시 누르고 체크해 주세요.");
         try { const w = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", { headers: { Authorization: "Bearer " + a.token } }); a.email = (await w.json()).user.emailAddress.toLowerCase(); } catch (e) { /* 아래에서 알린다 */ }
         if (!a.email) return say("계정을 확인하지 못했습니다. 다시 눌러 주세요.");
-        keep(a); asked = true; load();
+        const before = saved() || old; // 같은 계정이면 다른 앱이 적어 둔 칸을 남긴다
+        keep(before && before.email === a.email ? { ...before, ...a } : a); asked = true; load();
       },
     }).requestAccessToken();
   }
