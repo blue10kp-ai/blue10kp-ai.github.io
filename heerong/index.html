@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="app-version" content="62">
+<meta name="app-version" content="63">
 <meta name="apple-mobile-web-app-title" content="heerong">
 <script>
 /* 그리기 전에 화면 모드 정하기(깜빡임 방지). 기본 다크, 말만해요 안이면 theme= 값 */
@@ -303,7 +303,7 @@ const ALLOWED=["blue10kp@gmail.com","heeyaa@gmail.com"]; // 로그인을 허용�
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 공통 구글 클라이언트(공개 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만(+말만해요 설정 파일 이름으로 찾기)
 const DRIVE_DIR="써줘",RESULT_DIR="결과",CFG_FILE="써줘_설정.json"; // 내 드라이브/써줘/써줘_설정.json, 결과는 써줘/결과
-const VER="6.2 · 기록·로그인·메일 문제 고침 (2026-12-27)";
+const VER="6.3 · 오전 6시 자동 로그아웃 없앰 (2027-01-01)";
 /* ===== 끝 ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -400,8 +400,8 @@ window.addEventListener("message",e=>{
 });
 window.addEventListener("hashchange",()=>{const o=hashGo();if(o)window.blue10kpGo(o)});
 
-/* ---------- 구글 로그인 (공통 출입증 blue10kp.gauth, 오전 6시 일괄 로그아웃) ---------- */
-const GA="blue10kp.gauth",GAC="sseojwo.gaccount",FID_KEY="sseojwo.fid",AM6="blue10kp.gauth.am6";
+/* ---------- 구글 로그인 (공통 출입증 blue10kp.gauth) ---------- */
+const GA="blue10kp.gauth",GAC="sseojwo.gaccount",FID_KEY="sseojwo.fid",AM6="blue10kp.gauth.am6"; // AM6: 신한FC v1027이 남기는 오전 6시 표시. 로그인하면 지우기만 함
 const DRIVEFILE="https://www.googleapis.com/auth/drive.file";
 const SUPER={[DRIVEFILE]:["https://www.googleapis.com/auth/drive"]};
 let gTok=null,pend=null,gaSeen=false;
@@ -417,18 +417,6 @@ const gaScopeOk=g=>!!g&&hasScope(g.scopes,DRIVEFILE);
 function storedTok(){const g=readGa();return gaFresh(g)&&gaScopeOk(g)&&(!me||String(g.email||"").toLowerCase()===me)?g.token:null}
 function clearTok(t){const g=readGa();if(g&&(!t||g.token===t))lsDel(GA);gTok=null}
 const gAcct=()=>{const g=readGa();return(g&&g.email)||lsGet(GAC)||""};
-const gLoginAt=a=>a&&a.login>0?a.login:a?a.exp-3600000:0;
-function am6Cut(){const d=new Date(),c=new Date(d.getFullYear(),d.getMonth(),d.getDate(),6,0,0);if(d<c)c.setDate(c.getDate()-1);return +c}
-const am6Today=()=>{const d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
-const am6Pending=()=>lsGet(AM6)===am6Today();
-function am6Check(){ // 로그아웃만 하고 저장 못 한 것·만들던 것은 화면 뒤에 남김(다른 계정이 로그인하면 지움)
-  if(DEMO)return false;
-  const a=readGa();
-  if(!a||gLoginAt(a)>=am6Cut())return false;
-  lsDel(GA);lsSet(AM6,am6Today());gTok=null;
-  if(db){showLogin("오전 6시가 지나 로그아웃되었습니다. 다시 로그인해 주세요.",false)}
-  return true;
-}
 function requestTok(prompt,noHint,scope,hold){ // hold: 어느 계정인지 확인하기 전에는 쓰지 않음
   return new Promise((res,rej)=>{
     const g=window.google&&google.accounts&&google.accounts.oauth2;
@@ -464,14 +452,12 @@ async function gfetch0(url,opt,as,retry){ // as: undefined=json, true=text
 }
 function gaSync(){
   if(DEMO||!db)return;
-  if(am6Check())return;
   const g=readGa();
   if(g){gaSeen=true;if(g.token!==gTok&&gaFresh(g)&&gaScopeOk(g)&&allowedEm(g.email)&&(!me||g.email.toLowerCase()===me))gTok=g.token;return}
   if(gaSeen&&!dirty){gaSeen=false;gTok=null;resetData();clearScreen();showLogin("다른 앱에서 로그아웃했어요. 다시 로그인해 주세요.",false)}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)gaSync()});
 window.addEventListener("focus",gaSync);
-setInterval(()=>{if(!DEMO)am6Check()},60000);
 
 /* ---------- 내 Google Drive (써줘/써줘_설정.json, 써줘/결과) ---------- */
 const DAPI="https://www.googleapis.com/drive/v3",DUP="https://www.googleapis.com/upload/drive/v3";
@@ -1143,7 +1129,7 @@ function openHelp(){
     <p><b>결과</b> · 문서 미리보기가 나오고, 한글 파일이 내 드라이브 '써줘/결과'에 'YYYYMMDD - 제목.hwpx'로 바로 저장됩니다. 'HWPX 받기'는 기기로 내려받기, '메일로'는 Gmail로 파일을 붙여 보냅니다(처음 한 번 메일 보내기 권한을 물음). 고칠 곳은 아래 '고쳐 달라고 말하기'에 적습니다. 드라이브 저장이 안 됐으면 결과에 나오는 '다시 저장'을 누릅니다.</p>
     <p><b>학부모 안내문자</b> · 내용을 적거나 붙여넣고(또는 '말로') '써줘'를 누릅니다. 위 '지시'를 누르면 쓰는 방식을 고칠 수 있습니다.</p>
     <p><b>최근</b> · 메뉴마다 최근 결과가 보이고, 누르면 다시 열어 고치거나 받을 수 있습니다. 만드는 중에 메뉴를 바꾸거나 다른 글을 열어도 다 만들면 최근에 남고, 여러 기기에서 만든 목록은 합쳐집니다.</p>
-    <p><b>로그인</b> · 한 번 로그인하면 다른 앱(신한FC·항상일상·말만해요 등)도 함께 열립니다. 로그아웃하면 모든 앱에서 로그아웃되고, 매일 오전 6시에 한 번 로그아웃됩니다. 앱을 닫지 않고 같은 계정으로 다시 로그인하면 쓰던 것이 이어집니다.</p>
+    <p><b>로그인</b> · 한 번 로그인하면 다른 앱(신한FC·항상일상·말만해요 등)도 함께 열립니다. 로그아웃하면 모든 앱에서 로그아웃됩니다. 구글 로그인은 한 시간쯤 지나면 끝나서, 그 뒤에는 로그인 버튼을 한 번 눌러야 합니다. 앱을 닫지 않고 같은 계정으로 다시 로그인하면 쓰던 것이 이어집니다.</p>
     <p><b>설치</b> · 안드로이드 크롬은 메뉴 → '앱 설치', 아이폰 사파리는 공유 → '홈 화면에 추가'.</p>
   </div><div class="foot"><span class="sp"></span><button class="fbtn" data-act="close">닫기</button></div>`);
 }
@@ -1232,7 +1218,7 @@ async function startApp(){
 async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
   try{
-    await requestTok(other||am6Pending()?"select_account":undefined,other);
+    await requestTok(other?"select_account":undefined,other);
     lsDel(AM6);
     const a=await checkAccount();
     if(!a.ok){await denyAccount();return}
@@ -1260,7 +1246,6 @@ async function boot(){
   applyTheme();
   try{window.AutoUpdate&&AutoUpdate.start({isBusy:auBusy,save:auSave,toast:m=>toast(m)})}catch(e){}
   if(DEMO){db=norm(null);me="demo@local";db.hist=norm({hist:[{id:uid(),ts:Date.now()-864e5,kind:"hwpx",pname:"hwpx 생성",title:"2026 인성교육 계획",text:"1. 목적\n가. 존중과 배려를 실천하는 학교 문화 조성\n\n2. 방침\n가. 체험 중심\n1) 학기당 3회",req:"작년 계획서를 새로",file:"20261206 - 인성교육 계획.hwpx"},{id:uid(),ts:Date.now()-36e5,kind:"text",pname:"학부모 안내문자",title:"현장체험학습 안내",text:"안녕하세요. 다음 주 현장체험학습 안내드립니다."}]}).hist;setShell(true);render();runPendingGo();return}
-  am6Check();
   const g=readGa();if(g)gaSeen=true;
   if(gaFresh(g)&&gaScopeOk(g)&&allowedEm(g.email)){
     me=g.email.toLowerCase();lsSet(GAC,me);gTok=g.token;
