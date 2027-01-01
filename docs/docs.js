@@ -1,10 +1,12 @@
-// 문서 사이트. 비공개 문서와 두 자료실의 파일은 이 저장소에 없고 구글 드라이브 폴더에 있다. 읽고 올릴 수 있는 사람은 그 폴더의 공유가 정하고, 구글이 막는다.
+// 문서 사이트. 보는 사람에게는 문서와 자료실만 있고, 공개와 비공개는 나누어 보이지 않는다. 로그인하면 그 계정에 허용된 것이 같은 목록에 더해진다.
+// 로그인 전 화면에는 비공개 것이 있다는 말도 적지 않는다. 누가 보는지는 올릴 수 있는 사람(주인)에게만 작은 글자로 보인다.
+// 비공개 문서와 두 자료실의 파일은 이 저장소에 없고 구글 드라이브 폴더에 있다. 읽고 올릴 수 있는 사람은 그 폴더의 공유가 정하고, 구글이 막는다.
 // 여기서 로그인을 묻는 것은 그 사람의 권한으로 드라이브를 읽기 위해서일 뿐이다. 이 파일에 문서 제목, 내용, 허용한 이메일을 적지 않는다.
 "use strict";
 (() => {
   const SPACES = [ // 폴더 번호는 공개되어도 된다. 공유받지 않은 사람에게는 구글이 "없음"으로 답한다
-    { name: "팀 문서", folder: "1rN8BBAaZuCkz-qD5rhtmXosjsZhZOlP0" },
-    { name: "관리자 문서", folder: "1HyTyWYksYKLsR-4zDrUJaOv-TB3d3H1N" },
+    { mark: "팀만", folder: "1rN8BBAaZuCkz-qD5rhtmXosjsZhZOlP0" },
+    { mark: "관리자만", folder: "1HyTyWYksYKLsR-4zDrUJaOv-TB3d3H1N" },
   ];
   const LIB = { open: "PUBLIC_LIBRARY", closed: "TEAM_LIBRARY" }; // 자료실 폴더. open만 "링크가 있는 모든 사용자"에게 보기로 공유한다
   const KEY = ""; // 로그인하지 않은 사람이 공개 자료실 목록을 읽을 때 쓰는 브라우저용 열쇠. 이 사이트 주소와 Drive API로만 제한한 것을 넣는다
@@ -13,14 +15,14 @@
   const AUTH = "blue10kp.gauth", API = "https://www.googleapis.com/drive/v3/files"; // AUTH: 앱들이 함께 쓰는 로그인(app-common/docs/공통로그인.md)
   const GDOC = "application/vnd.google-apps.document", FOLDER = "application/vnd.google-apps.folder";
   const $ = (id) => document.getElementById(id);
-  let mem = null, docs = new Map(), turn = 0, target = "", busy = false;
-  const tidy = { open: false, closed: false }, libs = { open: null, closed: null }; // libs: { files, add } 또는 null(못 봄)
+  let mem = null, docs = new Map(), turn = 0, busy = false, tidy = false, asked = false; // asked: 방금 로그인을 눌렀다
+  const libs = { open: null, closed: null }; // { files, add } 또는 null(못 봄)
 
   const saved = () => { try { const a = JSON.parse(localStorage.getItem(AUTH) || "null"); return a && a.token ? a : mem; } catch (e) { return mem; } };
   const usable = (a) => a && a.exp > Date.now() + 120000 && (a.scopes || []).some((s) => s === READ || s === DRIVE);
   const canWrite = () => usable(saved()) && saved().scopes.includes(DRIVE);
   const keep = (a) => { mem = a; try { a ? localStorage.setItem(AUTH, JSON.stringify(a)) : localStorage.removeItem(AUTH); } catch (e) { /* 저장이 막혀도 이 창에서는 읽는다 */ } };
-  const gate = (text, button) => { $("gate").hidden = false; $("why").textContent = text; $("login").hidden = !button; if (button) $("login").textContent = button; };
+  const note = (text, again) => { $("notice").hidden = !text; $("notice").firstElementChild.textContent = text; $("notice").lastElementChild.hidden = !again; };
 
   async function get(url, type, byKey) {
     if (byKey) { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "key=" + KEY); if (!r.ok) throw Object.assign(new Error("HTTP"), { status: r.status }); return r.json(); }
@@ -51,7 +53,7 @@
       try {
         const f = await get(`${API}/${folder}?fields=id,capabilities(canAddChildren)`);
         return { files: await filesOf(folder, "createdTime desc"), add: !!(f.capabilities && f.capabilities.canAddChildren) };
-      } catch (e) { if (where === "closed" && (e.status === 404 || e.status === 403)) return null; if (where === "closed") throw e; }
+      } catch (e) { if (where === "closed" && (e.status === 404 || e.status === 403)) return null; if (where === "closed" || (!KEY && e.status !== 404 && e.status !== 403)) throw e; }
     }
     if (where === "open" && KEY) { try { return { files: await filesOf(folder, "createdTime desc", true), add: false }; } catch (e) { if (e.status === 404 || e.status === 403) return null; throw e; } }
     return null;
@@ -73,93 +75,84 @@
   const icon = (k) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
   const at = (url, where) => { const a = saved(); return where === "closed" && a && a.email ? url + "&authuser=" + encodeURIComponent(a.email) : url; }; // 브라우저에 구글 계정이 여럿이어도 로그인한 계정으로 연다
 
-  function row(f, where) { // where가 있으면 자료실 파일, 없으면 문서
-    const here = !where && inPage(f), box = el("div", "row"), a = el("a"), span = el("span"), [k, label] = kind(f), id = encodeURIComponent(f.id);
+  const MARK = { open: "누구나", closed: "팀만" };
+  const isOwner = () => !!(libs.open && libs.open.add) || !!(libs.closed && libs.closed.add);
+  function row(f, where, mark) { // where가 있으면 자료실 파일, 없으면 문서
+    const here = !where && inPage(f), box = el("div", "row"), a = el("a"), span = el("span"), small = el("small"), [k, label] = kind(f), id = encodeURIComponent(f.id);
     a.href = here ? "#doc=" + id : at("https://drive.google.com/open?id=" + id, where || "closed");
     if (!here) { a.target = "_blank"; a.rel = "noopener"; }
-    span.append(el("b", "", where ? f.name : title(f)), el("small", "", where ? day(f.createdTime) + (f.size ? ", " + size(+f.size) : "") : day(f.modifiedTime) + " 고침"));
-    a.append(el("em", "kind k-" + k, label), span); box.append(a);
-    if (where && tidy[where]) {
+    small.textContent = where ? day(f.createdTime) + (f.size ? ", " + size(+f.size) : "") : day(f.modifiedTime) + " 고침";
+    if (isOwner()) small.append(el("i", "mark", mark));
+    span.append(el("b", "", where ? f.name : title(f)), small); a.append(el("em", "kind k-" + k, label), span); box.append(a);
+    if (where && tidy) {
       if (f.capabilities && f.capabilities.canTrash) { const b = el("button", "row-btn bad"); b.type = "button"; b.innerHTML = icon("trash"); b.setAttribute("aria-label", f.name + " 지우기"); b.addEventListener("click", () => remove(f, where)); box.append(b); }
     } else if (where && f.size) { const d = el("a", "row-btn"); d.href = at("https://drive.google.com/uc?export=download&id=" + id, where); d.target = "_blank"; d.rel = "noopener"; d.innerHTML = icon("down"); d.setAttribute("aria-label", f.name + " 내려받기"); box.append(d); }
     return box;
   }
-  function boxOf(name, rows, empty) {
-    const box = el("div", "box"), head = el("div", "box-head"), card = el("div", "card");
-    head.append(el("h2", "", name)); rows.length ? card.append(...rows) : card.append(el("p", "msg", empty));
-    box.append(head, card); return box;
-  }
-  function libBox(where) {
-    const lib = libs[where];
-    if (!lib) return where === "open" ? boxOf("자료실", [], "자료실을 준비하고 있습니다.") : null;
-    const box = boxOf("자료실", lib.files.map((f) => row(f, where)), lib.add ? "아직 자료가 없습니다. [올리기]를 눌러 파일을 넣어 주세요." : "아직 자료가 없습니다."), head = box.firstChild;
-    box.dataset.lib = where;
-    if (lib.add) {
-      if (lib.files.length) { const t = el("button", "text-btn", tidy[where] ? "정리 끝" : "정리"); t.type = "button"; t.addEventListener("click", () => { if (!tidy[where] && !canWrite()) return permit(); tidy[where] = !tidy[where]; draw(); }); head.append(t); }
-      const u = el("button", "up-btn"); u.type = "button"; u.innerHTML = icon("up") + "올리기"; u.disabled = busy; u.addEventListener("click", () => { if (!canWrite()) return permit(); target = where; $("pick").value = ""; $("pick").click(); }); head.append(u);
-    }
-    return box;
-  }
   let lists = [];
   function draw() {
-    $("openFiles").replaceChildren(libBox("open"));
-    $("spaces").replaceChildren(...SPACES.map((s, i) => lists[i] && boxOf(s.name, lists[i].map((f) => row(f)), "아직 문서가 없습니다.")).concat(libBox("closed")).filter(Boolean));
+    const files = ["open", "closed"].flatMap((w) => (libs[w] ? libs[w].files.map((f) => [f, w]) : [])).sort((a, b) => b[0].createdTime.localeCompare(a[0].createdTime));
+    if (!files.length || !isOwner()) tidy = false;
+    $("myDocs").replaceChildren(...SPACES.flatMap((s, i) => (lists[i] || []).map((f) => row(f, "", s.mark))));
+    document.querySelector("#docs .card > .row .mark")?.remove(); if (isOwner()) document.querySelector("#docs .card > .row small").append(el("i", "mark", MARK.open)); // 저장소에 있는 설명서
+    $("fileList").replaceChildren(...(files.length ? files.map(([f, w]) => row(f, w, MARK[w])) : [el("p", "msg", isOwner() ? "아직 자료가 없습니다. [올리기]를 눌러 파일을 넣어 주세요." : "아직 자료가 없습니다.")]));
+    $("up").hidden = !isOwner(); $("files").classList.toggle("plain", !isOwner()); $("up").disabled = busy; $("tidy").hidden = !isOwner() || !files.length; $("tidy").textContent = tidy ? "정리 끝" : "정리";
     filter();
   }
   async function load() {
-    const my = ++turn, signed = usable(saved());
-    $("logout").hidden = !signed || document.body.classList.contains("reading");
-    gate(signed ? "불러오는 중" : "허용된 구글 계정으로 로그인하면 목록이 나옵니다.", signed ? "" : "Google 계정으로 로그인");
-    if (!signed) { docs = new Map(); lists = []; libs.closed = null; tidy.open = tidy.closed = false; $("spaces").replaceChildren(); }
-    const openLib = library("open").then((l) => { if (my === turn) { libs.open = l; draw(); } }, () => { if (my === turn) { libs.open = null; $("openFiles").replaceChildren(boxOf("자료실", [], "자료실을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.")); } });
-    if (signed) {
-      try {
-        const [lib, ...got] = await Promise.all([library("closed"), ...SPACES.map((s) => open(s.folder))]);
-        if (my !== turn) return;
-        lists = got; libs.closed = lib; docs = new Map(got.flatMap((l) => l || []).map((f) => [f.id, f])); draw();
-        if (lib || got.some(Boolean)) $("gate").hidden = true;
-        else gate(`${(saved() || {}).email || "이 계정"}은 아직 허용되지 않았습니다. 관리자에게 이 계정의 지메일 주소를 알려 주세요.`, "다른 계정으로 로그인");
-      } catch (e) {
-        if (my !== turn) return;
-        if (e.message === "LOGIN") return load();
-        gate("목록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.", "다시 불러오기");
-      }
-    }
-    show(); await openLib;
+    const my = ++turn, signed = usable(saved()), want = /^#doc=/.test(location.hash), first = asked;
+    asked = false; buttons(); note("");
+    if (!signed) { docs = new Map(); lists = []; libs.closed = null; tidy = false; }
+    const got = await Promise.allSettled([library("open"), ...(signed ? [library("closed"), ...SPACES.map((s) => open(s.folder))] : [])]);
+    if (my !== turn) return;
+    if (signed && !usable(saved())) return load(); // 로그인이 끊겼으면 누구나 보는 것만 다시 그린다
+    const [o, c, ...l] = got.map((x) => (x.status === "fulfilled" ? x.value : null));
+    libs.open = o; libs.closed = c || null; lists = l; docs = new Map(l.flatMap((x) => x || []).map((f) => [f.id, f])); draw();
+    if (got.some((x) => x.status === "rejected")) note("목록을 모두 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.", true);
+    else if (want && !docs.has(docId())) note(signed ? "이 계정으로는 이 문서를 열 수 없습니다. 다른 계정이면 로그아웃한 뒤 다시 로그인해 주세요." : "이 문서는 로그인해야 열립니다. 오른쪽 위 [로그인]을 눌러 주세요.");
+    else if (first && !c && !l.some(Boolean)) note(`${saved().email} 계정에 더 보이는 것이 없습니다. 더 봐야 하면 관리자에게 이 지메일 주소를 알려 주세요.`);
+    show();
   }
+  const docId = () => decodeURIComponent((location.hash.match(/^#doc=(.+)$/) || [])[1] || "");
+  function buttons() { const reading = document.body.classList.contains("reading"), signed = usable(saved()); $("login").hidden = reading || signed; $("logout").hidden = reading || !signed; }
 
-  // 찾기와 공개/비공개 고르기. 넓은 화면에서는 둘이 나란히 보인다
+  // 찾기와 문서/자료실 고르기. 넓은 화면에서는 둘이 나란히 보인다
   const flat = (s) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
   function filter() {
     const words = $("find").value.trim().split(/\s+/).map(flat).filter(Boolean);
-    $("findGate").hidden = !words.length || usable(saved());
     for (const pane of document.querySelectorAll(".pane")) {
-      let n = 0;
-      for (const r of pane.querySelectorAll(".row")) { const t = flat(r.textContent); r.hidden = !words.every((w) => t.includes(w)); if (!r.hidden) n++; }
-      for (const b of pane.querySelectorAll(".box")) b.hidden = words.length > 0 && !b.querySelector(".row:not([hidden])");
-      pane.querySelector(".none").hidden = !words.length || n > 0 || (pane.id === "closed" && !$("gate").hidden);
-      document.querySelector(`[data-tab="${pane.id}"] i`).textContent = words.length && !(pane.id === "closed" && !$("gate").hidden) ? n : "";
+      const rows = [...pane.querySelectorAll(".row")]; let n = 0;
+      for (const r of rows) { const t = flat(r.textContent); r.hidden = !words.every((w) => t.includes(w)); if (!r.hidden) n++; }
+      const none = words.length > 0 && !n;
+      pane.querySelector(".card").hidden = none; pane.querySelector(".none").hidden = !none;
+      document.querySelector(`[data-tab="${pane.id}"] i`).textContent = words.length ? n : "";
     }
   }
-  function tab(name) { for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === name); document.body.dataset.tab = name; }
+  function tab(name) { for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === name); document.body.dataset.view = name; }
   $("find").addEventListener("input", filter);
   document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab(b.dataset.tab); hush(); scrollTo(0, 0); }));
-  tab(/^#(doc=|private)/.test(location.hash) ? "closed" : "open");
+  tab(location.hash === "#files" ? "files" : "docs");
+  $("notice").lastElementChild.addEventListener("click", load);
+  $("tidy").addEventListener("click", () => { if (!tidy && !canWrite()) return permit(); tidy = !tidy; draw(); });
+  $("up").addEventListener("click", () => { if (!canWrite()) return permit(); $("pick").value = ""; $("pick").click(); });
 
   // 묻는 창과 알림
-  function ask(head, text, names, ok, bad) {
+  function ask(head, text, names, ok, bad, choose) {
     const d = $("ask"), yes = d.querySelector(".main-btn"); hush();
-    d.querySelector("h2").textContent = head; d.querySelector("p").textContent = text; d.querySelector("ul").replaceChildren(...names.map((n) => el("li", "", n)));
+    d.querySelector("h2").textContent = head; d.querySelector("fieldset").hidden = !choose; d.querySelector("p").hidden = !text; d.querySelector("p").textContent = text; d.querySelector("ul").replaceChildren(...names.map((n) => el("li", "", n)));
     yes.textContent = ok; yes.classList.toggle("bad", !!bad); d.returnValue = ""; d.showModal();
     return new Promise((done) => d.addEventListener("close", () => done(d.returnValue === "ok"), { once: true }));
   }
   $("ask").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => $("ask").close(b.value)));
+  const picked = () => $("ask").querySelector("input:checked").value;
+  function choose() { const open = picked() === "open", yes = $("ask").querySelector(".main-btn"); $("ask").querySelector(".warn").hidden = !open; yes.textContent = open ? "공개로 올리기" : "올리기"; yes.classList.toggle("bad", open); }
+  $("ask").querySelectorAll("input").forEach((i) => i.addEventListener("change", choose));
   let timer = 0;
   const hush = () => { if (!busy) $("toast").hidden = true; }; // 탭을 바꾸거나 다음 일을 시작하면 앞의 안내를 닫는다
   const say = (text, stay) => { clearTimeout(timer); $("toast").textContent = text; $("toast").hidden = false; if (!stay) timer = setTimeout(() => { $("toast").hidden = true; }, 5000); };
 
   // 올리기와 지우기. 폴더를 고칠 수 있는 사람(주인)에게만 단추가 보이고, 실제로는 구글이 막는다
-  async function permit() { if (await ask("쓰기 허용이 필요합니다", "파일을 올리고 지우려면 구글 창에서 드라이브 쓰기를 한 번 허용해 주세요. 허용한 뒤 단추를 다시 눌러 주세요.", [], "허용하러 가기")) signIn(false, DRIVE); }
+  async function permit() { if (await ask("쓰기 허용이 필요합니다", "파일을 올리고 지우려면 구글 창에서 드라이브 쓰기를 한 번 허용해 주세요. 허용한 뒤 단추를 다시 눌러 주세요.", [], "허용하러 가기")) signIn(DRIVE); }
   function send(file, where, tell) {
     return new Promise(async (done, fail) => {
       try {
@@ -172,17 +165,16 @@
     });
   }
   $("pick").addEventListener("change", async () => {
-    const files = [...$("pick").files], where = target; if (!files.length || busy) return;
-    const names = files.map((f) => `${f.name} (${size(f.size)})`);
-    const yes = where === "open"
-      ? await ask(`${files.length}개를 누구나 보게 올릴까요?`, "공개 자료실에 올리면 로그인하지 않은 사람도 보고 내려받습니다. 고객 이름, 연락처, 계약 내용이 들어 있지 않은지 확인해 주세요.", names, "공개로 올리기", true)
-      : await ask(`${files.length}개를 비공개 자료실에 올릴까요?`, "팀 폴더를 공유받은 사람만 봅니다.", names, "올리기");
-    if (!yes) return;
+    const files = [...$("pick").files]; if (!files.length || busy) return;
+    $("ask").querySelector('input[value="closed"]').checked = true; // 늘 "팀만"에서 시작한다. "누구나"는 직접 골라야 한다
+    const wait = ask(`${files.length}개를 올릴까요?`, "", files.map((f) => `${f.name} (${size(f.size)})`), "올리기", false, true); choose();
+    if (!await wait) return;
+    const where = picked();
     if (!canWrite()) return permit();
     busy = true; draw(); const failed = [];
     for (const [i, f] of files.entries()) { const tell = (p) => say(`올리는 중 ${i + 1}/${files.length}, ${p}%`, true); tell(0); try { await send(f, where, tell); } catch (e) { failed.push(f.name); } }
     busy = false; await load();
-    if (failed.length) ask(`${failed.length}개를 올리지 못했습니다`, "인터넷 연결과 드라이브 남은 용량을 확인하고 다시 올려 주세요.", failed, "확인"); else say(`${files.length}개를 ${where === "open" ? "공개" : "비공개"} 자료실에 올렸습니다.`);
+    if (failed.length) ask(`${failed.length}개를 올리지 못했습니다`, "인터넷 연결과 드라이브 남은 용량을 확인하고 다시 올려 주세요.", failed, "확인"); else say(`${files.length}개를 올렸습니다. ${where === "open" ? "누구나 봅니다." : "팀만 봅니다."}`);
   });
   async function remove(f, where) {
     if (!await ask("이 파일을 지울까요?", "자료실에서 사라지고 드라이브 휴지통으로 갑니다. 30일 안에는 휴지통에서 되살릴 수 있습니다.", [f.name], "지우기", true)) return;
@@ -190,7 +182,7 @@
     try {
       const r = await fetch(`${API}/${encodeURIComponent(f.id)}?fields=id`, { method: "PATCH", headers: { Authorization: "Bearer " + saved().token, "Content-Type": "application/json" }, body: '{"trashed":true}' });
       if (!r.ok) throw new Error("HTTP");
-      if (libs[where]) { libs[where].files = libs[where].files.filter((x) => x.id !== f.id); if (!libs[where].files.length) tidy[where] = false; }
+      if (libs[where]) { libs[where].files = libs[where].files.filter((x) => x.id !== f.id); }
       draw(); say("지웠습니다.");
     } catch (e) { say("지우지 못했습니다. 잠시 뒤 다시 해 주세요."); }
   }
@@ -200,10 +192,10 @@
   const LOCK = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https:; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>html{background:#fff}body{max-width:760px!important;margin:0 auto!important;padding:16px!important;font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}img,table{max-width:100%!important}pre{white-space:pre-wrap;font:inherit}</style>';
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   async function show() {
-    const id = decodeURIComponent((location.hash.match(/^#doc=(.+)$/) || [])[1] || ""), f = docs.get(id), old = document.querySelector(".paper");
+    const id = docId(), f = docs.get(id), old = document.querySelector(".paper");
     if (old && f && old.dataset.id === id) return;
     if (old) old.remove();
-    document.body.classList.toggle("reading", !!f); $("list").hidden = $("tools").hidden = !!f; $("close").hidden = $("openDrive").hidden = !f; $("logout").hidden = !!f || !usable(saved());
+    document.body.classList.toggle("reading", !!f); $("list").hidden = $("tools").hidden = !!f; $("close").hidden = $("openDrive").hidden = !f; buttons();
     $("title").textContent = f ? title(f) : "문서 사이트"; document.title = $("title").textContent;
     if (!f) return;
     $("openDrive").href = "https://drive.google.com/open?id=" + encodeURIComponent(id);
@@ -224,20 +216,20 @@
     wait.replaceWith(paper);
   }
 
-  $("login").addEventListener("click", () => { const t = $("login").textContent; if (t === "다시 불러오기") return load(); signIn(t.startsWith("다른"), READ); });
-  function signIn(other, scope) {
+  $("login").addEventListener("click", () => signIn(READ));
+  function signIn(scope) {
     const old = saved();
-    if (!(window.google && google.accounts && google.accounts.oauth2)) return gate("구글 로그인을 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.", "Google 계정으로 로그인");
+    if (!(window.google && google.accounts && google.accounts.oauth2)) return say("구글 로그인을 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
     google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT, scope: "openid email " + scope, include_granted_scopes: true, hint: other ? undefined : (old && old.email) || undefined, prompt: other ? "select_account" : "",
-      error_callback: (e) => gate(e && e.type === "popup_failed_to_open" ? "로그인 창이 막혔습니다. 팝업을 허용하고 다시 눌러 주세요." : "로그인을 마치지 못했습니다. 다시 눌러 주세요.", "Google 계정으로 로그인"),
+      client_id: CLIENT, scope: "openid email " + scope, include_granted_scopes: true, hint: (old && old.email) || undefined, prompt: old ? "" : "select_account",
+      error_callback: (e) => say(e && e.type === "popup_failed_to_open" ? "로그인 창이 막혔습니다. 팝업을 허용하고 다시 눌러 주세요." : "로그인을 마치지 못했습니다. 다시 눌러 주세요."),
       callback: async (r) => {
-        if (!r || r.error || !r.access_token) return gate("로그인하지 못했습니다. 다시 눌러 주세요.", "Google 계정으로 로그인");
+        if (!r || r.error || !r.access_token) return say("로그인하지 못했습니다. 다시 눌러 주세요.");
         const now = Date.now(), a = { v: 1, token: r.access_token, exp: now + (Number(r.expires_in) || 3600) * 1000, scopes: String(r.scope || "").split(" ").filter(Boolean), email: "", login: now };
-        if (!usable(a)) return gate("드라이브 읽기를 허용해야 문서가 보입니다. 다시 누르고 체크해 주세요.", "Google 계정으로 로그인");
+        if (!usable(a)) return say("드라이브 읽기를 허용해야 더 볼 수 있습니다. 다시 누르고 체크해 주세요.");
         try { const w = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", { headers: { Authorization: "Bearer " + a.token } }); a.email = (await w.json()).user.emailAddress.toLowerCase(); } catch (e) { /* 아래에서 알린다 */ }
-        if (!a.email) return gate("계정을 확인하지 못했습니다. 다시 눌러 주세요.", "Google 계정으로 로그인");
-        keep(a); load();
+        if (!a.email) return say("계정을 확인하지 못했습니다. 다시 눌러 주세요.");
+        keep(a); asked = true; load();
       },
     }).requestAccessToken();
   }

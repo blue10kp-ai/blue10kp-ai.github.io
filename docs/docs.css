@@ -23,36 +23,31 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 .note{color:var(--t2);font-size:13px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 
-/* 문서 목록과 자료실. 공개는 파랑과 지구본, 비공개는 주황과 자물쇠 */
-.home{--closed:#E0A04A;--closed-weak:rgba(224,160,74,.14);--danger:#C0483A;font-size:16px}
-@media (prefers-color-scheme:light){.home{--closed:#8A5300;--closed-weak:rgba(190,120,20,.12);--danger:#B3362A}}
-.home .top-row,.panes{max-width:1080px}
+/* 문서 목록과 자료실 */
+.home{--danger:#C0483A;font-size:16px}
+@media (prefers-color-scheme:light){.home{--danger:#B3362A}}
+.home .top-row,#list{max-width:1080px}
 .home .top h1{font-size:19px}
 .home .top-btn{font-size:14px}
-#tools{max-width:1080px;margin:0 auto;padding:0 16px 10px}
+#tools{max-width:1080px;margin:0 auto;padding:0 16px}
 .home .find{max-width:none;height:46px;margin:0;font-size:16px}
-.tabs{display:flex;gap:8px;margin-top:10px}
-.tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border:1px solid var(--line);border-radius:10px;color:var(--t2);font-size:17px;font-weight:600}
-.tabs i{font-style:normal;font-size:14px}
+.tabs{display:flex;margin-top:4px}
+.tabs button{flex:1;height:48px;border-bottom:3px solid transparent;color:var(--t2);font-size:17px;font-weight:600}
+.tabs [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.tabs i{margin-left:6px;font-style:normal;font-size:14px}
 .tabs i:not(:empty)::after{content:"개"}
-.tabs [data-tab=open][aria-pressed=true]{border-color:var(--accent);background:var(--accent-weak);color:var(--accent)}
-.tabs [data-tab=closed][aria-pressed=true]{border-color:var(--closed);background:var(--closed-weak);color:var(--closed)}
-.panes{margin:0 auto;padding:12px 16px 88px}
-.who{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;color:var(--t2);font-size:14px}
-.who b{font-size:17px}
-.open .who svg,.open .who b{color:var(--accent)}
-.closed .who svg,.closed .who b{color:var(--closed)}
-@media (max-width:899px){body[data-tab=open] .pane.closed,body[data-tab=closed] .pane.open{display:none}.who b{display:none}}
-@media (min-width:900px){.tabs{display:none}.panes{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding-top:20px}.pane{min-width:0}.pane .who{padding-bottom:10px;border-bottom:2px solid var(--accent)}.pane.closed .who{border-color:var(--closed)}}
-.box{margin-top:18px}
-.box-head{display:flex;align-items:center;gap:4px;min-height:44px;margin-bottom:4px}
+#list{margin:0 auto;padding:10px 16px 88px}
+.notice{margin:4px 0 8px;padding:14px;color:var(--t2);font-size:15px}
+.notice .main-btn{display:block;margin-top:10px}
+.pane{min-width:0}
+.box-head{display:flex;align-items:center;gap:4px;min-height:48px;margin-bottom:6px}
 .box-head h2{flex:1;font-size:18px;font-weight:600}
+@media (max-width:899px){body[data-view=docs] #files,body[data-view=files] #docs{display:none}#docs .box-head,.plain .box-head{display:none}#docs,.plain{padding-top:6px}.box-head h2{visibility:hidden}}
+@media (min-width:900px){.tabs{display:none}#tools{padding-bottom:10px}.panes{display:grid;grid-template-columns:1fr 1fr;gap:28px}}
 .text-btn{min-width:52px;min-height:44px;padding:0 10px;color:var(--accent);font-size:15px;font-weight:500}
-.closed .text-btn{color:var(--closed)}
 .up-btn{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600}
-.closed .up-btn{background:var(--closed)}
 .row{display:flex;align-items:stretch}
-.row+.row{border-top:1px solid var(--line)}
+.row+.row,#myDocs .row{border-top:1px solid var(--line)}
 .row>a:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px}
 .row span{flex:1;min-width:0}
 .row b{display:block;font-size:16px;font-weight:500;line-height:1.4}
@@ -61,8 +56,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 .row-btn.bad{color:var(--bad)}
 .kind{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:36px;border-radius:8px;background:var(--raised);color:var(--t1);font-size:12px;font-weight:600;font-style:normal}
 .k-pdf{background:rgba(214,84,70,.2)}.k-hwp{background:rgba(64,140,214,.22)}.k-xls{background:rgba(60,160,100,.22)}.k-ppt{background:rgba(222,130,50,.22)}.k-doc{background:rgba(90,110,210,.22)}.k-img{background:rgba(150,100,200,.22)}
-.gate{margin-top:18px;padding:20px 16px;text-align:center}
-.gate p{margin-bottom:12px;color:var(--t2);font-size:15px}
+.mark{margin-left:8px;padding:1px 7px;border-radius:6px;background:var(--raised);font-style:normal;font-size:12px}
 .main-btn,.sub-btn{min-height:48px;padding:0 18px;border-radius:10px;font-size:16px;font-weight:600}
 .main-btn{background:var(--accent);color:var(--accent-ink)}
 .main-btn.bad{background:var(--danger);color:#FFF}
@@ -76,8 +70,16 @@ dialog p{margin-top:8px;color:var(--t2);font-size:15px}
 dialog ul{max-height:30dvh;margin-top:12px;overflow:auto}
 dialog ul:empty{display:none}
 dialog li{padding:6px 10px;background:var(--raised);font-size:15px}
-dialog div{display:flex;gap:8px;margin-top:16px}
-dialog div button{flex:1}
+fieldset{margin:14px 0 0;padding:0;border:0}
+legend{padding:0;font-size:15px;font-weight:600}
+fieldset label{display:flex;align-items:center;gap:12px;min-height:60px;margin-top:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+fieldset label:has(:checked){border-color:var(--accent);background:var(--accent-weak)}
+fieldset input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+fieldset b,fieldset small{display:block;line-height:1.45}
+fieldset small{color:var(--t2);font-size:13px}
+dialog .warn{color:var(--bad)}
+.ask-btns{display:flex;gap:8px;margin-top:16px}
+.ask-btns button{flex:1}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:9;width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;transform:translateX(-50%);border:1px solid var(--line);border-radius:10px;background:var(--raised);font-size:15px}
 
 /* 비공개 문서 읽기 */

@@ -9,37 +9,33 @@
 </head>
 <body class="home">
 <header class="top">
-  <div class="top-row"><h1 id="title">문서 사이트</h1><a class="top-btn" id="openDrive" target="_blank" rel="noopener" hidden>드라이브에서 열기</a><button type="button" class="top-btn" id="close" hidden>닫기</button><button type="button" class="top-btn" id="logout" hidden>로그아웃</button></div>
+  <div class="top-row"><h1 id="title">문서 사이트</h1><a class="top-btn" id="openDrive" target="_blank" rel="noopener" hidden>드라이브에서 열기</a><button type="button" class="top-btn" id="close" hidden>닫기</button><button type="button" class="top-btn" id="login" hidden>로그인</button><button type="button" class="top-btn" id="logout" hidden>로그아웃</button></div>
   <div id="tools">
     <label class="find"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="find" autocomplete="off" placeholder="문서와 자료 찾기" aria-label="문서와 자료 찾기"></label>
-    <div class="tabs">
-      <button type="button" data-tab="open" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>공개<i></i></button>
-      <button type="button" data-tab="closed" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>비공개<i></i></button>
-    </div>
+    <div class="tabs"><button type="button" data-tab="docs" aria-pressed="true">문서<i></i></button><button type="button" data-tab="files" aria-pressed="false">자료실<i></i></button></div>
   </div>
 </header>
-<main class="panes" id="list">
-  <section class="pane open" id="open" aria-label="공개">
-    <p class="who"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><b>공개</b><span>누구나 볼 수 있습니다</span></p>
-    <div class="box">
+<main id="list">
+  <p class="card notice" id="notice" role="status" hidden><span></span><button type="button" class="main-btn" hidden>다시 불러오기</button></p>
+  <div class="panes">
+    <section class="pane" id="docs">
       <div class="box-head"><h2>문서</h2></div>
       <div class="card">
-        <!-- 공개 문서를 더하려면 아래 한 줄을 복사해 주소, 제목, 설명을 바꾼다 -->
+        <!-- 누구나 보는 문서를 더하려면 아래 한 줄을 복사해 주소, 제목, 설명을 바꾼다 -->
         <div class="row"><a href="shlife-guide/"><em class="kind k-doc">문서</em><span><b>신한FC 사용 설명서</b><small>팀에서 쓰는 앱의 화면별 사용법</small></span></a></div>
+        <div id="myDocs"></div>
       </div>
-    </div>
-    <div id="openFiles"></div>
-    <p class="msg none" hidden>공개 쪽에는 맞는 것이 없습니다.</p>
-  </section>
-  <section class="pane closed" id="closed" aria-label="비공개">
-    <p class="who"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>비공개</b><span>허용된 구글 계정만 볼 수 있습니다</span></p>
-    <div id="spaces"></div>
-    <div class="card gate" id="gate"><p id="findGate" hidden>로그인하면 비공개 문서도 찾습니다.</p><p id="why" role="status">허용된 구글 계정으로 로그인하면 목록이 나옵니다.</p><button type="button" class="main-btn" id="login">Google 계정으로 로그인</button></div>
-    <p class="msg none" hidden>비공개 쪽에는 맞는 것이 없습니다.</p>
-  </section>
+      <p class="msg none" hidden>맞는 문서가 없습니다.</p>
+    </section>
+    <section class="pane plain" id="files">
+      <div class="box-head"><h2>자료실</h2><button type="button" class="text-btn" id="tidy" hidden>정리</button><button type="button" class="up-btn" id="up" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20V9m-5 5 5-5 5 5M5 4h14"/></svg>올리기</button></div>
+      <div class="card" id="fileList"><p class="msg">불러오는 중</p></div>
+      <p class="msg none" hidden>맞는 자료가 없습니다.</p>
+    </section>
+  </div>
 </main>
 <input type="file" id="pick" multiple hidden>
-<dialog id="ask"><h2></h2><p></p><ul></ul><div><button type="button" class="sub-btn" value="">취소</button><button type="button" class="main-btn" value="ok"></button></div></dialog>
+<dialog id="ask"><h2></h2><p></p><ul></ul><fieldset hidden><legend>누가 볼까요?</legend><label><input type="radio" name="who" value="closed"><span><b>팀만</b><small>팀 폴더를 공유받은 사람이 로그인하면 봅니다.</small></span></label><label><input type="radio" name="who" value="open"><span><b>누구나</b><small>로그인하지 않은 사람도 보고 내려받습니다.</small></span></label><p class="warn" hidden>고객 이름, 연락처, 계약 내용이 들어 있지 않은지 확인해 주세요.</p></fieldset><div class="ask-btns"><button type="button" class="sub-btn" value="">취소</button><button type="button" class="main-btn" value="ok"></button></div></dialog>
 <p class="toast" id="toast" role="status" hidden></p>
 <script src="docs.js?v=2" defer></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
