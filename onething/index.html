@@ -799,16 +799,21 @@ function idxNames(j){
   walk(j);return[...out];
 }
 let idxP=null; // 색인 읽기. AI로 보내기 전에 끝나기를 기다림
-function loadIndexes(){ // 이름을 가리는 데 쓰므로 일정 전용(잠금)일 때도, 앱을 꺼 두었을 때도 읽음
+// 신한FC 고객 이름 목록이 있는 자리. 관리자(소유자)는 공유하지 않는 '개인설정', 그 밖의 계정은 '설정'. 어느 쪽인지 따지지 않고 둘 다 읽어 합침
+const FC_IDX_DIRS=[["Claude","app","신한FC","개인설정"],IDX_DIR.shinhanfc];
+async function loadFcNames(){ // 하나라도 읽다가 실패하면 던짐(목록 일부만으로 가리지 않음). 이름이 하나도 없으면 빈 목록
+  const js=await Promise.all(FC_IDX_DIRS.map(d=>Drive.read(d,"말만해요_색인.json")));
+  return[...new Set(js.flatMap(j=>j?idxNames(j):[]))];
+}
+function loadIndexes(){ // 이름을 가리는 데 쓰므로 일정 전용(잠금)일 때도, 앱을 꺼 두었을 때도, 신한FC를 열어 주지 않은 계정도 읽음
   if(DEMO)return idxP=Promise.resolve(true);
   const g=gen;
   return idxP=(async()=>{
-    let ok=true;
-    await Promise.all(openApps().map(async a=>{
-      const d=IDX_DIR[a.id];if(!d)return;
-      try{const j=await Drive.read(d,"말만해요_색인.json");if(gen===g&&j)IDX[a.id]={names:idxNames(j)}}
-      catch(e){if(a.id==="shinhanfc")ok=false} // 사람 이름이 든 색인을 못 읽음
-    }));
+    const [ok]=await Promise.all([
+      loadFcNames().then(names=>{if(gen!==g||!names.length)return false;IDX.shinhanfc={names};return true},()=>false), // 파일이 없거나 비어도 '못 읽음'과 같음
+      ...openApps().filter(a=>a.id!=="shinhanfc"&&IDX_DIR[a.id]).map(async a=>{
+        try{const j=await Drive.read(IDX_DIR[a.id],"말만해요_색인.json");if(gen===g&&j)IDX[a.id]={names:idxNames(j)}}catch(e){}
+      })]);
     return ok;
   })();
 }
@@ -1463,14 +1468,18 @@ const NAME_JOSA="이랑|이하고|이한테|이에게|이가|이는|이를|이�
 const NOT_NAME2=/^(금요|목요|이틀|하루|한시|한\s?달|한번|한주|연차|연휴|연말|연초|안내|변경|편집|추가|추석|설날|신정|구정|정오|정각|정시|지난|지금|지워|예약|예정|이동|기록|기념|기간|기한|함께|장소|제목|제외|전부|전체|전날|전달|전화|모두|모든|모레|모임|공휴|이달|이번|이후|이전|이내|채워|표시|주중|주말|주간|주차|주유|주행|변동|천천히|서둘러|구글|차차차|하양이|방금|반복|선약|정비|정말|정기|조금|현재|차량|오전|오후|오늘|아침|저녁|점심|내일|어제|다음|보험|고객|상담|미팅|방문|면담|만남|연락|일정|약속|회의|회식|교육|신한|국민은|우리은|하나은|기업은|농협|보장|이관|가망|진행|따행|[이오육구천](십|백|천|월|개월|일|분))/;
 const NOT_NAME3=/(요일|역|시간|일정|회의|미팅|상담|보고|교육|은행|병원|학교|회사|카페|식당)$/;
 const NAME_TITLE=/^\s?(?:님|씨|고객|만남|상담|미팅|면담|방문|통화|연락|약속|만나)/;
+/* 목록에 있는 이름 찾기. 세 글자부터는 "응웬 티 란"처럼 띄어 적힌 것과 영문 대소문자도 같은 이름으로 봄. 두 글자는 다른 말과 겹치기 쉬워 그대로만 */
+const nmKey=x=>String(x).replace(/\s/g,"").toLowerCase();
+const nmRe=nm=>{const c=[...nmKey(nm)].map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));return new RegExp(c.join(c.length>2?"\\s?":""),"gi")};
+const allNames=()=>[...new Set(Object.values(IDX).flatMap(x=>x.names))].filter(x=>nmKey(x).length>=2).sort((a,b)=>b.length-a.length);
+const nameLeft=text=>{const k=nmKey(text);return allNames().some(nm=>k.includes(nmKey(nm))&&nmRe(nm).test(text))};
 function anonymize(masked){
   const map={},cnt={};
   const put=(kind,w)=>{for(const k in map)if(map[k]===w)return k;const ph="["+kind+(cnt[kind]=(cnt[kind]||0)+1)+"]";map[ph]=w;return ph};
   let t=String(masked).replace(AI_MAIL,w=>put("이메일",w)).replace(AI_PHONE,(a,b,w)=>b+put("전화",w));
   t=t.replace(AI_ACCT,(a,b,w)=>isDateNum(w)||w.replace(/\D/g,"").length<9?a:b+put("번호",w)).replace(/\d{7,}/g,w=>put("번호",w)).replace(AI_HANNUM,w=>put("번호",w.trim())+(/\s$/.test(w)?" ":""));
   for(const re of AI_ADDRS)t=t.replace(re,w=>put("주소",w.trim())+(/\s$/.test(w)?" ":""));
-  const names=[...new Set(Object.values(IDX).flatMap(x=>x.names))].sort((a,b)=>b.length-a.length);
-  for(const nm of names)if(t.includes(nm))t=t.split(nm).join(put("고객",nm));
+  for(const nm of allNames())if(nmKey(t).includes(nmKey(nm)))t=t.replace(nmRe(nm),w=>put("고객",w));
   t=t.replace(/[가-힣]+/g,(w,i,all)=>{
     if(/[\[가-힣]/.test(all[i-1]||"")||/^\d*\]/.test(all.slice(i+w.length)))return w; // 자리표시자 안쪽
     if(NOT_NAME.test(w)||NOT_NAME2.test(w))return w;
@@ -1517,11 +1526,11 @@ async function aiCall(prompt,fetcher){ // 중계(Claude) → Gemini 순으로 �
   const raw=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(x=>x.text||"").join("");
   return JSON.parse(String(raw||"").replace(/^```json|```$/g,"").trim());
 }
-const needIdx=async()=>{if(!await idxReady()){lastAi="고객 이름 목록을 못 읽어 AI로 보내지 않음(규칙으로 해석)";throw new Error("이름 목록 없음")}};
+const needIdx=async()=>{if(!await idxReady()){lastAi="고객 이름 목록이 없거나 못 읽어 AI로 보내지 않음(규칙으로 해석). 신한FC를 한 번 열면 목록이 만들어져요";throw new Error("이름 목록 없음")}};
 async function geminiFirst(maskedText,apps,fetcher){
   const g0=gen;await needIdx();if(gen!==g0)return null;
   const an=anonymize(maskedText);
-  for(const nm of Object.values(IDX).flatMap(x=>x.names))if(an.text.includes(nm))return null; // 이름이 남아 있으면 보내지 않음(규칙으로)
+  if(nameLeft(an.text))return null; // 이름이 남아 있으면 보내지 않음(규칙으로)
   const ids=apps.map(a=>a.id);
   const catalog=apps.map(a=>({app:a.id,name:a.name,kinds:a.kinds.map(k=>k.id+":"+k.label)}));
   const prompt="너는 한국어 비서 앱 '말만해요'의 분류기다. 사용자가 말한 한 문장(이름·민감 값은 [고객1] [사람1] [전화1] [주소1] 같은 자리표시자로 가려져 있으니 그대로 둬라)을 분류해 JSON으로만 답해라.\n앱 목록: "+JSON.stringify(catalog)+
@@ -1559,7 +1568,7 @@ async function geminiFirst(maskedText,apps,fetcher){
 async function calAiParse(maskedText,fetcher){
   const g0=gen;await needIdx();if(gen!==g0)return null;
   const an=anonymize(maskedText);
-  for(const nm of Object.values(IDX).flatMap(x=>x.names))if(an.text.includes(nm))return null;
+  if(nameLeft(an.text))return null;
   const now=new Date(),wd="일월화수목금토"[now.getDay()];
   const prompt="너는 구글 캘린더 전용 비서다. 오늘은 "+todayStr()+"("+wd+"요일), 지금은 "+pad(now.getHours())+":"+pad(now.getMinutes())+"이다. 사용자가 말한 한 문장([고객1] [사람1] [전화1] [주소1] 같은 자리표시자는 그대로 둬라)을 일정 명령 JSON 하나로만 답해라. 설명 금지."+
    "\nop: add(새 일정) | edit(있는 일정 고치기) | delete(지우기) | list(일정 묻기·보기) | none(일정과 무관한 말)."+
