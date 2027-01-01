@@ -8,7 +8,7 @@
     { mark: "팀만", folder: "1rN8BBAaZuCkz-qD5rhtmXosjsZhZOlP0" },
     { mark: "관리자만", folder: "1HyTyWYksYKLsR-4zDrUJaOv-TB3d3H1N" },
   ];
-  const LIB = { open: "PUBLIC_LIBRARY", closed: "TEAM_LIBRARY" }; // 자료실 폴더. open만 "링크가 있는 모든 사용자"에게 보기로 공유한다
+  const LIB = { open: "11McrXX5wbSJGF-y4DHMF1Fg9oSu_0Hzj", closed: "1hnwsK3C1XweVRY1U9rPlwxMokg3AG_aZ" }; // 자료실 폴더. open만 "링크가 있는 모든 사용자"에게 보기로 공유한다
   const KEY = ""; // 로그인하지 않은 사람이 공개 자료실 목록을 읽을 때 쓰는 브라우저용 열쇠. 이 사이트 주소와 Drive API로만 제한한 것을 넣는다
   const CLIENT = "482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com";
   const READ = "https://www.googleapis.com/auth/drive.readonly", DRIVE = "https://www.googleapis.com/auth/drive";
