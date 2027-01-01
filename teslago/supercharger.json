@@ -1,7 +1,7 @@
 {
-"updated": "2026-12-26 17:24",
+"updated": "2027-01-01 11:00",
 "source": "supercharge.info",
-"count": 189,
+"count": 194,
 "sites": [
 {
 "id": "1396",
@@ -155,6 +155,17 @@
 "lng": 127.927647,
 "stalls": 9,
 "kw": 250,
+"hw": false
+},
+{
+"id": "12237",
+"en": "Wonju, South Korea - Chiak-ro",
+"place": "",
+"addr": "강원특별자치도 원주시 신림면 치악로",
+"lat": 37.25334,
+"lng": 128.049465,
+"stalls": 4,
+"kw": 500,
 "hw": false
 },
 {
@@ -653,6 +664,17 @@
 "hw": false
 },
 {
+"id": "12238",
+"en": "Yongin-si, South Korea - Jubuk-ro",
+"place": "",
+"addr": "경기도 용인시 처인구 고림동 영동고속도로",
+"lat": 37.247996,
+"lng": 127.239283,
+"stalls": 4,
+"kw": 500,
+"hw": true
+},
+{
 "id": "6629",
 "en": "Yongin, South Korea - Pogok",
 "place": "",
@@ -771,6 +793,17 @@
 "lng": 127.085787,
 "stalls": 6,
 "kw": 250,
+"hw": false
+},
+{
+"id": "8558",
+"en": "Pocheon-si, South Korea",
+"place": "",
+"addr": "경기도 포천시 선단동 호국로",
+"lat": 37.848532,
+"lng": 127.159672,
+"stalls": 8,
+"kw": 306,
 "hw": false
 },
 {
@@ -1808,6 +1841,17 @@
 "hw": false
 },
 {
+"id": "12242",
+"en": "Gunsan, South Korea - Seohaean Expressway",
+"place": "",
+"addr": "전북특별자치도 군산시 창오리 서해안고속도로",
+"lat": 35.98061,
+"lng": 126.829394,
+"stalls": 4,
+"kw": 500,
+"hw": true
+},
+{
 "id": "6405",
 "en": "Wanju, South Korea",
 "place": "봉비로",
@@ -1941,13 +1985,24 @@
 },
 {
 "id": "6058",
-"en": "Dangjin, South Korea - Moda Outlet",
+"en": "Dangjin Haengdamdo, South Korea - Moda Outlet",
 "place": "",
-"addr": "충청남도 당진시 복운리",
-"lat": 36.941454,
-"lng": 126.810368,
+"addr": "충청남도 당진시 복운리 서해안고속도로",
+"lat": 36.940999,
+"lng": 126.81087,
 "stalls": 8,
 "kw": 250,
+"hw": true
+},
+{
+"id": "12687",
+"en": "Dangjin-si, South Korea - Seohaean Expressway",
+"place": "",
+"addr": "충청남도 당진시 복운리 서해안고속도로 275",
+"lat": 36.94547,
+"lng": 126.806281,
+"stalls": 8,
+"kw": 325,
 "hw": true
 },
 {
