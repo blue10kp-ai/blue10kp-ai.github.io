@@ -4,26 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>문서</title>
-<link rel="stylesheet" href="docs.css?v=1">
+<title>문서 사이트</title>
+<link rel="stylesheet" href="docs.css?v=2">
 </head>
-<body>
-<header class="top"><div class="top-row"><h1 id="title">문서</h1><a class="top-btn" id="openDrive" target="_blank" rel="noopener" hidden>드라이브에서 열기</a><button type="button" class="top-btn" id="close" hidden>닫기</button><button type="button" class="top-btn" id="logout" hidden>로그아웃</button></div></header>
-<main class="wrap" id="list">
-  <section class="part">
-    <div class="part-head"><h2>공개 문서</h2><span class="note">누구나 읽습니다</span></div>
-    <div class="card">
-      <!-- 공개 문서를 더하려면 아래 한 줄을 복사해 주소, 제목, 설명을 바꾼다 -->
-      <a class="doc" href="shlife-guide/"><span><b>신한FC 사용 설명서</b><small>팀에서 쓰는 앱의 화면별 사용법</small></span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<body class="home">
+<header class="top">
+  <div class="top-row"><h1 id="title">문서 사이트</h1><a class="top-btn" id="openDrive" target="_blank" rel="noopener" hidden>드라이브에서 열기</a><button type="button" class="top-btn" id="close" hidden>닫기</button><button type="button" class="top-btn" id="logout" hidden>로그아웃</button></div>
+  <div id="tools">
+    <label class="find"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="find" autocomplete="off" placeholder="문서와 자료 찾기" aria-label="문서와 자료 찾기"></label>
+    <div class="tabs">
+      <button type="button" data-tab="open" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>공개<i></i></button>
+      <button type="button" data-tab="closed" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>비공개<i></i></button>
     </div>
+  </div>
+</header>
+<main class="panes" id="list">
+  <section class="pane open" id="open" aria-label="공개">
+    <p class="who"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><b>공개</b><span>누구나 볼 수 있습니다</span></p>
+    <div class="box">
+      <div class="box-head"><h2>문서</h2></div>
+      <div class="card">
+        <!-- 공개 문서를 더하려면 아래 한 줄을 복사해 주소, 제목, 설명을 바꾼다 -->
+        <div class="row"><a href="shlife-guide/"><em class="kind k-doc">문서</em><span><b>신한FC 사용 설명서</b><small>팀에서 쓰는 앱의 화면별 사용법</small></span></a></div>
+      </div>
+    </div>
+    <div id="openFiles"></div>
+    <p class="msg none" hidden>공개 쪽에는 맞는 것이 없습니다.</p>
   </section>
-  <section class="part">
-    <div class="part-head"><h2>제한 문서</h2><span class="note">허용된 구글 계정만 읽습니다</span></div>
+  <section class="pane closed" id="closed" aria-label="비공개">
+    <p class="who"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>비공개</b><span>허용된 구글 계정만 볼 수 있습니다</span></p>
     <div id="spaces"></div>
-    <div class="card gate" id="gate"><p class="note" id="why" role="status">허용된 구글 계정으로 로그인하면 목록이 나옵니다.</p><button type="button" class="main-btn" id="login">Google 계정으로 로그인</button></div>
+    <div class="card gate" id="gate"><p id="findGate" hidden>로그인하면 비공개 문서도 찾습니다.</p><p id="why" role="status">허용된 구글 계정으로 로그인하면 목록이 나옵니다.</p><button type="button" class="main-btn" id="login">Google 계정으로 로그인</button></div>
+    <p class="msg none" hidden>비공개 쪽에는 맞는 것이 없습니다.</p>
   </section>
 </main>
-<script src="docs.js?v=1" defer></script>
+<input type="file" id="pick" multiple hidden>
+<dialog id="ask"><h2></h2><p></p><ul></ul><div><button type="button" class="sub-btn" value="">취소</button><button type="button" class="main-btn" value="ok"></button></div></dialog>
+<p class="toast" id="toast" role="status" hidden></p>
+<script src="docs.js?v=2" defer></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>
