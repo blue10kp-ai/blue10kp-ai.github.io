@@ -20,7 +20,7 @@
   function mark() {
     const shown = groups.filter((g) => !g.hidden), end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && scrollY > 0;
     const now = end ? shown.at(-1) : shown.filter((g) => g.getBoundingClientRect().top <= 130).at(-1) || shown[0];
-    links.forEach((a) => (now && a.hash === "#" + now.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    links.forEach((a) => (now && a.hash === "#" + (now.dataset.menu || now.id) ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
   }
   addEventListener("scroll", mark, { passive: true }); addEventListener("resize", mark); mark();
 })();
