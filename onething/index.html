@@ -43,7 +43,7 @@ html[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scrollbar-gutter:stable;min-height:100%} /* 스크롤바 자리를 늘 비워 둬서, 스크롤바가 생기고 사라져도 고정 버튼이 밀리지 않음 */
 html,body{font-family:var(--font);font-size:15px;line-height:1.5;background:var(--bg);color:var(--t1)}
-body{margin:0;padding-bottom:calc(96px + env(safe-area-inset-bottom))} /* 아래 96px: 오른쪽 아래 말만해요 버튼에 취소·저장·보내기 버튼이 가리지 않게 */
+body{margin:0;padding-bottom:calc(96px + env(safe-area-inset-bottom))} /* 아래 96px: 아래 가운데 말만해요 버튼에 취소·저장·보내기 버튼이 가리지 않게 */
 button,input,select,textarea{font-family:var(--font)}
 button{color:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 16px 8px;min-height:56px;display:flex;align-items:center;font-size:17px;font-weight:600}
@@ -77,7 +77,7 @@ input[type=password],input[type=text],input:not([type]),select{width:100%;height
 .choice .btn b{color:var(--accent);margin-right:6px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--accent-weak);border-top-color:var(--accent);border-radius:50%;vertical-align:-2px;margin-right:8px;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.msg{margin:0;padding:10px 12px;border-radius:var(--r-card);background:var(--accent-weak);font-size:13.5px;white-space:pre-line}
+.msg{margin:0;padding:10px 12px;border-radius:var(--r-card);background:var(--accent-weak);font-size:13.5px;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
 .warn{border:1px solid var(--warn);border-left:3px solid var(--warn);background:var(--surface);border-radius:var(--r-card);padding:8px 10px;font-size:13px;margin:8px 0}
 .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
@@ -115,7 +115,9 @@ html.modopen,html.modopen body{overflow:hidden} /* 모듈이 떠 있을 땐 뒤 
 .mfl svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .mfl.pill{left:auto;right:max(20px,env(safe-area-inset-right));width:auto;height:32px;padding:0 12px;border-radius:16px;font-size:12px;font-weight:600;color:var(--t2)}
 #modbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--surface)}
-#fab{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:var(--fabl,calc(var(--fabb,24px) + env(safe-area-inset-bottom)));z-index:42;width:56px;height:56px;border-radius:50%;border:0;padding:0;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.2);transition:transform var(--t-fast) var(--ease),bottom 200ms var(--ease)}
+/* 말만해요 버튼: 한 손으로 쥐었을 때 어느 손 엄지든 닿게 아래 가운데. 항상일상을 안에 띄웠을 때만 그 앱의 가운데 메뉴와 겹치지 않게 오른쪽 아래 */
+#fab{position:fixed;left:calc(50% - 28px);bottom:var(--fabl,calc(var(--fabb,24px) + env(safe-area-inset-bottom)));z-index:42;width:56px;height:56px;border-radius:50%;border:0;padding:0;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.2);transition:transform var(--t-fast) var(--ease),bottom 200ms var(--ease)}
+#fab.side{left:auto;right:max(24px,env(safe-area-inset-right))}
 #fab:active{transform:scale(.96)}
 #gear{position:fixed;top:calc(6px + env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:43;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--t2);display:flex;align-items:center;justify-content:center;padding:0}
 #gear:active{background:var(--accent-weak)}
@@ -128,13 +130,15 @@ header{padding-right:60px}
 #fab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #scrim{position:fixed;inset:0;z-index:40;background:rgba(10,14,20,.4);opacity:0;visibility:hidden;transition:opacity 200ms,visibility 0s linear 200ms}
 #scrim.open{opacity:1;visibility:visible;transition-delay:0s}
-#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:max(70vw,min(320px,100vw));height:auto;min-height:300px;max-height:56vh;max-height:56dvh;z-index:41;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform 240ms var(--ease),visibility 0s linear 240ms}
+#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:max(70vw,min(320px,100vw));height:auto;min-height:324px;max-height:56vh;max-height:56dvh;z-index:41;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform 240ms var(--ease),visibility 0s linear 240ms}
 #sheet.open{transform:none;visibility:visible;transition-delay:0s}
 #sheet .modbar{border-radius:16px 16px 0 0;padding-top:4px}
-#sheetBody{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px}
-#sheetBody.hascard{padding-bottom:128px} /* 카드가 있을 땐 아래를 비워 마이크 버튼에 안 가리게 */
+#sheetBody{flex:1;min-height:0;overflow:auto;padding:4px 16px 8px;margin-bottom:calc(92px + env(safe-area-inset-bottom))} /* 맨 아래 92px은 마이크 버튼 자리. 내용은 그 위에서만 움직여 버튼에 가리지 않음 */
+#sheet:has(.hascard){max-height:84vh;max-height:84dvh} /* 카드의 [실행]까지 한눈에 */
+html.sheetopen #fab{bottom:calc(24px + env(safe-area-inset-bottom))}
 #sheetBody .acts{margin-top:8px;justify-content:center}
 #sheetBody .acts .btn{flex:0 1 220px} /* 보내기 버튼은 가운데 */
+#sheetBody .card .acts{flex-wrap:nowrap}#sheetBody .card .acts .btn{flex:1 1 0;min-width:0;height:44px} /* 카드의 단추는 한 줄로 크게 */
 #sheetBody .card{background:transparent;border:0;padding:8px 0;margin-bottom:0}
 #sheetBody textarea{min-height:68px;height:68px}
 #sheetBody .ast{margin:0 0 4px}
@@ -508,11 +512,20 @@ function updateFab(){
   const m=modApp&&MODS[modApp],r=document.documentElement.style;
   $("#fab").hidden=!(db&&$("#login").hidden)||(!sheetOpen&&!!(m&&m.fabHide));
   $("#fab").classList.toggle("rec",!!listening);
+  $("#fab").classList.toggle("side",modApp==="goodday"&&!sheetOpen);
   {const g=$("#gear");if(g)g.hidden=!(db&&$("#login").hidden)||!!modApp} // 앱 화면을 보는 동안은 톱니를 숨김(앱 화면만 보이게)
   $("#fab").setAttribute("aria-label",sheetOpen?"말로 입력":"말만해요 열기");
   // 앱의 떠 있는 버튼과 겹치면 위로: 바닥에서 max(16, lift+12)px, 화면 위 절반은 넘지 않게. lift 0이면 원래 자리
-  if(m&&m.fabLift>0)r.setProperty("--fabl","min(50vh,"+Math.max(16,m.fabLift+12)+"px)");else r.removeProperty("--fabl");
-} // 앱을 연 뒤에는 늘 오른쪽 아래에 떠 있음
+  const lift=m?Math.max(m.fabLift||0,m.midLift||0):0;
+  if(!sheetOpen&&lift>0)r.setProperty("--fabl","min(50vh,"+Math.max(16,lift+12)+"px)");else r.removeProperty("--fabl");
+} // 앱을 연 뒤에는 늘 아래 가운데에 떠 있음
+// 신한FC는 오른쪽 끝에 닿는 단추만 lift로 알려 줌 → 가운데 버튼과 겹치는 아래쪽 알림과 저장 줄은 여기서 재어 봄(같은 주소라 읽을 수 있음)
+setInterval(()=>{
+  const m=modApp==="shinhanfc"&&!document.hidden&&MODS[modApp];if(!m)return;
+  let n=0;try{const w=m.frame.contentWindow,c=w.innerWidth/2,H=w.innerHeight;
+    w.document.querySelectorAll(".toast,.newver,.talk-foot,.rt-foot,[data-info-save],.s-pick").forEach(e=>{const x=e.getBoundingClientRect();if(x.width&&x.height&&x.left<c+36&&x.right>c-36&&x.bottom>=H-240&&x.top<H&&x.top>H/2)n=Math.max(n,Math.round(H-x.top))})}catch(e){}
+  if(n!==(m.midLift||0)){m.midLift=n;updateFab()}
+},250);
 function pushLayer(){try{history.pushState({ot:1},"");return true}catch(e){return false}}
 let popCb=null,popT=null;
 // 우리가 쌓은 history 칸을 걷는다. 끝난(popstate) 뒤에 cb를 부름: 그 전에 앱 iframe에 메시지를 보내면 앱의 history.back()이 이 칸을 대신 걷어 버려 검색이 안 먹음
@@ -801,16 +814,21 @@ function idxNames(j){
 let idxP=null; // 색인 읽기. AI로 보내기 전에 끝나기를 기다림
 // 신한FC 고객 이름 목록이 있는 자리. 관리자(소유자)는 공유하지 않는 '개인설정', 그 밖의 계정은 '설정'. 어느 쪽인지 따지지 않고 둘 다 읽어 합침
 const FC_IDX_DIRS=[["Claude","app","신한FC","개인설정"],IDX_DIR.shinhanfc];
-async function loadFcNames(){ // 하나라도 읽다가 실패하면 던짐(목록 일부만으로 가리지 않음). 이름이 하나도 없으면 빈 목록
+const bareNm=n=>String(n||"").replace(/\(\d{6}\)\s*$/,"").trim(); // "홍길동(900101)" → 홍길동
+async function loadFcNames(){ // → {names, people}. 하나라도 읽다가 실패하면 던짐(목록 일부만으로 가리지 않음). 이름이 하나도 없으면 빈 목록
   const js=await Promise.all(FC_IDX_DIRS.map(d=>Drive.read(d,"말만해요_색인.json")));
-  return[...new Set(js.flatMap(j=>j?idxNames(j):[]))];
+  return{names:[...new Set(js.flatMap(j=>j?idxNames(j):[]).flatMap(n=>[n,bareNm(n)]).filter(Boolean))],people:fcPeople(js)};
+}
+function fcPeople(js){ // 일정과 이을 고객. 오래된 목록에는 지금 없는 고객이 있을 수 있어 가장 새 목록 하나만 씀. 다른 계정이 만든 목록은 쓰지 않음
+  const j=js.filter(x=>x&&Array.isArray(x["고객"])&&(!x["계정"]||String(x["계정"]).toLowerCase()===String(me).toLowerCase())).sort((a,b)=>String(b["갱신"]||"").localeCompare(String(a["갱신"]||"")))[0],ids=new Set(),t=v=>String(v==null?"":v).trim();
+  return(j?j["고객"]:[]).map(c=>({id:t(c&&c["고객ID"]),name:bareNm(c&&c["이름"]),fc:t(c&&c["담당FC"]),kind:t(c&&c["분류"]),year:t(c&&c["생년"])})).filter(c=>c.id&&c.name.length>1&&!ids.has(c.id)&&ids.add(c.id));
 }
 function loadIndexes(){ // 이름을 가리는 데 쓰므로 일정 전용(잠금)일 때도, 앱을 꺼 두었을 때도, 신한FC를 열어 주지 않은 계정도 읽음
   if(DEMO)return idxP=Promise.resolve(true);
   const g=gen;
   return idxP=(async()=>{
     const [ok]=await Promise.all([
-      loadFcNames().then(names=>{if(gen!==g||!names.length)return false;IDX.shinhanfc={names};return true},()=>false), // 파일이 없거나 비어도 '못 읽음'과 같음
+      loadFcNames().then(x=>{if(gen!==g||!x.names.length)return false;IDX.shinhanfc={...x,at:Date.now()};return true},()=>false), // 파일이 없거나 비어도 '못 읽음'과 같음
       ...openApps().filter(a=>a.id!=="shinhanfc"&&IDX_DIR[a.id]).map(async a=>{
         try{const j=await Drive.read(IDX_DIR[a.id],"말만해요_색인.json");if(gen===g&&j)IDX[a.id]={names:idxNames(j)}}catch(e){}
       })]);
@@ -1211,9 +1229,9 @@ function updateGear(){ // 오른쪽 위 톱니바퀴: 설정으로 들어가고,
   const t=$("#ttl");if(t)t.textContent=view==="set"?"설정":"말만해요";
 }
 function homeHtml(){
-  if(locked())return `<div class="card"><h3>말로 일정을 넣으세요</h3><div class="t">오른쪽 아래 파란 버튼을 누르고 말하면 내 구글 캘린더에 일정을 넣어요. 넣기 전에 확인 카드를 보여 드려요.</div>
+  if(locked())return `<div class="card"><h3>말로 일정을 넣으세요</h3><div class="t">아래 가운데 파란 버튼을 누르고 말하면 내 구글 캘린더에 일정을 넣어요. 넣기 전에 확인 카드를 보여 드려요.</div>
     <p class="k" style="margin:8px 0 0">예) “내일 오후 3시 김OO 상담” · “금요일 하루 종일 연차” · “다음주 화요일 10시 강남역 미팅 한 시간 전에 알림” · “매주 월요일 9시 팀 회의” · “오늘 일정” · “금요일 회식을 월요일로 옮겨줘”</p></div>`;
-  return `<div class="card"><h3>말로 하세요</h3><div class="t">오른쪽 아래 파란 버튼을 누르고 말하면 알맞은 앱으로 보내요.</div>
+  return `<div class="card"><h3>말로 하세요</h3><div class="t">아래 가운데 파란 버튼을 누르고 말하면 알맞은 앱으로 보내요.</div>
     <p class="k" style="margin:8px 0 0">예) “김OO 고객 검색” · “내일 3시 김OO 상담 일정 추가” · “하양이 206260” · “오늘 일정”</p></div>`;
 }
 function render(){
@@ -1263,7 +1281,14 @@ function pendingHtml(){
     const c=p.cal;
     return `<div class="card"><h3>이렇게 처리할까요?</h3><div class="msg"><b>${esc(c.opLabel)}</b>\n${esc(p.lines.join("\n"))}</div>
       ${c.op==="delete"?`<div class="warn">구글 캘린더에서 지웁니다. 끝난 뒤 ‘되돌리기’로 복원할 수 있어요.</div>`:""}
+      ${p.cust&&p.cust.list?`<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" id="custre">고객 바꾸기</button></div>`:""}
       <div class="acts"><button class="btn" id="calno">아니요</button><button class="btn ${c.op==="delete"?"dng":"pri"}" id="calgo">실행</button></div></div>`;
+  }
+  if(p.stage==="cust"){
+    const q=p.cust,names=[...new Set(q.list.map(c=>c.name))];
+    return `<div class="card"><h3>${q.heard?"혹시 이 고객인가요?":names.length>1?"어느 고객과 연결할까요?":"‘"+esc(names[0])+"’ 고객이 "+q.list.length+"명이에요. 누구인가요?"}</h3><div class="msg">${esc(q.title+"\n"+p.add.when)}</div>
+      <div class="choice">${q.list.map((c,i)=>`<button class="btn" data-cust="${i}"><b>${i+1}</b>${esc(c.name)}&nbsp;<span class="k">${esc(custText(c))}</span></button>`).join("")}
+      <button class="btn" data-cust="-1">연결하지 않고 등록</button><button class="btn" id="calno">아니요, 그만</button></div></div>`;
   }
   if(p.stage==="answer"){
     return `<div class="card"><h3>${esc(p.ansTitle)}</h3>
@@ -1282,7 +1307,7 @@ function pendingHtml(){
 }
 function logHtml(){
   const rs=db.records.slice().reverse();
-  if(!rs.length)return `<div class="card"><div class="empty">아직 기록이 없어요.<br>오른쪽 아래 말만해요 버튼으로 말해 보세요.</div></div>`;
+  if(!rs.length)return `<div class="card"><div class="empty">아직 기록이 없어요.<br>아래 가운데 말만해요 버튼으로 말해 보세요.</div></div>`;
   return `<div class="card">`+rs.map(r=>{
     const direct=r.target&&adapter(r.target.app)&&adapter(r.target.app).direct;
     const st=r.status==="find"?["ask","검색 중"]:r.status==="done"?["ok",direct?"바로 처리함":(r.target&&r.target.kind==="nav")?"화면 열기":"받은편지함에 담음"]:r.status==="ask"?["ask","되묻는 중"]:r.status==="cancelled"?["bad","취소함"]:r.status==="kept"?["","기록만 함"]:["bad","실패"];
@@ -1307,6 +1332,7 @@ function setHtml(){
     <b>자동 업데이트</b>: 새 버전이 나오면 앱을 다시 열거나 볼 때 알아서 새로 불러오고, 보던 화면으로 돌아와요. 말하는 중이거나 확인 카드·안에 띄운 앱이 열려 있으면 끝난 뒤에 바꿔요. 안에 띄운 앱들도 이때 새 버전으로 열려요.<br>
     <b>듣기</b>: 파란 버튼을 누르면 듣기 시작하고, 다시 누르면 끝나요. 중간에 쉬어도 끊기지 않아요. 다 들은 뒤 [보내기]를 누르세요. 2분 동안 말이 없으면 저절로 꺼지고, 글자를 직접 고치면 듣기를 끝내요.<br>
 <b>일정 등록</b>: “내일 오후 3시 김OO 고객 상담 일정 추가” — 기본은 1팀 캘린더예요. 설정의 ‘제목 앞 글자’에 적은 글자만 제목 앞에 붙고, 비워 두면 아무것도 안 붙어요. “최)김OO 상담”처럼 직접 넣으면 그대로 붙어요. “내 일정에 …”라고 하면 내 캘린더에 글자 없이 등록해요.<br>
+    <b>고객 연결</b>: 등록할 때 말한 이름을 신한FC 고객에서 찾아 일정과 이어 줘요. 확인 카드에 그 고객이 보이고, 신한FC에서 일정을 열면 바로 그 고객으로 나와요. 같은 이름이 여럿이거나 비슷한 이름이면 누구인지 물어봐요. 다른 분이면 [고객 바꾸기]를 누르세요. 이름 목록은 AI로 보내지 않아요.<br>
     <b>일정 수정</b>: “내일 3시 김OO 상담을 5시로 바꿔줘”, “금요일 회식을 다음주 월요일로 옮겨줘”, “김OO 1시간 미뤄줘”, “김OO 30분 당겨줘”, “김OO 하루 미뤄줘” — 1팀 캘린더에서는 내 일정만 고치고 지워요.<br>
     <b>일정 삭제</b>: “내일 김OO 상담 일정 삭제해줘” — 여러 개가 걸리거나 꼭 맞는 일정이 없으면 고르게 해요. 반복 일정은 그날 하나만 지워요.<br>
     <b>일정 질문</b>: “오늘 일정은?”, “내일 약속 있어?”, “이번 주 일정 알려줘”, “다음 일정은 언제야?” — 답이 바로 카드로 나오고, 카드에서 [수정]·[삭제]를 누를 수 있어요. 일정 내용은 AI로 보내지 않고 앱 안에서만 정리해요.<br>
@@ -1320,7 +1346,7 @@ function setHtml(){
     <b>이관·가망·DB·진행</b>: “이관 보여줘”, “가망 고객 보여줘”, “DB 보여줘”, “진행 고객 보여줘”, “진행 삭제 고객 보여줘”, “진행 보관 고객 보여줘”, “DB 보관 보여줘”는 신한FC 고객 검색에서 그 분류만 보여 주고, “이관 보관 보여줘”, “따행 보관”은 영업의 보관 목록을 열어 줘요(“김OO 이관 보여줘”처럼 이름을 붙이면 그 이름만). <b>이달이관·따행</b>: “이달이관 보여줘”, “지난달 이관 보여줘”, “따행 보여줘”는 신한FC 영업 화면의 해당 탭이 열려요.<br>
     <b>차차차</b>: “이번 달 주행 얼마야”, “차 요약 보여줘”, “지난달 충전비 알려줘”는 요약, “주행 기록 보여줘”는 기록, “정비 기록 보여줘”·“충전 비용 알려줘”는 정비·비용 화면이 열려요. “빨강이 …”처럼 차 이름을 말하면 그 차로 열려요.<br>
     <b>하양이·빨강이</b>: 차 이름을 말하면 잠금과 상관없이 차차차로 보내요(“일정”, “예약”, “약속”이라고 하면 캘린더). <b>누적거리 적기</b>: “하양이 누적거리 2000”, “하양이 2천”, “하양이 20만 6260”처럼 말하면 그 차의 누적거리만 넣어요(날짜는 오늘). 차차차 화면을 열지 않고 결과만 보여 줘요. 지금 적힌 값보다 작거나 한 번에 5,000km 넘게 늘면 넣기 전에 물어봐요. 충전비·정비는 “하양이 충전 3만원”처럼 낱말을 같이 말하세요.<br>
-    <b>묻는 창과 말만해요 버튼</b>: 앱을 열면 묻는 창이 열린 채로 시작해요. 답 카드도 이 창 안에 나와요. X로 닫으면 뒤의 최근 기록이 보이고, 오른쪽 아래 말만해요 버튼은 어느 화면에서나 떠 있어서 누르면 창이 다시 열려요.<br>
+    <b>묻는 창과 말만해요 버튼</b>: 앱을 열면 묻는 창이 열린 채로 시작해요. 답 카드도 이 창 안에 나와요. X로 닫으면 뒤의 최근 기록이 보이고, 아래 가운데 말만해요 버튼은 어느 화면에서나 떠 있어서(항상일상 안에서는 오른쪽 아래) 누르면 창이 다시 열려요.<br>
     <b>새로 적는 것은 편지로</b>: “오늘 본 영화 기록해줘”, “충전 40kWh 기록해줘”처럼 다른 앱에 기록을 새로 남기는 말은 그 앱의 받은편지함에 남기고, 카드의 [앱으로 열기]로 그 앱을 열 수 있어요(앱을 열면 반영돼요. 항상일상은 처음 한 번만 받을 기록을 골라요). 신한FC 상담 메모는 신한FC 고객 화면을 열어 직접 적어요. 읽기인지 쓰기인지 애매하면 어디로 보낼지 물어봐요.<br>
     <b>설정</b>: 오른쪽 위 톱니바퀴를 누르면 들어가고, 같은 자리의 X로 닫아요. 아래 메뉴와 기록 화면은 없어졌어요.<br>
     <b>AI 해석</b>: 설정에 ‘Claude 중계 서버 주소’를 넣으면 앱이 바로 아는 말(화면 열기·검색·일정 보기 등)은 곧바로 열고, 애매한 말만 Claude(Haiku)가 해석해요. 키는 서버에만 있고, 허용된 구글 계정만 쓸 수 있어요. 서버가 안 되면 Gemini 키가 있을 때 그쪽으로, 없으면 규칙으로 해석해요.<br>
@@ -1354,11 +1380,13 @@ function bind(){
   document.querySelectorAll("[data-find]").forEach(b=>b.onclick=()=>doFind(b.dataset.find));
   const ro=$("#refopen");if(ro)ro.onclick=()=>{if(pending&&pending.nav)finishNav({...pending.nav,label:"고객 검색"},pending.rec)};
   const oa=$("#openapp");if(oa)oa.onclick=()=>{location.href=oa.dataset.dir}; // 편지를 남긴 앱을 같은 창에서 열기
-  const tx0=$("#txt");if(tx0&&pending&&["ask","pick","confirm"].includes(pending.stage)&&!matchMedia("(pointer:coarse)").matches)tx0.focus(); // 고르는 중에도 바로 새로 쓸 수 있게 커서
+  const tx0=$("#txt");if(tx0&&pending&&["ask","pick","cust","confirm"].includes(pending.stage)&&!matchMedia("(pointer:coarse)").matches)tx0.focus(); // 고르는 중에도 바로 새로 쓸 수 있게 커서
   const ng=$("#navgo"),nq=$("#navq");
   if(ng&&nq){const run=()=>{const q=nq.value.trim().slice(0,30);if(q&&pending&&pending.nav)finishNav({...pending.nav,q},pending.rec)};ng.onclick=run;nq.addEventListener("keydown",e=>{if(e.key==="Enter")run()});setTimeout(()=>nq.focus(),50)}
   const cn=$("#calno");if(cn)cn.onclick=()=>{if(pending){pending.rec.status="cancelled";save()}pending=null;render()};
   const ra=$("#reauth");if(ra)ra.onclick=()=>doLogin(false);
+  document.querySelectorAll("[data-cust]").forEach(b=>b.onclick=()=>custPick(+b.dataset.cust));
+  const cre=$("#custre");if(cre)cre.onclick=()=>{pending={...pending,stage:"cust"};render()};
   document.querySelectorAll("[data-evpick]").forEach(b=>b.onclick=()=>calPick(+b.dataset.evpick));
   document.querySelectorAll("[data-evdel]").forEach(b=>b.onclick=()=>{const e=pending.events[+b.dataset.evdel];pending={...pending,cal:{op:"delete",change:{}}};calConfirm(e)}); // 결과 카드 → 삭제 확인 카드
   document.querySelectorAll("[data-evedit]").forEach(b=>b.onclick=()=>{ // 결과 카드 → 수정할 말을 미리 적어 줌 (그 뒤는 확인 카드)
@@ -1769,7 +1797,7 @@ async function calApi(path,opt,asText){
 }
 const toEv=(c,x)=>{const allDay=!!x.start.date,p=s=>s.length<=10?ymdDate(s):new Date(s);
   return{calId:c.id,calName:c.name,id:x.id,title:String(x.summary||"(제목 없음)"),allDay,start:p(x.start.date||x.start.dateTime),end:p(x.end.date||x.end.dateTime),loc:String(x.location||""),rep:!!x.recurringEventId,
-    by:String((x.creator||{}).email||"").toLowerCase(),author:String(((x.extendedProperties||{}).shared||{}).shlifeAuthorName||"")}}; // by: 만든 계정, author: 신한FC 관리자가 고른 작성자
+    by:String((x.creator||{}).email||"").toLowerCase(),author:String(((x.extendedProperties||{}).shared||{}).shlifeAuthorName||""),priv:(x.extendedProperties||{}).private||{}}}; // by: 만든 계정, author: 신한FC 관리자가 고른 작성자
 const RealCal={
   cache:null,
   async calendars(){
@@ -1794,8 +1822,8 @@ const DemoCal={ // 시험 모드: 메모리에만 있음 (구글 호출 없음)
   async exists(c,id){return this.ev.find(e=>e.id===id&&!e.gone)||null},
   async list(c,a,b,q){return this.ev.filter(e=>e.calId===c.id&&!e.gone&&e.end>a&&e.start<b&&(!q||e.title.includes(q))).sort((x,y)=>x.start-y.start)},
   async insert(c,body){const bs=body.start.date?ymdDate(body.start.date):new Date(body.start.dateTime),be=body.end.date?ymdDate(body.end.date):new Date(body.end.dateTime);
-    const e={calId:c.id,calName:c.name,id:body.id||"d"+(++this.n),title:body.summary,loc:body.location||"",allDay:!!body.start.date,start:bs,end:be,by:me,author:""};this.ev.push(e);return e},
-  async patch(e,body){const t=this.ev.find(x=>x.id===e.id);if(body.summary!=null)t.title=body.summary;if(body.location!=null)t.loc=body.location;if(body.status==="confirmed")t.gone=false;
+    const e={calId:c.id,calName:c.name,id:body.id||"d"+(++this.n),title:body.summary,loc:body.location||"",allDay:!!body.start.date,start:bs,end:be,by:me,author:"",priv:(body.extendedProperties||{}).private||{}};this.ev.push(e);return e},
+  async patch(e,body){const t=this.ev.find(x=>x.id===e.id);if(body.summary!=null)t.title=body.summary;if(body.location!=null)t.loc=body.location;if(body.status==="confirmed")t.gone=false;if(body.extendedProperties)t.priv={...t.priv,...body.extendedProperties.private};
     if(body.start){t.allDay=!!body.start.date;t.start=body.start.date?ymdDate(body.start.date):new Date(body.start.dateTime);t.end=body.end.date?ymdDate(body.end.date):new Date(body.end.dateTime)}return t},
   async remove(e){this.ev.find(x=>x.id===e.id).gone=true},
   async restore(e){this.ev.find(x=>x.id===e.id).gone=false}
@@ -1818,6 +1846,68 @@ const writable=cals=>cals.filter(c=>c.write);
 function defaultCal(cals){const w=writable(cals);return w.find(c=>c.name===(cfg.calName||TEAM_CAL))||w.find(c=>c.name===TEAM_CAL)||w.find(c=>c.primary)||w[0]||null}
 async function myCal(cals){const w=writable(cals),nm=await myFc();return w.find(c=>nm&&c.name===nm)||w.find(c=>c.primary)||null}
 function viewCals(cals){const w=cals.filter(c=>(cfg.viewNames||[]).includes(c.name));if(w.length)return w;const d=defaultCal(cals);return d?[d]:[]}
+
+/* ===== 일정 ↔ 신한FC 고객 =====
+   제목에 든 이름을 이름 목록(IDX.shinhanfc.people, 메모리에만)에서 찾아, 신한FC와 같은 숨은 칸에 고객 번호를 적음(shlife-src app/core/events.js linkProps와 같은 모양).
+   이름이 똑같은 고객이 한 명일 때만 저절로 잇고, 여럿이거나 비슷한 이름이면 고르게 함. 이 기준을 느슨하게 바꾸지 않음. AI는 쓰지 않음 */
+const CUST_TAIL="(?:고객님?|님|씨)?(?:상담|미팅|면담|방문|통화|전화|연락|약속|만남|만나|청약|계약|보장|증권|점검|식사|점심|저녁|커피|생일|AP|PC|CS)";
+function custSpans(title){ // 제목에 든 고객 이름들 → [{name, list}]
+  const ps=(IDX.shinhanfc||{}).people||[],by=new Map(),out=[];
+  let t=String(title).replace(/^\s*\[?[^\s)\]）]{1,4}[)\]）]\s*/,"");
+  const k=nmKey(t);ps.forEach(c=>{if(k.includes(nmKey(c.name)))by.set(c.name,[...(by.get(c.name)||[]),c])});
+  for(const[name,list]of[...by].sort((a,b)=>b[0].length-a[0].length)){
+    const tail=name.length>2?NAME_JOSA:"고객님|고객|님|씨|님이랑|님과|님께|씨랑|씨와";
+    const re=new RegExp("(^|[^가-힣A-Za-z])"+nmRe(name).source+"(?=$|[^가-힣A-Za-z]|"+CUST_TAIL+"|(?:"+tail+"|고객님?)(?:$|[^가-힣A-Za-z]))","i");
+    const m=t.match(re);if(!m)continue;
+    if(name.length<3&&!/^\s*(?:고객|님|씨)/.test(t.slice(m.index+m[0].length))&&(m.index>0||NOT_NAME.test(name)||NOT_NAME2.test(name)))continue; // 두 글자 이름은 "이동"처럼 다른 말과 겹치기 쉬워, 제목 맨 앞이거나 뒤에 님·고객이 붙을 때만
+    {t=t.replace(re,"$1 · ");out.push({name,list})}
+  }
+  return out;
+}
+const syl=c=>{const n=c.charCodeAt(0)-44032;return n<0||n>11171?null:[Math.floor(n/588),Math.floor(n%588/28),n%28]};
+function alike(a,b){ // 잘못 들은 이름: 한 글자만, 그것도 비슷한 소리로 다름
+  if(a.length!==b.length||a.length<3)return false;
+  const d=[...a].map((x,i)=>[x,b[i]]).filter(([x,y])=>x!==y);if(d.length!==1)return false;
+  const[p,q]=d[0].map(syl);return!!p&&!!q&&p.filter((v,i)=>v===q[i]).length>=2;
+}
+function custNear(title){ // 똑같은 이름이 없을 때: 제목의 사람 이름 같은 낱말과 소리가 비슷한 고객 → {heard, list}
+  for(const w of String(title).replace(/^\s*\[?[^\s)\]）]{1,4}[)\]）]\s*/,"").split(/[^가-힣A-Za-z]+/)){
+    const m=w.match(new RegExp("^([가-힣]{3})(?:"+CUST_TAIL+".*|"+NAME_JOSA+"|고객님?)?$"));
+    if(!m||!SURNAME.includes(m[1][0])||NOT_NAME.test(m[1])||NOT_NAME2.test(m[1])||NOT_NAME3.test(m[1]))continue;
+    const list=((IDX.shinhanfc||{}).people||[]).filter(c=>alike(m[1],c.name));if(list.length)return{heard:m[1],list};
+  }
+  return null;
+}
+async function custFor(title){ // → {hit} 한 명 · {list, heard} 고르게 함 · {note} 잇지 못함 · {} 고객 일정이 아님
+  const nm=await myFc(),mine=l=>[...l].sort((a,b)=>(b.fc===nm)-(a.fc===nm)).slice(0,8),has=(USERS[me]||[]).includes("shinhanfc");
+  const look=()=>{const s=custSpans(title),all=s.flatMap(x=>x.list);if(all.length===1)return{hit:all[0],list:all};if(all.length)return{list:mine(all)};const n=custNear(title);return n?{list:mine(n.list),heard:n.heard}:null};
+  let r=look();if(r&&!r.heard)return r;
+  const bare=title.replace(/^\s*\[?[^\s)\]）]{1,4}[)\]）]\s*/,""),v=bare.match(/^([가-힣]{3})\s?(?:고객님?|님)?\s?(?:AP|PC|CS|청약|계약|증권)/i),x=IDX.shinhanfc,like=!!nameMeet(bare)||!!v&&SURNAME.includes(v[1][0])&&!NOT_NAME.test(v[1])&&!NOT_NAME2.test(v[1])&&!NOT_NAME3.test(v[1]);
+  if(has&&like&&(!x||Date.now()-x.at>600000)){if(x)loadIndexes();await idxReady();r=look()} // 방금 등록한 고객일 수 있어 목록을 새로 읽어 봄
+  if(r)return r;
+  return!has||!like?{}:{note:IDX.shinhanfc?"고객: 신한FC에 없는 이름이라 연결하지 않아요":"⚠ 신한FC 고객 목록을 못 읽어 고객과 연결하지 못해요"};
+}
+const custText=c=>[c.year&&c.year+"년생",c.kind,c.fc&&"담당 "+c.fc].filter(Boolean).join(" · ");
+const CUST_KEYS=["shlifeCust","shlifeHow","shlifeFc","shlifeCustFc","shlifeKind","shlifeAt"];
+const KIND_W=["AP","PC","CS","청약","계약","통화","전화","상담"];
+function custProps(c,title,fc){
+  const hit=KIND_W.map(w=>{const m=new RegExp(/[A-Z]/.test(w)?"(?:^|[^A-Za-z])"+w+"(?![A-Za-z])":w,"i").exec(title);return[m?m.index:-1,w]}).filter(x=>x[0]>=0).sort((a,b)=>a[0]-b[0])[0];
+  return{shlifeCust:"id:"+c.id,shlifeHow:"선택",shlifeFc:fc,shlifeCustFc:c.fc,shlifeKind:hit?hit[1].replace("전화","통화"):"",shlifeAt:new Date(Date.now()+324e5).toISOString().slice(0,19)+"+09:00"};
+}
+async function custPick(i){ // 고른 고객(없으면 연결 안 함) → 확인 카드
+  const g=gen,p=pending;if(!p||!p.cust)return;
+  const c=p.cust.list[i]||null,q=p.cust;let title=q.title;
+  if(c&&q.heard)title=title.replace(q.heard,c.name); // 잘못 들은 이름은 고른 고객 이름으로
+  await addCard({...p,cust:{...q,hit:c,picked:true}},title,g);
+}
+async function addCard(p,title,g){ // 등록 확인 카드
+  const{cal,body,s,e,when,extra}=p.add,c=p.cust&&p.cust.hit,more=[];body.summary=title;delete body.extendedProperties;
+  if(c){body.extendedProperties={private:custProps(c,title,await myFc())};more.push("고객: "+c.name+(custText(c)?" ("+custText(c)+")":""))}
+  else if(p.cust&&p.cust.picked)more.push("고객: 연결 안 함");else if(p.cust&&p.cust.note)more.push(p.cust.note);
+  const dup=[];try{if((await CalApi().list(cal,s,e)).some(x=>x.title.trim()===title.trim()&&x.start.getTime()===s.getTime()))dup.push("⚠ 같은 때에 같은 제목의 일정이 이미 있어요")}catch(x){if(/GOOGLE_AUTH|CAL_SCOPE/.test(x.message)){if(gen===g)calFail(x);return}}
+  if(gen!==g||!pending||pending.rec!==p.rec)return;
+  pending={...p,stage:"confirm",cal:{op:"add",opLabel:"일정 등록",calObj:cal,body},lines:[title,when,...more,...extra,...dup]};render();
+}
 
 /* 말에서 제목 뽑기 (날짜·시간·동사·조사를 걷어냄) */
 function calTitle(t){
@@ -1932,15 +2022,17 @@ async function calFlow(kind,rec){
       const extra=[];
       if(!cfgOk)extra.push("⚠ 내 설정을 못 불러와 기본 캘린더로 했어요");
       if((allDay?addD(s,1):e)<=new Date())extra.push("⚠ 이미 지난 때예요");
-      try{const same=(await CalApi().list(cal,s,e)).some(x=>x.title.trim()===title.trim()&&x.start.getTime()===s.getTime());if(gen!==g)return;if(same)extra.push("⚠ 같은 때에 같은 제목의 일정이 이미 있어요")}catch(x){if(/GOOGLE_AUTH|CAL_SCOPE/.test(x.message))throw x}
       if(ai){
         if(ai.loc){body.location=ai.loc;extra.push("장소: "+ai.loc)}
         if(ai.memo){body.description=ai.memo;extra.push("메모: "+ai.memo)}
         if(ai.repeat){const fr={daily:"DAILY",weekly:"WEEKLY",monthly:"MONTHLY",yearly:"YEARLY"}[ai.repeat];body.recurrence=["RRULE:FREQ="+fr+(ai.count?";COUNT="+ai.count:"")];extra.push("반복: "+{daily:"매일",weekly:"매주",monthly:"매달",yearly:"매년"}[ai.repeat]+(ai.count?" "+ai.count+"번":""))}
         if(ai.remind!=null){body.reminders={useDefault:false,overrides:[{method:"popup",minutes:ai.remind}]};extra.push("알림: "+(ai.remind?(ai.remind>=60&&ai.remind%60===0?(ai.remind/60)+"시간":ai.remind+"분")+" 전":"시작할 때"))}
       }
-      pending={...pending,stage:"confirm",cal:{op:"add",opLabel:"일정 등록",calObj:cal,body},lines:[title,yOf(date)+(date.getMonth()+1)+"월 "+date.getDate()+"일("+DAYN[date.getDay()]+") "+(allDay?"종일":pad(s.getHours())+":"+pad(s.getMinutes())+" ~ "+pad(e.getHours())+":"+pad(e.getMinutes())),"캘린더: "+cal.name+(f.date?"":"  (날짜를 말하지 않아 오늘로 했어요)"),...extra]};
-      render();return;
+      const when=yOf(date)+(date.getMonth()+1)+"월 "+date.getDate()+"일("+DAYN[date.getDay()]+") "+(allDay?"종일":pad(s.getHours())+":"+pad(s.getMinutes())+" ~ "+pad(e.getHours())+":"+pad(e.getMinutes())),cust=await custFor(title);if(gen!==g||!pending||pending.rec!==rec)return;
+      extra.unshift("캘린더: "+cal.name+(f.date?"":"  (날짜를 말하지 않아 오늘로 했어요)"));
+      const p={...pending,add:{cal,body,s,e,when,extra},cust:{...cust,title}};
+      if(!cust.hit&&cust.list){pending={...p,stage:"cust"};render();return}
+      await addCard(p,title,g);return;
     }
     // 수정·삭제: 대상 일정을 찾아서 확인 카드
     let desc=t,ch={},tf=f;
@@ -1967,7 +2059,10 @@ async function calConfirm(ev){
   let body=null;
   if(op==="edit"){
     body={};
-    if(ch.title){let nt=ch.title;const m=ev.title.match(/^([^\s)]{1,10}\))\s*/);if(m&&!nt.startsWith(m[1]))nt=m[1]+nt;body.summary=nt;lines.push("→ 제목: "+nt)}
+    if(ch.title){let nt=ch.title;const m=ev.title.match(/^([^\s)]{1,10}\))\s*/);if(m&&!nt.startsWith(m[1]))nt=m[1]+nt;body.summary=nt;lines.push("→ 제목: "+nt);
+      const ps=(IDX.shinhanfc||{}).people||[],old=ps.find(c=>"id:"+c.id===(ev.priv||{}).shlifeCust),now=custSpans(nt).flatMap(x=>x.list); // 다른 고객 이름으로 바꾸면 앞 고객과의 연결이 남지 않게
+      if(old&&now.length&&!now.some(c=>c.id===old.id)){const c=now.length===1?now[0]:null,fc=await myFc();if(gen!==g||!pending)return;
+        body.extendedProperties={private:c?custProps(c,nt,fc):Object.fromEntries(CUST_KEYS.map(k=>[k,null]))};lines.push(c?"→ 고객: "+c.name+(custText(c)?" ("+custText(c)+")":""):"→ 고객 연결은 풀려요. 신한FC에서 골라 주세요")}}
     if(ch.loc){body.location=ch.loc;lines.push("→ 장소: "+ch.loc)}
     if(ch.min||ch.day){ // 지금 시각에서 미루기·당기기. 상담 길이는 그대로
       if(ch.min&&ev.allDay){pending.rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"하루 종일 일정이라 시간만큼 옮길 수 없어요. 예: “5시로 바꿔줘”, “하루 미뤄줘”"};render();return}
@@ -2007,13 +2102,14 @@ async function calRun(){
     let note,undoFn;
     if(c.op==="add"){
       const ev=await calInsert(c);if(gen!==g)return;rec.result={calId:ev.calId,eventId:ev.id};
-      note="‘"+ev.calName+"’ 캘린더에 등록했어요.\n"+ev.title+" · "+fmtEv(ev);undoFn=()=>CalApi().remove(ev);
+      note="‘"+ev.calName+"’ 캘린더에 등록했어요.\n"+ev.title+" · "+fmtEv(ev)+(pending.cust&&pending.cust.hit?"\n신한FC의 "+pending.cust.hit.name+" 고객과 연결했어요.":"");undoFn=()=>CalApi().remove(ev);
     }else if(c.op==="delete"){
       await CalApi().remove(c.ev);if(gen!==g)return;rec.result={calId:c.ev.calId,eventId:c.ev.id};
       note="삭제했어요.\n"+c.ev.title+" · "+fmtEv(c.ev);undoFn=()=>CalApi().restore(c.ev);
     }else{
       const old=c.ev,b=c.body,back={}; // 바꾼 칸만 원래대로
       if("summary"in b)back.summary=old.title;if("location"in b)back.location=old.loc||"";if(b.start)Object.assign(back,timesBody(old.start,old.end,old.allDay));
+      if(b.extendedProperties){const was=old.priv||{};back.extendedProperties={private:Object.fromEntries(CUST_KEYS.map(k=>[k,was[k]==null?null:was[k]]))}}
       const ev=await CalApi().patch(old,b);if(gen!==g)return;rec.result={calId:ev.calId,eventId:ev.id};
       note="수정했어요.\n"+ev.title+" · "+fmtEv(ev);undoFn=()=>CalApi().patch(old,back);
     }
