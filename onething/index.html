@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="12"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
+<meta name="app-version" content="13"><!-- 배포할 때마다 1씩 올림(자동 업데이트, app\_공통\자동업데이트.js) -->
 <meta name="theme-color" content="#171B22">
 <meta name="color-scheme" content="dark">
 <script id="th">/* 기본은 다크. 저장해 둔 값(빠른 캐시)이 light면 밝게. 화면이 그려지기 전에 정해서 깜빡임 방지 */
@@ -1306,7 +1306,7 @@ function setHtml(){
     <p class="k"><b>구글 일정 전용</b>: 말만해요는 지금 내 구글 캘린더에 일정을 넣고·고치고·지우고·보는 일을 주로 해요. 신한FC·항상일상·차차차로 보내는 기능은 잠가 두었고, 설정의 ‘다른 기능 잠금 해제’를 켜면 다시 쓸 수 있어요(데이터는 그대로예요). 일정 AI는 장소·메모·끝나는 시각·알림(“한 시간 전에”)·반복(“매주 월요일”)·캘린더 이름도 알아들어요(이름·민감 값은 가려서 보내요).<br>
     <b>자동 업데이트</b>: 새 버전이 나오면 앱을 다시 열거나 볼 때 알아서 새로 불러오고, 보던 화면으로 돌아와요. 말하는 중이거나 확인 카드·안에 띄운 앱이 열려 있으면 끝난 뒤에 바꿔요. 안에 띄운 앱들도 이때 새 버전으로 열려요.<br>
     <b>듣기</b>: 파란 버튼을 누르면 듣기 시작하고, 다시 누르면 끝나요. 중간에 쉬어도 끊기지 않아요. 다 들은 뒤 [보내기]를 누르세요. 2분 동안 말이 없으면 저절로 꺼지고, 글자를 직접 고치면 듣기를 끝내요.<br>
-<b>일정 등록</b>: “내일 오후 3시 김OO 고객 상담 일정 추가” — 기본은 1팀 캘린더, 제목 앞에 내 구분 글자가 붙어요. “내 일정에 …”라고 하면 내 캘린더에 글자 없이 등록해요.<br>
+<b>일정 등록</b>: “내일 오후 3시 김OO 고객 상담 일정 추가” — 기본은 1팀 캘린더예요. 설정의 ‘제목 앞 글자’에 적은 글자만 제목 앞에 붙고, 비워 두면 아무것도 안 붙어요. “최)김OO 상담”처럼 직접 넣으면 그대로 붙어요. “내 일정에 …”라고 하면 내 캘린더에 글자 없이 등록해요.<br>
     <b>일정 수정</b>: “내일 3시 김OO 상담을 5시로 바꿔줘”, “금요일 회식을 다음주 월요일로 옮겨줘”, “김OO 1시간 미뤄줘”, “김OO 30분 당겨줘”, “김OO 하루 미뤄줘” — 1팀 캘린더에서는 내 일정만 고치고 지워요.<br>
     <b>일정 삭제</b>: “내일 김OO 상담 일정 삭제해줘” — 여러 개가 걸리거나 꼭 맞는 일정이 없으면 고르게 해요. 반복 일정은 그날 하나만 지워요.<br>
     <b>일정 질문</b>: “오늘 일정은?”, “내일 약속 있어?”, “이번 주 일정 알려줘”, “다음 일정은 언제야?” — 답이 바로 카드로 나오고, 카드에서 [수정]·[삭제]를 누를 수 있어요. 일정 내용은 AI로 보내지 않고 앱 안에서만 정리해요.<br>
@@ -1748,7 +1748,7 @@ function resume(id){
   pending={rec,options:rec.options||[],stage:"ask"};go("talk");
 }
 /* ================= 7. 구글 캘린더 직접 처리 (신한FC 앱을 거치지 않음) =================
-   신한FC 관례: 기본 캘린더 '1팀', 1팀에 넣을 땐 제목 앞에 FC별 구분 글자(신한FC 권한 파일의 prefixes), '내 일정'은 글자 없이 본인 캘린더 */
+   신한FC 관례: 기본 캘린더 '1팀', 1팀에 넣을 땐 제목 앞에 설정의 구분 글자(빈칸이면 안 붙임), '내 일정'은 글자 없이 본인 캘린더 */
 const GCAL="https://www.googleapis.com/calendar/v3",TEAM_CAL="1팀",DAYN="일월화수목금토";
 const pad=n=>String(n).padStart(2,"0");
 const enc=encodeURIComponent;
@@ -1806,15 +1806,12 @@ const CalApi=()=>DEMO?DemoCal:RealCal;
 const fixPrefix=v=>{const t=String(v||"").trim().replace(/[)）\s]+$/,"");return t?t+")":""};
 async function perms(){try{return await store().read(["Claude","app","신한FC","설정"],"shlife-권한.json")}catch(e){return null}}
 async function myFc(){const p=await perms();return p&&p.names?p.names[me]||"":""}
-async function myPrefix(){
-  if(cfg.calPrefix)return fixPrefix(cfg.calPrefix);
-  const p=await perms();const nm=p&&p.names&&p.names[me];
-  return nm&&p.prefixes&&p.prefixes[nm]?fixPrefix(p.prefixes[nm]):"";
-}
+const myPrefix=()=>fixPrefix(cfg.calPrefix); // 등록할 때 붙일 글자. 설정이 빈칸이면 아무것도 붙이지 않음(신한FC 글자는 내 일정인지 가릴 때만 씀)
+const SAID_PRE=/(?:^|\s)([가-힣A-Za-z]{1,4})\s?[)）]/; // 말이나 글에 직접 넣은 "최)"
 /* 1팀 캘린더는 팀이 같이 씀: 내 일정만 수정·삭제한다. 내 일정 = 작성자를 골라 둔 것이면 그 이름이 나, 아니면 내가 만들었거나 제목 앞 글자가 내 것 */
 async function mineTest(){
-  const p=await perms(),nm=p&&p.names&&p.names[me]||"",pre=fixPrefix(cfg.calPrefix)||(nm&&p.prefixes&&fixPrefix(p.prefixes[nm]))||"";
-  return e=>e.calName!==TEAM_CAL||(e.author&&nm?e.author===nm:e.by===String(me).toLowerCase()||!!pre&&e.title.replace(/）/g,")").trim().startsWith(pre));
+  const p=await perms(),nm=p&&p.names&&p.names[me]||"",pres=[fixPrefix(cfg.calPrefix),nm&&p.prefixes&&fixPrefix(p.prefixes[nm])].filter(Boolean); // 전에 신한FC 글자를 붙여 넣은 일정도 내 것
+  return e=>e.calName!==TEAM_CAL||(e.author&&nm?e.author===nm:e.by===String(me).toLowerCase()||pres.some(x=>e.title.replace(/）/g,")").trim().startsWith(x)));
 }
 const NOT_MINE="1팀 캘린더의 팀원 일정이라 바꾸거나 지우지 않아요.";
 const writable=cals=>cals.filter(c=>c.write);
@@ -1925,8 +1922,8 @@ async function calFlow(kind,rec){
       if(!cal){pending={...pending,stage:"done",note:"쓸 수 있는 캘린더를 찾지 못했어요. 설정에서 확인해 주세요."};rec.status="fail";save();render();return}
       let title=ai&&ai.title?ai.title:calTitle(t);
       if(!title){rec.status="kept";save();pending={...pending,stage:"done",canUndo:false,note:"무슨 일정인지 알려 주세요.\n예: “내일 오후 3시 김OO 고객 상담 일정 추가”"};render();return}
-      const pre=(!mine&&cal.name===TEAM_CAL)?await myPrefix():"";if(gen!==g)return;
-      title=pre+title;
+      const said=(t.match(SAID_PRE)||[])[1],pre=said?said+")":(!mine&&cal.name===TEAM_CAL)?myPrefix():""; // 직접 말한 글자가 먼저
+      if(pre&&!title.replace(/\s?）/g,")").replace(/\s+\)/g,")").startsWith(pre))title=pre+title;
       const date=f.date?ymdDate(f.date):addD(dayS(new Date()),f.nextDay?1:0),endT=ai?ai.end:f.end;
       let s=date,e=addD(date,1),allDay=true;
       if(f.time&&!(ai&&ai.allDay)){const[h,m]=f.time.split(":").map(Number);s=new Date(date.getFullYear(),date.getMonth(),date.getDate(),h,m);e=new Date(s.getTime()+3600000);allDay=false;
@@ -2039,7 +2036,7 @@ async function fillCalSettings(){
     const cals=await CalApi().calendars(),w=writable(cals),def=defaultCal(cals);
     box.innerHTML=`<label for="calDef">새 일정 기본 캘린더</label><select id="calDef">${w.map(c=>`<option ${def&&c.id===def.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select>
       <label>보여줄 캘린더 (일정 보기·수정·삭제 때 찾는 곳)</label>${w.map(c=>`<label class="chk"><input type="checkbox" data-vc="${esc(c.name)}" ${viewCals(cals).some(v=>v.id===c.id)?"checked":""}>${esc(c.name)}</label>`).join("")}
-      <label for="calPfx">1팀 캘린더에 등록할 때 제목 앞 글자 (비워 두면 신한FC 설정에서 가져와요)</label><input id="calPfx" autocomplete="off" value="${esc(cfg.calPrefix||"")}" maxlength="10" placeholder="예: 최">
+      <label for="calPfx">1팀 캘린더에 등록할 때 제목 앞 글자 (비워 두면 아무것도 안 붙여요)</label><input id="calPfx" autocomplete="off" value="${esc(cfg.calPrefix||"")}" maxlength="10" placeholder="예: 최">
       <div class="acts"><button class="btn pri" id="calsave">저장</button></div>
       <p class="k">쓸 수 있는 캘린더만 보여요. 다른 사람 캘린더는 내가 쓰기 권한이 있을 때만 등록·수정·삭제할 수 있어요.</p>`;
     $("#calsave").onclick=async()=>{if(await saveCfg({calName:$("#calDef").value,viewNames:[...box.querySelectorAll("[data-vc]")].filter(x=>x.checked).map(x=>x.dataset.vc),calPrefix:$("#calPfx").value.trim()})&&$("#calsave"))$("#calsave").textContent="저장됨"};
