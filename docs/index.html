@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>자료사이트</title>
+<link rel="stylesheet" href="docs.css?v=3">
+</head>
+<body class="home">
+<header class="top">
+  <div class="top-row"><h1 id="title">자료사이트</h1><a class="top-btn" id="openDrive" target="_blank" rel="noopener" hidden>드라이브에서 열기</a><button type="button" class="top-btn" id="close" hidden>닫기</button><button type="button" class="up-btn" id="up" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20V9m-5 5 5-5 5 5M5 4h14"/></svg>올리기</button><button type="button" class="top-btn" id="login" hidden>로그인</button><button type="button" class="top-btn" id="logout" hidden>로그아웃</button></div>
+  <div id="tools">
+    <label class="find"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="find" autocomplete="off" placeholder="문서와 자료 찾기" aria-label="문서와 자료 찾기"></label>
+    <div class="tabs"><button type="button" data-tab="docs" aria-pressed="true">문서<i></i></button><button type="button" data-tab="files" aria-pressed="false">자료실<i></i></button></div>
+  </div>
+</header>
+<main id="list">
+  <p class="card notice" id="notice" role="status" hidden><span></span><button type="button" class="main-btn" hidden>다시 불러오기</button></p>
+  <div class="panes">
+    <section class="pane" id="docs">
+      <div class="box-head"><h2>문서</h2></div>
+      <div class="card">
+        <!-- 누구나 보는 문서를 더하려면 아래 한 줄을 복사해 주소, 제목, 설명을 바꾼다 -->
+        <div class="row"><a href="shlife-guide/"><em class="kind k-doc">문서</em><span><b>신한FC 사용 설명서</b><small>팀에서 쓰는 앱의 화면별 사용법</small></span></a></div>
+        <div id="myDocs"></div>
+      </div>
+      <p class="msg none" hidden>맞는 문서가 없습니다.</p>
+    </section>
+    <section class="pane" id="files">
+      <div class="box-head"><h2>자료실</h2></div>
+      <div class="card" id="fileList"><p class="msg">불러오는 중</p></div>
+      <p class="msg none" hidden>맞는 자료가 없습니다.</p>
+    </section>
+  </div>
+</main>
+<input type="file" id="pick" multiple hidden>
+<dialog id="ask"><h2></h2><p></p><ul></ul><fieldset hidden><legend>누가 볼까요?</legend><label><input type="radio" name="who" value="closed"><span><b>팀만</b><small>허용한 팀원만 로그인해서 봅니다.</small></span></label><label><input type="radio" name="who" value="open"><span><b>누구나</b><small>로그인하지 않은 사람도 보고 내려받습니다.</small></span></label></fieldset><div class="foot"><p class="warn" hidden>고객 이름, 연락처, 계약 내용이 들어 있지 않은지 확인해 주세요.</p><div class="ask-btns"><button type="button" class="sub-btn" value="">취소</button><button type="button" class="main-btn" value="ok"></button></div></div></dialog>
+<input type="file" id="pickOne" hidden>
+<dialog id="edit"><h2 tabindex="-1" autofocus>수정</h2>
+  <label class="name">이름<span><input type="text" id="editName" autocomplete="off" maxlength="200"><em id="editExt"></em></span></label>
+  <fieldset><legend>누가 볼까요?</legend><label><input type="radio" name="editWho" value="closed"><span><b>팀만</b><small>허용한 팀원만 로그인해서 봅니다.</small></span></label><label><input type="radio" name="editWho" value="open"><span><b>누구나</b><small>로그인하지 않은 사람도 보고 내려받습니다.</small></span></label></fieldset>
+  <div class="tools"><button type="button" class="tool" id="editSwap">새 파일로 바꾸기</button><a class="tool" id="editOpen" target="_blank" rel="noopener"></a><button type="button" class="tool bad" id="editTrash">지우기</button></div>
+  <p class="swap" id="editFile" hidden></p>
+  <div class="foot"><p class="warn" hidden>고객 이름, 연락처, 계약 내용이 들어 있지 않은지 확인해 주세요.</p><div class="ask-btns"><button type="button" class="sub-btn" id="editNo">취소</button><button type="button" class="main-btn" id="editYes">저장</button></div></div>
+</dialog>
+<p class="toast" id="toast" role="status" hidden></p>
+<script src="docs.js?v=4" defer></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body>
+</html>
