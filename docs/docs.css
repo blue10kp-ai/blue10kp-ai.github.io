@@ -1,4 +1,4 @@
-/* 문서 사이트 공통 모양. 색과 글자 크기는 새 신한FC(shlife-next)와 같다 */
+/* 자료사이트 공통 모양. 색과 글자 크기는 새 신한FC(shlife-next)와 같다 */
 :root{color-scheme:dark;--bg:#0F1217;--surface:#171B22;--raised:#1E232B;--line:rgba(255,255,255,.09);--t1:#E8EBF0;--t2:#A5ADBA;--accent:#7FAEF0;--accent-ink:#0F1217;--accent-weak:rgba(127,174,240,.12);--bad:#EF7A6C;--mark:rgba(224,160,74,.32);--font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 @media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#F4F5F7;--surface:#FFF;--raised:#F0F2F5;--line:rgba(20,30,50,.1);--t1:#151A22;--t2:#4B5361;--accent:#1F4E8C;--accent-ink:#FFF;--accent-weak:rgba(31,78,140,.08);--bad:#C0392B;--mark:rgba(224,160,74,.34)}}
 *{box-sizing:border-box}
@@ -42,10 +42,10 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 .pane{min-width:0}
 .box-head{display:flex;align-items:center;gap:4px;min-height:48px;margin-bottom:6px}
 .box-head h2{flex:1;font-size:18px;font-weight:600}
-@media (max-width:899px){body[data-view=docs] #files,body[data-view=files] #docs{display:none}#docs .box-head,.plain .box-head{display:none}#docs,.plain{padding-top:6px}.box-head h2{visibility:hidden}}
+@media (max-width:899px){body[data-view=docs] #files,body[data-view=files] #docs{display:none}.box-head{display:none}.pane{padding-top:6px}}
 @media (min-width:900px){.tabs{display:none}#tools{padding-bottom:10px}.panes{display:grid;grid-template-columns:1fr 1fr;gap:28px}}
-.text-btn{min-width:52px;min-height:44px;padding:0 10px;color:var(--accent);font-size:15px;font-weight:500}
-.up-btn{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.home .top-row{height:56px}
+.up-btn{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;white-space:nowrap;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .row{display:flex;align-items:stretch}
 .row+.row,#myDocs .row{border-top:1px solid var(--line)}
 .row>a:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px}
@@ -53,7 +53,6 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 .row b{display:block;font-size:16px;font-weight:500;line-height:1.4}
 .row small{display:block;color:var(--t2);font-size:13px;line-height:1.5}
 .row-btn{flex:none;display:flex;align-items:center;justify-content:center;width:52px;border-left:1px solid var(--line);color:var(--accent)}
-.row-btn.bad{color:var(--bad)}
 .kind{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:36px;border-radius:8px;background:var(--raised);color:var(--t1);font-size:12px;font-weight:600;font-style:normal}
 .k-pdf{background:rgba(214,84,70,.2)}.k-hwp{background:rgba(64,140,214,.22)}.k-xls{background:rgba(60,160,100,.22)}.k-ppt{background:rgba(222,130,50,.22)}.k-doc{background:rgba(90,110,210,.22)}.k-img{background:rgba(150,100,200,.22)}
 .mark{margin-left:8px;padding:1px 7px;border-radius:6px;background:var(--raised);font-style:normal;font-size:12px}
@@ -65,7 +64,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 .pane .none{text-align:center}
 dialog{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:20px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--t1)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
-dialog h2{font-size:18px;font-weight:600}
+dialog h2{outline:0;font-size:18px;font-weight:600}
 dialog p{margin-top:8px;color:var(--t2);font-size:15px}
 dialog ul{max-height:30dvh;margin-top:12px;overflow:auto}
 dialog ul:empty{display:none}
@@ -78,6 +77,14 @@ fieldset input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--acce
 fieldset b,fieldset small{display:block;line-height:1.45}
 fieldset small{color:var(--t2);font-size:13px}
 dialog .warn{color:var(--bad)}
+.name{display:block;margin-top:12px;font-size:15px;font-weight:600}
+.name span{display:flex;align-items:center;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.name span:focus-within{outline:2px solid var(--accent)}
+.name input{flex:1;min-width:0;height:48px;padding:0 12px;border:0;outline:0;background:none;font-size:16px;font-weight:400}
+.name em{padding-right:12px;color:var(--t2);font-style:normal;font-weight:400}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tool{flex:1 0 auto;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;color:var(--accent);font-size:15px;white-space:nowrap}
+.tool.bad{color:var(--bad)}
 .ask-btns{display:flex;gap:8px;margin-top:16px}
 .ask-btns button{flex:1}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));z-index:9;width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;transform:translateX(-50%);border:1px solid var(--line);border-radius:10px;background:var(--raised);font-size:15px}

@@ -1,4 +1,4 @@
-// 문서 사이트. 보는 사람에게는 문서와 자료실만 있고, 공개와 비공개는 나누어 보이지 않는다. 로그인하면 그 계정에 허용된 것이 같은 목록에 더해진다.
+// 자료사이트. 보는 사람에게는 문서와 자료실만 있고, 공개와 비공개는 나누어 보이지 않는다. 로그인하면 그 계정에 허용된 것이 같은 목록에 더해진다.
 // 로그인 전 화면에는 비공개 것이 있다는 말도 적지 않는다. 누가 보는지는 올릴 수 있는 사람(주인)에게만 작은 글자로 보인다.
 // 비공개 문서와 두 자료실의 파일은 이 저장소에 없고 구글 드라이브 폴더에 있다. 읽고 올릴 수 있는 사람은 그 폴더의 공유가 정하고, 구글이 막는다.
 // 여기서 로그인을 묻는 것은 그 사람의 권한으로 드라이브를 읽기 위해서일 뿐이다. 이 파일에 문서 제목, 내용, 허용한 이메일을 적지 않는다.
@@ -15,7 +15,7 @@
   const AUTH = "blue10kp.gauth", API = "https://www.googleapis.com/drive/v3/files"; // AUTH: 앱들이 함께 쓰는 로그인(app-common/docs/공통로그인.md)
   const GDOC = "application/vnd.google-apps.document", FOLDER = "application/vnd.google-apps.folder";
   const $ = (id) => document.getElementById(id);
-  let mem = null, docs = new Map(), turn = 0, busy = false, tidy = false, asked = false; // asked: 방금 로그인을 눌렀다
+  let mem = null, docs = new Map(), turn = 0, busy = false, asked = false; // asked: 방금 로그인을 눌렀다
   const libs = { open: null, closed: null }; // { files, add } 또는 null(못 봄)
 
   const saved = () => { try { const a = JSON.parse(localStorage.getItem(AUTH) || "null"); return a && a.token ? a : mem; } catch (e) { return mem; } };
@@ -36,7 +36,7 @@
   async function filesOf(folder, order, byKey) {
     const out = []; let page = "";
     do {
-      const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER}'`, orderBy: order || "name_natural", pageSize: "200", fields: "nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,size,fileExtension,capabilities(canTrash))" });
+      const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER}'`, orderBy: order || "name_natural", pageSize: "200", fields: "nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,size,fileExtension,capabilities(canEdit,canTrash))" });
       if (page) q.set("pageToken", page);
       const r = await get(API + "?" + q, "", byKey); out.push(...(r.files || [])); page = r.nextPageToken || "";
     } while (page);
@@ -71,38 +71,36 @@
   const size = (n) => (n >= 1048576 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB");
   const day = (t) => new Date(t).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  const ICON = { down: "M12 4v11m-5-5 5 5 5-5M5 20h14", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", up: "M12 20V9m-5 5 5-5 5 5M5 4h14" };
+  const ICON = { down: "M12 4v11m-5-5 5 5 5-5M5 20h14", pen: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4" };
   const icon = (k) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
   const at = (url, where) => { const a = saved(); return where === "closed" && a && a.email ? url + "&authuser=" + encodeURIComponent(a.email) : url; }; // 브라우저에 구글 계정이 여럿이어도 로그인한 계정으로 연다
 
   const MARK = { open: "누구나", closed: "팀만" };
   const isOwner = () => !!(libs.open && libs.open.add) || !!(libs.closed && libs.closed.add);
-  function row(f, where, mark) { // where가 있으면 자료실 파일, 없으면 문서
+  function row(f, where, mark) { // where가 있으면 자료실 파일, 없으면 드라이브 문서
     const here = !where && inPage(f), box = el("div", "row"), a = el("a"), span = el("span"), small = el("small"), [k, label] = kind(f), id = encodeURIComponent(f.id);
     a.href = here ? "#doc=" + id : at("https://drive.google.com/open?id=" + id, where || "closed");
     if (!here) { a.target = "_blank"; a.rel = "noopener"; }
     small.textContent = where ? day(f.createdTime) + (f.size ? ", " + size(+f.size) : "") : day(f.modifiedTime) + " 고침";
     if (isOwner()) small.append(el("i", "mark", mark));
     span.append(el("b", "", where ? f.name : title(f)), small); a.append(el("em", "kind k-" + k, label), span); box.append(a);
-    if (where && tidy) {
-      if (f.capabilities && f.capabilities.canTrash) { const b = el("button", "row-btn bad"); b.type = "button"; b.innerHTML = icon("trash"); b.setAttribute("aria-label", f.name + " 지우기"); b.addEventListener("click", () => remove(f, where)); box.append(b); }
-    } else if (where && f.size) { const d = el("a", "row-btn"); d.href = at("https://drive.google.com/uc?export=download&id=" + id, where); d.target = "_blank"; d.rel = "noopener"; d.innerHTML = icon("down"); d.setAttribute("aria-label", f.name + " 내려받기"); box.append(d); }
+    if (isOwner() && f.capabilities && f.capabilities.canEdit) { const b = el("button", "row-btn"); b.type = "button"; b.innerHTML = icon("pen"); b.setAttribute("aria-label", f.name + " 수정"); b.addEventListener("click", () => edit(f, where)); box.append(b); } // 주인은 내려받기도 수정 창에서 한다
+    else if (where && f.size) { const d = el("a", "row-btn"); d.href = at("https://drive.google.com/uc?export=download&id=" + id, where); d.target = "_blank"; d.rel = "noopener"; d.innerHTML = icon("down"); d.setAttribute("aria-label", f.name + " 내려받기"); box.append(d); }
     return box;
   }
   let lists = [];
   function draw() {
     const files = ["open", "closed"].flatMap((w) => (libs[w] ? libs[w].files.map((f) => [f, w]) : [])).sort((a, b) => b[0].createdTime.localeCompare(a[0].createdTime));
-    if (!files.length || !isOwner()) tidy = false;
     $("myDocs").replaceChildren(...SPACES.flatMap((s, i) => (lists[i] || []).map((f) => row(f, "", s.mark))));
     document.querySelector("#docs .card > .row .mark")?.remove(); if (isOwner()) document.querySelector("#docs .card > .row small").append(el("i", "mark", MARK.open)); // 저장소에 있는 설명서
     $("fileList").replaceChildren(...(files.length ? files.map(([f, w]) => row(f, w, MARK[w])) : [el("p", "msg", isOwner() ? "아직 자료가 없습니다. [올리기]를 눌러 파일을 넣어 주세요." : "아직 자료가 없습니다.")]));
-    $("up").hidden = !isOwner(); $("files").classList.toggle("plain", !isOwner()); $("up").disabled = busy; $("tidy").hidden = !isOwner() || !files.length; $("tidy").textContent = tidy ? "정리 끝" : "정리";
+    buttons(); $("up").disabled = busy;
     filter();
   }
   async function load() {
     const my = ++turn, signed = usable(saved()), want = /^#doc=/.test(location.hash), first = asked;
     asked = false; buttons(); note("");
-    if (!signed) { docs = new Map(); lists = []; libs.closed = null; tidy = false; }
+    if (!signed) { docs = new Map(); lists = []; libs.closed = null; }
     const got = await Promise.allSettled([library("open"), ...(signed ? [library("closed"), ...SPACES.map((s) => open(s.folder))] : [])]);
     if (my !== turn) return;
     if (signed && !usable(saved())) return load(); // 로그인이 끊겼으면 누구나 보는 것만 다시 그린다
@@ -114,7 +112,7 @@
     show();
   }
   const docId = () => decodeURIComponent((location.hash.match(/^#doc=(.+)$/) || [])[1] || "");
-  function buttons() { const reading = document.body.classList.contains("reading"), signed = usable(saved()); $("login").hidden = reading || signed; $("logout").hidden = reading || !signed; }
+  function buttons() { const reading = document.body.classList.contains("reading"), signed = usable(saved()); $("up").hidden = reading || !isOwner(); $("login").hidden = reading || signed; $("logout").hidden = reading || !signed; }
 
   // 찾기와 문서/자료실 고르기. 넓은 화면에서는 둘이 나란히 보인다
   const flat = (s) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
@@ -133,7 +131,6 @@
   document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab(b.dataset.tab); hush(); scrollTo(0, 0); }));
   tab(location.hash === "#files" ? "files" : "docs");
   $("notice").lastElementChild.addEventListener("click", load);
-  $("tidy").addEventListener("click", () => { if (!tidy && !canWrite()) return permit(); tidy = !tidy; draw(); });
   $("up").addEventListener("click", () => { if (!canWrite()) return permit(); $("pick").value = ""; $("pick").click(); });
 
   // 묻는 창과 알림
@@ -153,10 +150,11 @@
 
   // 올리기와 지우기. 폴더를 고칠 수 있는 사람(주인)에게만 단추가 보이고, 실제로는 구글이 막는다
   async function permit() { if (await ask("쓰기 허용이 필요합니다", "파일을 올리고 지우려면 구글 창에서 드라이브 쓰기를 한 번 허용해 주세요. 허용한 뒤 단추를 다시 눌러 주세요.", [], "허용하러 가기")) signIn(DRIVE); }
-  function send(file, where, tell) {
+  const head = () => ({ Authorization: "Bearer " + saved().token, "Content-Type": "application/json; charset=UTF-8" });
+  function send(file, meta, id, tell) { // id가 있으면 그 파일의 내용을 바꾼다(주소는 그대로)
     return new Promise(async (done, fail) => {
       try {
-        const r = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { Authorization: "Bearer " + saved().token, "Content-Type": "application/json; charset=UTF-8" }, body: JSON.stringify({ name: file.name.normalize("NFC"), parents: [LIB[where]] }) });
+        const r = await fetch(`https://www.googleapis.com/upload/drive/v3/files${id ? "/" + encodeURIComponent(id) : ""}?uploadType=resumable&fields=id`, { method: id ? "PATCH" : "POST", headers: head(), body: JSON.stringify(meta) });
         const to = r.headers.get("Location"); if (!r.ok || !to) throw new Error("START");
         const x = new XMLHttpRequest(); x.open("PUT", to); if (file.type) x.setRequestHeader("Content-Type", file.type);
         x.upload.onprogress = (e) => { if (e.lengthComputable) tell(Math.floor((e.loaded / e.total) * 100)); };
@@ -164,6 +162,8 @@
       } catch (e) { fail(e); }
     });
   }
+  async function patch(id, query, body) { const r = await fetch(`${API}/${encodeURIComponent(id)}?${query}`, { method: "PATCH", headers: head(), body: JSON.stringify(body) }); if (!r.ok) throw new Error("HTTP"); return r.json(); }
+
   $("pick").addEventListener("change", async () => {
     const files = [...$("pick").files]; if (!files.length || busy) return;
     $("ask").querySelector('input[value="closed"]').checked = true; // 늘 "팀만"에서 시작한다. "누구나"는 직접 골라야 한다
@@ -171,20 +171,56 @@
     if (!await wait) return;
     const where = picked();
     if (!canWrite()) return permit();
-    busy = true; draw(); const failed = [];
-    for (const [i, f] of files.entries()) { const tell = (p) => say(`올리는 중 ${i + 1}/${files.length}, ${p}%`, true); tell(0); try { await send(f, where, tell); } catch (e) { failed.push(f.name); } }
+    busy = true; draw(); tab("files"); const failed = [];
+    for (const [i, f] of files.entries()) { const tell = (p) => say(`올리는 중 ${i + 1}/${files.length}, ${p}%`, true); tell(0); try { await send(f, { name: f.name.normalize("NFC"), parents: [LIB[where]] }, "", tell); } catch (e) { failed.push(f.name); } }
     busy = false; await load();
     if (failed.length) ask(`${failed.length}개를 올리지 못했습니다`, "인터넷 연결과 드라이브 남은 용량을 확인하고 다시 올려 주세요.", failed, "확인"); else say(`${files.length}개를 올렸습니다. ${where === "open" ? "누구나 봅니다." : "팀만 봅니다."}`);
   });
-  async function remove(f, where) {
-    if (!await ask("이 파일을 지울까요?", "자료실에서 사라지고 드라이브 휴지통으로 갑니다. 30일 안에는 휴지통에서 되살릴 수 있습니다.", [f.name], "지우기", true)) return;
+  // 수정: 이름, 누가 보는지, 새 파일로 바꾸기, 지우기. [저장]을 눌러야 바뀐다
+  let now = null; // { f, where, ext, file }
+  const nameOf = (n) => { const m = n.match(/^(.+)(\.[a-z0-9]{1,5})$/i); return m ? [m[1], m[2]] : [n, ""]; };
+  const who = () => (now.where ? $("edit").querySelector("fieldset input:checked").value : "");
+  function edit(f, where) {
+    if (busy) return; if (!canWrite()) return permit();
+    hush(); const g = f.mimeType.startsWith("application/vnd.google-apps."), [base, ext] = g ? [f.name, ""] : nameOf(f.name), id = encodeURIComponent(f.id);
+    now = { f, where, ext, base, file: null };
+    $("editName").value = base; $("editSwap").hidden = g; $("editTrash").hidden = !f.capabilities.canTrash;
+    $("edit").querySelector("fieldset").hidden = !where; if (where) $("edit").querySelector(`fieldset input[value="${where}"]`).checked = true;
+    $("editOpen").textContent = g ? "내용 고치기" : "내려받기"; $("editOpen").href = at(g ? "https://drive.google.com/open?id=" + id : "https://drive.google.com/uc?export=download&id=" + id, "closed");
+    look(); $("edit").showModal();
+  }
+  function look() { // 고른 것에 맞춰 창을 다시 보인다. 새로 공개되는 것이 있을 때만 빨간 단추
+    const risky = who() === "open" && (now.where !== "open" || !!now.file), yes = $("editYes");
+    $("editExt").textContent = now.file ? nameOf(now.file.name)[1] : now.ext;
+    $("editFile").hidden = !now.file; if (now.file) $("editFile").textContent = `바꿀 파일: ${now.file.name} (${size(now.file.size)}). 앞 파일은 30일 동안 드라이브의 버전 관리에 남습니다.`;
+    $("edit").querySelector(".warn").hidden = !risky; yes.textContent = risky ? "공개로 저장" : "저장"; yes.classList.toggle("bad", risky); yes.disabled = !$("editName").value.trim();
+  }
+  $("editName").addEventListener("input", look); $("edit").querySelectorAll("fieldset input").forEach((i) => i.addEventListener("change", look));
+  $("editName").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); });
+  $("editNo").addEventListener("click", () => $("edit").close());
+  $("editSwap").addEventListener("click", () => { $("pickOne").value = ""; $("pickOne").click(); });
+  $("pickOne").addEventListener("change", () => { if ($("pickOne").files[0]) { now.file = $("pickOne").files[0]; look(); } });
+  $("editTrash").addEventListener("click", () => { const { f } = now; $("edit").close(); remove(f); });
+  $("editYes").addEventListener("click", async () => {
+    const { f, where, file } = now, to = who(), name = ($("editName").value.trim() + $("editExt").textContent).normalize("NFC"), moved = to !== (where || "");
+    $("edit").close(); if (name === f.name && !moved && !file) return;
     if (!canWrite()) return permit();
-    try {
-      const r = await fetch(`${API}/${encodeURIComponent(f.id)}?fields=id`, { method: "PATCH", headers: { Authorization: "Bearer " + saved().token, "Content-Type": "application/json" }, body: '{"trashed":true}' });
-      if (!r.ok) throw new Error("HTTP");
-      if (libs[where]) { libs[where].files = libs[where].files.filter((x) => x.id !== f.id); }
-      draw(); say("지웠습니다.");
-    } catch (e) { say("지우지 못했습니다. 잠시 뒤 다시 해 주세요."); }
+    const meta = () => patch(f.id, "fields=id,permissions(type)" + (moved ? `&addParents=${LIB[to]}&removeParents=${LIB[where]}` : ""), { name });
+    const body = () => file && send(file, { mimeType: file.type || "application/octet-stream" }, f.id, (p) => say(`바꾸는 중 ${p}%`, true));
+    busy = true; draw(); say("저장하는 중", true); let left = false, bad = false;
+    try { // 새 내용이 잠깐이라도 잘못 공개되지 않게, 팀만으로 바꿀 때는 먼저 옮기고 누구나로 바꿀 때는 나중에 옮긴다
+      if (to === "open") { await body(); await meta(); } else { const r = await meta(); left = moved && (r.permissions || []).some((x) => x.type === "anyone"); await body(); }
+    } catch (e) { bad = true; }
+    busy = false; await load();
+    if (bad) { say("저장하지 못했습니다."); ask("저장하지 못한 것이 있습니다", "인터넷 연결을 확인하고, 목록에서 지금 상태를 본 뒤 다시 해 주세요.", [f.name], "확인"); }
+    else if (left) ask("아직 링크로 볼 수 있습니다", "이 파일은 드라이브에서 따로 링크 공유가 되어 있습니다. 드라이브에서 파일의 공유를 \"제한됨\"으로 바꿔 주세요.", [name], "확인");
+    else say("저장했습니다." + (moved ? (to === "open" ? " 이제 누구나 봅니다." : " 이제 팀만 봅니다.") : ""));
+  });
+  async function remove(f) {
+    if (!await ask("지울까요?", "목록에서 사라지고 드라이브 휴지통으로 갑니다. 30일 안에는 휴지통에서 되살릴 수 있습니다.", [f.name], "지우기", true)) return;
+    if (!canWrite()) return permit();
+    let bad = false; try { await patch(f.id, "fields=id", { trashed: true }); } catch (e) { bad = true; }
+    await load(); say(bad ? "지우지 못했습니다. 잠시 뒤 다시 해 주세요." : "지웠습니다.");
   }
   addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
 
@@ -196,7 +232,7 @@
     if (old && f && old.dataset.id === id) return;
     if (old) old.remove();
     document.body.classList.toggle("reading", !!f); $("list").hidden = $("tools").hidden = !!f; $("close").hidden = $("openDrive").hidden = !f; buttons();
-    $("title").textContent = f ? title(f) : "문서 사이트"; document.title = $("title").textContent;
+    $("title").textContent = f ? title(f) : "자료사이트"; document.title = $("title").textContent;
     if (!f) return;
     $("openDrive").href = "https://drive.google.com/open?id=" + encodeURIComponent(id);
     const wait = document.createElement("p");
