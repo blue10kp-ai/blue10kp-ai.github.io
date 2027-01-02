@@ -130,7 +130,7 @@ header{padding-right:60px}
 #fab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #scrim{position:fixed;inset:0;z-index:40;background:rgba(10,14,20,.4);opacity:0;visibility:hidden;transition:opacity 200ms,visibility 0s linear 200ms}
 #scrim.open{opacity:1;visibility:visible;transition-delay:0s}
-#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:max(70vw,min(320px,100vw));height:auto;min-height:324px;max-height:56vh;max-height:56dvh;z-index:41;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform 240ms var(--ease),visibility 0s linear 240ms}
+#sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:max(70vw,min(320px,100vw));height:auto;min-height:min(324px,100vh);max-height:56vh;max-height:56dvh;z-index:41;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform 240ms var(--ease),visibility 0s linear 240ms}
 #sheet.open{transform:none;visibility:visible;transition-delay:0s}
 #sheet .modbar{border-radius:16px 16px 0 0;padding-top:4px}
 #sheetBody{flex:1;min-height:0;overflow:auto;padding:4px 16px 8px;margin-bottom:calc(92px + env(safe-area-inset-bottom))} /* 맨 아래 92px은 마이크 버튼 자리. 내용은 그 위에서만 움직여 버튼에 가리지 않음 */
@@ -138,7 +138,8 @@ header{padding-right:60px}
 html.sheetopen #fab{bottom:calc(24px + env(safe-area-inset-bottom))}
 #sheetBody .acts{margin-top:8px;justify-content:center}
 #sheetBody .acts .btn{flex:0 1 220px} /* 보내기 버튼은 가운데 */
-#sheetBody .card .acts{flex-wrap:nowrap}#sheetBody .card .acts .btn{flex:1 1 0;min-width:0;height:44px} /* 카드의 단추는 한 줄로 크게 */
+#sheetBody .card .acts{flex-wrap:nowrap}#sheetBody .card .acts .btn{flex:1 1 0;min-width:0} /* 카드의 단추는 한 줄로 */
+#sheetBody .btn{min-height:44px} /* 엄지로 누르는 창이라 작은 단추도 높이 44 */
 #sheetBody .card{background:transparent;border:0;padding:8px 0;margin-bottom:0}
 #sheetBody textarea{min-height:68px;height:68px}
 #sheetBody .ast{margin:0 0 4px}
@@ -1440,7 +1441,7 @@ function toggleMic(){
     };
     r.start();
   };
-  try{begin();listening=true;const keep=tx.value;render();$("#txt").value=keep;idle()}catch(e){recog=null;listening=false}
+  try{begin();listening=true;const keep=tx.value;render();$("#txt").value=keep;$("#sheetBody").scrollTop=0;idle()}catch(e){recog=null;listening=false}
 }
 
 /* 이름·낱말만 있는 말 = 기본은 '검색': 구글 일정 / 일상 / 신한FC(고객·메모·상담기록) 중 어디서 찾을지 묻는다.
