@@ -16,7 +16,7 @@
   const GDOC = "application/vnd.google-apps.document", FOLDER = "application/vnd.google-apps.folder";
   const $ = (id) => document.getElementById(id);
   let mem = null, docs = new Map(), turn = 0, busy = false, asked = false; // asked: 방금 로그인을 눌렀다
-  const libs = { open: null, closed: null }; // { files, add } 또는 null(못 봄)
+  const libs = { open: null, closed: null }; // { files, dirs, add } 또는 null(못 봄). dirs가 본인이 만든 목록이다
 
   const saved = () => { try { const a = JSON.parse(localStorage.getItem(AUTH) || "null"); return a && a.token ? a : mem; } catch (e) { return mem; } };
   const usable = (a) => a && a.exp > Date.now() + 120000 && (a.scopes || []).some((s) => s === READ || s === DRIVE);
@@ -33,10 +33,10 @@
     if (!r.ok) throw Object.assign(new Error("HTTP"), { status: r.status });
     return type === "text" ? r.text() : r.json();
   }
-  async function filesOf(folder, order, byKey) {
+  async function filesOf(folder, order, byKey, dirs) { // dirs면 폴더도 함께
     const out = []; let page = "";
     do {
-      const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER}'`, orderBy: order || "name_natural", pageSize: "200", fields: "nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,size,fileExtension,capabilities(canEdit,canTrash))" });
+      const q = new URLSearchParams({ q: `'${folder}' in parents and trashed = false${dirs ? "" : ` and mimeType != '${FOLDER}'`}`, orderBy: order || "name_natural", pageSize: "200", fields: "nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,size,fileExtension,capabilities(canEdit,canTrash))" });
       if (page) q.set("pageToken", page);
       const r = await get(API + "?" + q, "", byKey); out.push(...(r.files || [])); page = r.nextPageToken || "";
     } while (page);
@@ -47,15 +47,21 @@
     return filesOf(folder);
   }
 
+  // 목록 하나는 두 자료실 안의 같은 이름 폴더다. 팀 쪽 폴더가 늘 있고, 누구나 쪽 폴더는 누구나 보는 파일이 있을 때만 둔다(그래야 이름이 새지 않는다)
+  async function shelves(folder, byKey) {
+    const all = await filesOf(folder, "createdTime desc", byKey, true), dirs = all.filter((f) => f.mimeType === FOLDER);
+    const inner = await Promise.all(dirs.map((d) => filesOf(d.id, "createdTime desc", byKey)));
+    return { dirs: dirs.map((d) => ({ id: d.id, name: d.name })), files: all.filter((f) => f.mimeType !== FOLDER).map((f) => ({ ...f, folder, list: "" })).concat(...inner.map((l, i) => l.map((f) => ({ ...f, folder: dirs[i].id, list: dirs[i].name })))) };
+  }
   async function library(where) { // 자료실 하나. 못 보면 null. 공개는 로그인하지 않아도 열쇠로 읽는다
     const folder = LIB[where];
     if (usable(saved())) {
       try {
         const f = await get(`${API}/${folder}?fields=id,capabilities(canAddChildren)`);
-        return { files: await filesOf(folder, "createdTime desc"), add: !!(f.capabilities && f.capabilities.canAddChildren) };
+        return { ...(await shelves(folder)), add: !!(f.capabilities && f.capabilities.canAddChildren) };
       } catch (e) { if (where === "closed" && (e.status === 404 || e.status === 403)) return null; if (where === "closed" || (!KEY && e.status !== 404 && e.status !== 403)) throw e; }
     }
-    if (where === "open" && KEY) { try { return { files: await filesOf(folder, "createdTime desc", true), add: false }; } catch (e) { if (e.status === 404 || e.status === 403) return null; throw e; } }
+    if (where === "open" && KEY) { try { return { ...(await shelves(folder, true)), add: false }; } catch (e) { if (e.status === 404 || e.status === 403) return null; throw e; } }
     return null;
   }
 
@@ -89,12 +95,37 @@
     return box;
   }
   let lists = [];
+  const flat = (s) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
+  const filesIn = (key) => ["open", "closed"].flatMap((w) => (libs[w] ? libs[w].files.filter((f) => flat(f.list) === key).map((f) => [f, w]) : [])).sort((a, b) => b[0].createdTime.localeCompare(a[0].createdTime));
+  const dirsOf = (key) => ["closed", "open"].flatMap((w) => (libs[w] ? libs[w].dirs.filter((d) => flat(d.name) === key).map((d) => ({ ...d, where: w })) : []));
+  function shelfNames() { // 만든 목록의 이름. 볼 것이 없는 목록은 주인에게만 보인다
+    const m = new Map(); for (const w of ["closed", "open"]) if (libs[w]) for (const d of libs[w].dirs) if (!m.has(flat(d.name))) m.set(flat(d.name), d.name);
+    return [...m].filter(([k]) => isOwner() || filesIn(k).length).map(([, n]) => n).sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
+  }
+  const rowsOf = (key, empty) => { const l = filesIn(key); return l.length ? l.map(([f, w]) => row(f, w, MARK[w])) : [el("p", "msg", empty)]; };
+  function paneOf(name) {
+    const box = el("section", "pane"), head = el("div", "box-head"), card = el("div", "card"), none = el("p", "msg none", "맞는 자료가 없습니다.");
+    box.dataset.list = "l:" + flat(name); head.append(el("h2", "", name)); none.hidden = true;
+    if (isOwner()) { const b = el("button", "text-btn", "목록 수정"); b.type = "button"; b.setAttribute("aria-label", name + " 목록 수정"); b.addEventListener("click", () => shelf(name)); head.append(b); head.classList.add("own"); }
+    card.append(...rowsOf(flat(name), "아직 자료가 없습니다. 자료를 넣기 전에는 본인에게만 보이는 목록입니다."));
+    box.append(head, card, none); return box;
+  }
+  let view = location.hash === "#files" ? "files" : "docs";
+  const paneId = (p) => p.dataset.list || p.id;
+  function tab(name) { // 폰에서는 고른 목록 하나만, 넓은 화면에서는 모두 보인다
+    const panes = [...document.querySelectorAll(".pane")]; view = panes.some((p) => paneId(p) === name) ? name : "files";
+    for (const p of panes) p.classList.toggle("on", paneId(p) === view);
+    for (const b of $("tabs").querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === view);
+  }
   function draw() {
-    const files = ["open", "closed"].flatMap((w) => (libs[w] ? libs[w].files.map((f) => [f, w]) : [])).sort((a, b) => b[0].createdTime.localeCompare(a[0].createdTime));
+    const made = shelfNames();
     $("myDocs").replaceChildren(...SPACES.flatMap((s, i) => (lists[i] || []).map((f) => row(f, "", s.mark))));
     document.querySelector("#docs .card > .row .mark")?.remove(); if (isOwner()) document.querySelector("#docs .card > .row small").append(el("i", "mark", MARK.open)); // 저장소에 있는 설명서
-    $("fileList").replaceChildren(...(files.length ? files.map(([f, w]) => row(f, w, MARK[w])) : [el("p", "msg", isOwner() ? "아직 자료가 없습니다. [올리기]를 눌러 파일을 넣어 주세요." : "아직 자료가 없습니다.")]));
-    buttons(); $("up").disabled = busy;
+    $("fileList").replaceChildren(...rowsOf("", isOwner() ? "아직 자료가 없습니다. [올리기]를 눌러 파일을 넣어 주세요." : "아직 자료가 없습니다."));
+    $("more").replaceChildren(...made.map(paneOf));
+    $("tabs").replaceChildren(...[["docs", "문서"], ["files", "자료실"], ...made.map((n) => ["l:" + flat(n), n])].map(([id, n]) => { const b = el("button"); b.type = "button"; b.dataset.tab = id; b.append(el("span", "", n), el("i")); b.addEventListener("click", () => { tab(id); hush(); }); return b; }));
+    if (isOwner()) { const b = el("button", "add", "+ 목록 만들기"); b.type = "button"; b.disabled = busy; b.addEventListener("click", () => shelf("")); $("tabs").append(b); }
+    tab(view); buttons(); $("up").disabled = busy;
     filter();
   }
   async function load() {
@@ -114,8 +145,7 @@
   const docId = () => decodeURIComponent((location.hash.match(/^#doc=(.+)$/) || [])[1] || "");
   function buttons() { const reading = document.body.classList.contains("reading"), signed = usable(saved()); $("up").hidden = reading || !isOwner(); $("login").hidden = reading || signed; $("logout").hidden = reading || !signed; }
 
-  // 찾기와 문서/자료실 고르기. 넓은 화면에서는 둘이 나란히 보인다
-  const flat = (s) => s.normalize("NFC").toLowerCase().replace(/\s/g, "");
+  // 찾기. 목록마다 맞는 수가 단추에 나온다
   function filter() {
     const words = $("find").value.trim().split(/\s+/).map(flat).filter(Boolean);
     for (const pane of document.querySelectorAll(".pane")) {
@@ -123,20 +153,18 @@
       for (const r of rows) { const t = flat(r.textContent); r.hidden = !words.every((w) => t.includes(w)); if (!r.hidden) n++; }
       const none = words.length > 0 && !n;
       pane.querySelector(".card").hidden = none; pane.querySelector(".none").hidden = !none;
-      document.querySelector(`[data-tab="${pane.id}"] i`).textContent = words.length ? n : "";
+      const i = [...$("tabs").children].find((b) => b.dataset.tab === paneId(pane))?.querySelector("i"); if (i) i.textContent = words.length ? n : "";
     }
   }
-  function tab(name) { for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === name); document.body.dataset.view = name; }
   $("find").addEventListener("input", filter);
-  document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab(b.dataset.tab); hush(); scrollTo(0, 0); }));
-  tab(location.hash === "#files" ? "files" : "docs");
+  $("tabs").querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab))); tab(view); // 목록을 받기 전에도 눌린다
   $("notice").lastElementChild.addEventListener("click", load);
   $("up").addEventListener("click", () => { if (!canWrite()) return permit(); $("pick").value = ""; $("pick").click(); });
 
   // 묻는 창과 알림
   function ask(head, text, names, ok, bad, choose) {
     const d = $("ask"), yes = d.querySelector(".main-btn"); hush();
-    d.querySelector("h2").textContent = head; d.querySelector("fieldset").hidden = !choose; d.querySelector(".warn").hidden = true; d.querySelector("p").hidden = !text; d.querySelector("p").textContent = text; d.querySelector("ul").replaceChildren(...names.map((n) => el("li", "", n)));
+    d.querySelector("h2").textContent = head; d.querySelector("fieldset").hidden = !choose; $("upListBox").hidden = !choose || !shelfNames().length; d.querySelector(".warn").hidden = true; d.querySelector("p").hidden = !text; d.querySelector("p").textContent = text; d.querySelector("ul").replaceChildren(...names.map((n) => el("li", "", n)));
     yes.textContent = ok; yes.classList.toggle("bad", !!bad); d.returnValue = ""; d.showModal();
     yes.disabled = !!bad; if (bad) setTimeout(() => { yes.disabled = false; }, 500); // 앞 단추를 두 번 눌러도 확인 없이 지워지지 않게
     return new Promise((done) => d.addEventListener("close", () => done(d.returnValue === "ok"), { once: true }));
@@ -150,7 +178,7 @@
   const say = (text, stay) => { clearTimeout(timer); $("toast").textContent = text; $("toast").hidden = false; if (!stay) timer = setTimeout(() => { $("toast").hidden = true; }, 5000); };
 
   // 올리기와 지우기. 폴더를 고칠 수 있는 사람(주인)에게만 단추가 보이고, 실제로는 구글이 막는다
-  async function permit() { if (await ask("쓰기 허용이 필요합니다", "파일을 올리고 지우려면 구글 창에서 드라이브 쓰기를 한 번 허용해 주세요. 허용한 뒤 단추를 다시 눌러 주세요.", [], "허용하러 가기")) signIn(DRIVE); }
+  async function permit() { if (await ask("쓰기 허용이 필요합니다", "올리고 고치고 지우려면 구글 창에서 드라이브 쓰기를 한 번 허용해 주세요. 허용한 뒤 단추를 다시 눌러 주세요.", [], "허용하러 가기")) signIn(DRIVE); }
   const head = () => ({ Authorization: "Bearer " + saved().token, "Content-Type": "application/json; charset=UTF-8" });
   function send(file, meta, id, tell) { // id가 있으면 그 파일의 내용을 바꾼다(주소는 그대로)
     return new Promise(async (done, fail) => {
@@ -165,15 +193,58 @@
   }
   async function patch(id, query, body) { const r = await fetch(`${API}/${encodeURIComponent(id)}?${query}`, { method: "PATCH", headers: head(), body: JSON.stringify(body) }); if (!r.ok) throw new Error("HTTP"); return r.json(); }
 
+  // 목록: 만들기, 이름 바꾸기, 지우기. 파일은 지우지 않고 자료실로 옮긴다
+  function fill(sel, key) { sel.replaceChildren(...["", ...shelfNames()].map((n) => { const o = el("option", "", n || "자료실"); o.value = n; o.selected = flat(n) === key; return o; })); }
+  async function room(name, where) { // 그 목록의 폴더. 없으면 만든다. 팀 쪽을 먼저 만들어 목록이 늘 남게 한다
+    if (!name) return LIB[where];
+    if (where === "open" && !dirsOf(flat(name)).some((d) => d.where === "closed")) await room(name, "closed");
+    const have = dirsOf(flat(name)).find((d) => d.where === where); if (have) return have.id;
+    const r = await fetch(API + "?fields=id", { method: "POST", headers: head(), body: JSON.stringify({ name, mimeType: FOLDER, parents: [LIB[where]] }) }); if (!r.ok) throw new Error("HTTP");
+    const { id } = await r.json(); libs[where].dirs.push({ id, name }); return id;
+  }
+  const drop = async (id) => { if ((await filesOf(id, "", false, true)).length) return false; await patch(id, "fields=id", { trashed: true }); return true; }; // 빈 폴더만 휴지통으로
+  async function sweep(f, where) { if (where === "open" && f.list) { try { await room(f.list, "closed"); await drop(f.folder); } catch (e) { /* 빈 폴더가 남을 뿐이다 */ } } } // 누구나 쪽이 비면 폴더를 치워 이름이 남지 않게
+  let shelfOld = "";
+  function shelf(name) {
+    if (busy) return; if (!canWrite()) return permit();
+    hush(); shelfOld = name; $("shelf").querySelector("h2").textContent = name ? "목록 수정" : "새 목록"; $("shelfName").value = name; $("shelfTrash").parentNode.hidden = !name; $("shelfYes").textContent = name ? "저장" : "만들기";
+    checkShelf(); $("shelf").showModal(); if (!name) $("shelfName").focus();
+  }
+  function checkShelf() {
+    const key = flat($("shelfName").value), same = key && key !== flat(shelfOld) && ["문서", "자료실", ...shelfNames()].some((n) => flat(n) === key);
+    $("shelfNote").textContent = same ? "이미 있는 이름입니다. 다른 이름을 적어 주세요." : "안에 볼 수 있는 자료가 있는 사람에게만 나옵니다."; $("shelfNote").classList.toggle("warn", !!same);
+    $("shelfYes").disabled = !key || same;
+  }
+  $("shelfName").addEventListener("input", checkShelf);
+  $("shelfName").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!$("shelfYes").disabled) $("shelfYes").click(); } });
+  $("shelfNo").addEventListener("click", () => $("shelf").close());
+  async function work(text, job, done, fail) { // 목록 일 하나. 끝나면 드라이브에서 새로 읽는다
+    if (!canWrite()) return permit();
+    busy = true; draw(); say(text, true); let bad = false; try { await job(); } catch (e) { bad = true; }
+    busy = false; await load(); say(bad ? fail : done);
+  }
+  $("shelfYes").addEventListener("click", () => {
+    const old = shelfOld, name = $("shelfName").value.trim().normalize("NFC"); $("shelf").close(); if (name === old) return;
+    if (view === "l:" + flat(old) || !old) view = "l:" + flat(name); const go = view;
+    work("저장하는 중", async () => { if (!old) await room(name, "closed"); else for (const d of dirsOf(flat(old))) await patch(d.id, "fields=id", { name }); view = go; }, old ? "목록 이름을 바꿨습니다." : "목록을 만들었습니다.", "저장하지 못했습니다. 잠시 뒤 다시 해 주세요.");
+  });
+  $("shelfTrash").addEventListener("click", async () => {
+    const old = shelfOld, key = flat(old), n = filesIn(key).length; $("shelf").close();
+    if (!await ask(`"${old}" 목록을 지울까요?`, n ? `안에 있는 자료 ${n}개는 지우지 않고 [자료실]로 옮깁니다. 누가 보는지도 그대로입니다.` : "안에 자료가 없습니다.", [], "목록 지우기", true)) return;
+    work("목록을 지우는 중", async () => {
+      for (const d of dirsOf(key)) { for (const f of await filesOf(d.id, "", false, true)) await patch(f.id, `fields=id&addParents=${LIB[d.where]}&removeParents=${d.id}`, {}); if (!await drop(d.id)) throw new Error("LEFT"); }
+    }, n ? "목록을 지우고 자료를 자료실로 옮겼습니다." : "목록을 지웠습니다.", "목록을 다 지우지 못했습니다. 자료는 그대로 있으니 다시 해 주세요.");
+  });
+
   $("pick").addEventListener("change", async () => {
     const files = [...$("pick").files]; if (!files.length || busy) return;
     $("ask").querySelector('input[value="closed"]').checked = true; // 늘 "팀만"에서 시작한다. "누구나"는 직접 골라야 한다
-    const wait = ask(`${files.length}개를 올릴까요?`, "", files.map((f) => `${f.name} (${size(f.size)})`), "올리기", false, true); choose();
+    const wait = ask(`${files.length}개를 올릴까요?`, "", files.map((f) => `${f.name} (${size(f.size)})`), "올리기", false, true); choose(); fill($("upList"), view.startsWith("l:") ? view.slice(2) : "");
     if (!await wait) return;
-    const where = picked();
+    const where = picked(), list = $("upList").value;
     if (!canWrite()) return permit();
-    busy = true; draw(); tab("files"); const failed = [];
-    for (const [i, f] of files.entries()) { const tell = (p) => say(`올리는 중 ${i + 1}/${files.length}, ${p}%`, true); tell(0); try { await send(f, { name: f.name.normalize("NFC"), parents: [LIB[where]] }, "", tell); } catch (e) { failed.push(f.name); } }
+    busy = true; draw(); tab(list ? "l:" + flat(list) : "files"); const failed = []; let to = ""; try { to = await room(list, where); } catch (e) { /* 아래에서 모두 못 올린 것으로 알린다 */ }
+    for (const [i, f] of files.entries()) { const tell = (p) => say(`올리는 중 ${i + 1}/${files.length}, ${p}%`, true); tell(0); try { if (!to) throw new Error("ROOM"); await send(f, { name: f.name.normalize("NFC"), parents: [to] }, "", tell); } catch (e) { failed.push(f.name); } }
     busy = false; await load();
     if (failed.length) ask(`${failed.length}개를 올리지 못했습니다`, "인터넷 연결과 드라이브 남은 용량을 확인하고 다시 올려 주세요.", failed, "확인"); else say(`${files.length}개를 올렸습니다. ${where === "open" ? "누구나 봅니다." : "팀만 봅니다."}`);
   });
@@ -188,6 +259,7 @@
     $("editName").value = base; $("editSwap").hidden = g; $("editTrash").hidden = !f.capabilities.canTrash;
     $("edit").querySelector("fieldset").hidden = !where; if (where) $("edit").querySelector(`fieldset input[value="${where}"]`).checked = true;
     $("editOpen").textContent = g ? "내용 고치기" : "내려받기"; $("editOpen").href = at(g ? "https://drive.google.com/open?id=" + id : "https://drive.google.com/uc?export=download&id=" + id, "closed");
+    $("editListBox").hidden = !where || !shelfNames().length; if (where) fill($("editList"), flat(f.list));
     look(); $("edit").showModal();
   }
   function look() { // 고른 것에 맞춰 창을 다시 보인다. 새로 공개되는 것이 있을 때만 빨간 단추
@@ -200,31 +272,32 @@
   $("editName").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); });
   $("editNo").addEventListener("click", () => $("edit").close());
   $("edit").addEventListener("cancel", async (e) => { // Esc나 폰의 뒤로 가기. 고친 것이 있으면 묻는다
-    if (e.target !== $("edit") || ($("editName").value === now.base && who() === (now.where || "") && !now.file)) return;
+    if (e.target !== $("edit") || ($("editName").value === now.base && who() === (now.where || "") && !now.file && (!now.where || flat($("editList").value) === flat(now.f.list)))) return;
     e.preventDefault(); if (await ask("저장하지 않고 닫을까요?", "고친 내용이 사라집니다.", [], "닫기")) $("edit").close();
   });
   $("editSwap").addEventListener("click", () => { $("pickOne").value = ""; $("pickOne").click(); });
   $("pickOne").addEventListener("change", () => { if ($("pickOne").files[0]) { now.file = $("pickOne").files[0]; look(); } });
-  $("editTrash").addEventListener("click", () => { const { f } = now; $("edit").close(); remove(f); });
+  $("editTrash").addEventListener("click", () => { const { f } = now; $("edit").close(); remove(f, now.where); });
   $("editYes").addEventListener("click", async () => {
-    const { f, where, file } = now, to = who(), name = ($("editName").value.trim() + $("editExt").textContent).normalize("NFC"), moved = to !== (where || "");
-    $("edit").close(); if (name === f.name && !moved && !file) return;
+    const { f, where, file } = now, to = who(), name = ($("editName").value.trim() + $("editExt").textContent).normalize("NFC"), moved = to !== (where || ""), list = where ? $("editList").value : "", shift = !!where && (moved || flat(list) !== flat(f.list));
+    $("edit").close(); if (name === f.name && !shift && !file) return;
     if (!canWrite()) return permit();
-    const meta = () => patch(f.id, "fields=id,permissions(type)" + (moved ? `&addParents=${LIB[to]}&removeParents=${LIB[where]}` : ""), { name });
+    const meta = async () => patch(f.id, "fields=id,permissions(type)" + (shift ? `&addParents=${await room(list, to)}&removeParents=${f.folder}` : ""), { name });
     const body = () => file && send(file, { mimeType: file.type || "application/octet-stream" }, f.id, (p) => say(`바꾸는 중 ${p}%`, true));
     busy = true; draw(); say("저장하는 중", true); let left = false, bad = false;
     try { // 새 내용이 잠깐이라도 잘못 공개되지 않게, 팀만으로 바꿀 때는 먼저 옮기고 누구나로 바꿀 때는 나중에 옮긴다
       if (to === "open") { await body(); await meta(); } else { const r = await meta(); left = moved && (r.permissions || []).some((x) => x.type === "anyone"); await body(); }
+      if (shift) await sweep(f, where);
     } catch (e) { bad = true; }
     busy = false; await load();
     if (bad) { say("저장하지 못했습니다."); ask("저장하지 못한 것이 있습니다", "인터넷 연결을 확인하고, 목록에서 지금 상태를 본 뒤 다시 해 주세요.", [f.name], "확인"); }
     else if (left) ask("아직 링크로 볼 수 있습니다", "이 파일은 드라이브에서 따로 링크 공유가 되어 있습니다. 드라이브에서 파일의 공유를 \"제한됨\"으로 바꿔 주세요.", [name], "확인");
-    else say("저장했습니다." + (moved ? (to === "open" ? " 이제 누구나 봅니다." : " 이제 팀만 봅니다.") : ""));
+    else say("저장했습니다." + (moved ? (to === "open" ? " 이제 누구나 봅니다." : " 이제 팀만 봅니다.") : shift ? ` ${list || "자료실"} 목록으로 옮겼습니다.` : ""));
   });
-  async function remove(f) {
+  async function remove(f, where) {
     if (!await ask("지울까요?", "목록에서 사라지고 드라이브 휴지통으로 갑니다. 30일 안에는 휴지통에서 되살릴 수 있습니다.", [f.name], "지우기", true)) return;
     if (!canWrite()) return permit();
-    let bad = false; try { await patch(f.id, "fields=id", { trashed: true }); } catch (e) { bad = true; }
+    let bad = false; try { await patch(f.id, "fields=id", { trashed: true }); await sweep(f, where); } catch (e) { bad = true; }
     await load(); say(bad ? "지우지 못했습니다. 잠시 뒤 다시 해 주세요." : "지웠습니다.");
   }
   addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });

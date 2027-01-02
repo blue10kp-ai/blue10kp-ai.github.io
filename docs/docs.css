@@ -29,21 +29,26 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 .home .top-row,#list{max-width:1080px}
 .home .top h1{font-size:19px}
 .home .top-btn{font-size:14px}
-#tools{max-width:1080px;margin:0 auto;padding:0 16px}
+#tools{max-width:1080px;margin:0 auto;padding:0 16px 10px}
 .home .find{max-width:none;height:46px;margin:0;font-size:16px}
-.tabs{display:flex;margin-top:4px}
-.tabs button{flex:1;height:48px;border-bottom:3px solid transparent;color:var(--t2);font-size:17px;font-weight:600}
-.tabs [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
-.tabs i{margin-left:6px;font-style:normal;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.tabs button{display:flex;align-items:center;max-width:100%;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--t2);font-size:16px;font-weight:600}
+.tabs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs [aria-pressed=true]{border-color:var(--accent);background:var(--accent-weak);color:var(--accent)}
+.tabs i{flex:none;font-style:normal;font-size:14px}
+.tabs i:not(:empty){margin-left:6px}
 .tabs i:not(:empty)::after{content:"개"}
+.tabs .add{border-style:dashed;background:none;color:var(--accent);font-weight:500}
+.text-btn{flex:none;min-height:44px;padding:0 4px 0 12px;color:var(--accent);font-size:15px;font-weight:500}
+#more{display:contents}
 #list{margin:0 auto;padding:10px 16px 88px}
 .notice{margin:4px 0 8px;padding:14px;color:var(--t2);font-size:15px}
 .notice .main-btn{display:block;margin-top:10px}
 .pane{min-width:0}
 .box-head{display:flex;align-items:center;gap:4px;min-height:48px;margin-bottom:6px}
-.box-head h2{flex:1;font-size:18px;font-weight:600}
-@media (max-width:899px){body[data-view=docs] #files,body[data-view=files] #docs{display:none}.box-head{display:none}.pane{padding-top:6px}}
-@media (min-width:900px){.tabs{display:none}#tools{padding-bottom:10px}.panes{display:grid;grid-template-columns:1fr 1fr;gap:28px}}
+.box-head h2{flex:1;min-width:0;font-size:18px;font-weight:600}
+@media (max-width:899px){.pane:not(.on),.box-head:not(.own){display:none}.pane{padding-top:6px}}
+@media (min-width:900px){.tabs [data-tab]{display:none}.tabs{justify-content:flex-end;margin:0}.panes{display:grid;grid-template-columns:1fr 1fr;gap:28px}}
 .home .top-row{height:56px}
 .up-btn{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;white-space:nowrap;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .row{display:flex;align-items:stretch}
@@ -80,6 +85,7 @@ dialog .warn{color:var(--bad)}
 .name{display:block;margin-top:12px;font-size:15px;font-weight:600}
 .name span{display:flex;align-items:center;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .name span:focus-within{outline:2px solid var(--accent)}
+.name select{flex:1;min-width:0;height:48px;padding:0 8px;border:0;outline:0;border-radius:10px;background:var(--bg);color:var(--t1);font:400 16px var(--font);cursor:pointer}
 .name input{flex:1;min-width:0;height:48px;padding:0 12px;border:0;outline:0;background:none;font-size:16px;font-weight:400}
 .name em{padding-right:12px;color:var(--t2);font-style:normal;font-weight:400}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
