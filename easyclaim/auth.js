@@ -1,13 +1,11 @@
 /* auth.js — 구글 로그인(공통 출입증 blue10kp.gauth) + 허용된 이메일만 화면 열기 + 사용 기록 보내기
-   허용 목록·기록·만든 PDF는 관리자의 구글 드라이브(서버\Code.gs). 앱은 로그인 때 받은 열쇠(오전 6시까지)로 확인받는다.
+   허용 목록·기록·만든 PDF는 관리자의 구글 드라이브(서버\Code.gs). 앱은 로그인 때 받은 열쇠(30일, 서버가 정함)로 확인받는다.
    보내는 것: 고객 이름·보험사·쪽수·파일 이름과 만든 PDF(이 사실을 화면에 적어 둔다). 구글 권한은 이메일 확인만 */
 (function () {
   "use strict";
   const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/api" : "https://script.google.com/macros/s/AKfycbwmXUz47SI9qODJ_tFvgp8TxDnhj1V_Gbej94E5_RlIk0opTCLN4WddfvzN-Jkptq3b/exec"; // Apps Script 웹앱 주소
   const CLIENT = "482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com", SCOPE = "openid email", G = "blue10kp.gauth", AM = "blue10kp.gauth.am6", ME = "easyclaim.auth";
   const $ = (id) => document.getElementById(id), get = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) { /* 저장이 막혀도 이번 창에서는 씀 */ } };
-  const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-  const six = () => { const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return d.setHours(6, 0, 0, 0); };
   const msg = (t, bad) => { $("gMsg").textContent = t; $("gMsg").classList.toggle("err", !!bad); }, btns = (on, other) => { $("gBtn").hidden = !on; $("gOther").hidden = !(on && other); };
   let opened = false, session = null;
   // 다른 팀원으로 바꿔 쓰기: 이 창에만 기억(새 창과 다시 로그인한 뒤에는 내 계정). 될지는 서버가 부를 때마다 확인함. as를 따로 적어 부르면(기록 줄) 그대로 보냄
@@ -37,12 +35,11 @@
     msg("확인 중"); btns(false); let r; try { r = await call({ a: "login", token }); } catch (e) { msg("인터넷 연결을 확인하고 다시 눌러 주세요", true); return btns(true); }
     if (r.ok) { AS = null; asPut(null); return open({ email: r.email, key: r.key, exp: r.exp, admin: r.admin, ai: r.ai, set: r.set, can: r.can }); } put(ME, null); msg((r.email ? r.email + "\n" : "") + (WHY[r.why] || WHY.error), true); btns(true, true); return r;
   }
-  function am6() { const g = get(G); if (g && (g.login || g.exp - 3600000) < six()) { put(G, null); put(AM, day()); } }
   function login(pick) {
     if (!(window.google && google.accounts && google.accounts.oauth2)) return msg("구글 로그인을 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요", true);
-    const old = get(G); let again = ""; try { again = localStorage.getItem(AM); } catch (e) { /* 없음 */ }
+    const old = get(G);
     google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT, scope: SCOPE, include_granted_scopes: true, hint: pick ? undefined : (old && old.email) || undefined, prompt: pick || again === day() ? "select_account" : "",
+      client_id: CLIENT, scope: SCOPE, include_granted_scopes: true, hint: pick ? undefined : (old && old.email) || undefined, prompt: pick ? "select_account" : "",
       error_callback: (e) => msg(e && e.type === "popup_failed_to_open" ? "로그인 창이 막혔습니다. 팝업을 허용해 주세요" : "로그인을 마치지 못했습니다. 다시 눌러 주세요", true),
       callback: async (r) => {
         if (!r || r.error || !r.access_token) return msg("로그인하지 못했습니다. 다시 눌러 주세요", true);
@@ -128,14 +125,14 @@
     },
     send(ev, o) { const q = get(Q) || []; if (session) q.push({ a: "log", ev, ...o, k: newK(), t: Date.now(), who: session.email, as: AS ? AS.email : "" }); keepQ(q); if (ev === "done" && window.Mine) Mine.stale(); flush(); }
   };
-  async function check() { // 6시가 지났거나 허용이 풀렸으면 닫음(작업 중에는 끝날 때까지 기다림)
-    if (!session || (window.__busy && window.__busy())) return; if (session.exp <= Date.now()) { am6(); return shut(); }
+  async function check() { // 열쇠가 끝났거나 허용이 풀렸으면 닫음(작업 중에는 끝날 때까지 기다림)
+    if (!session || (window.__busy && window.__busy())) return; if (session.exp <= Date.now()) return shut();
     try { const r = await call({ a: "check", key: session.key }); if (!r.ok && r.why !== "error") return shut(WHY[r.why], true); if (r.ok && AS && r.as !== AS.email) return location.reload(); if (r.ok) window.__ai = !!r.ai; flush(); } catch (e) { /* 연결이 끊긴 것은 그대로 둠 */ }
   }
   let ck = Date.now(); setInterval(() => { if (session && (session.exp <= Date.now() || Date.now() - ck > 600000)) { ck = Date.now(); check(); } }, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ck > 60000) { ck = Date.now(); check(); } });
   (async () => {
     if (!/^(https:|\/)/.test(API)) { btns(false); return msg("준비 중입니다. 곧 로그인할 수 있습니다"); } // 서버 주소를 넣기 전
-    am6(); btns(false); const s = get(ME), g = get(G);
+    btns(false); const s = get(ME), g = get(G);
     if (s && s.key && s.exp > Date.now()) { AS = asOf(s.email); preBoot(s.key, s.email); try { let r = await call({ a: "check", key: s.key }); if (r.ok) { if (AS && r.as !== AS.email) { AS = null; asPut(null); boot = null; r = await call({ a: "check", key: s.key }); if (!r.ok) return shut(WHY[r.why], true); alert("다른 팀원으로 바꿔 쓸 수 없어 내 계정으로 엽니다"); } await open({ ...s, admin: r.admin, ai: r.ai, set: r.set, can: r.can }); return flush(); } put(ME, null); if (r.why === "wait" || r.why === "block") { msg(s.email + "\n" + WHY[r.why], true); return btns(true, true); } } catch (e) { msg("인터넷 연결을 확인하고 새로고침해 주세요", true); return btns(true); } }
     if (g && g.token && g.exp > Date.now() + 120000) { await enter(g.token); return flush(); }
     msg(""); btns(true);

@@ -8,7 +8,7 @@
 <script>/* 기본은 다크. 저장해 둔 값이 "light"일 때만 라이트 (깜빡임 막으려고 먼저 적용) */
 (function(){var t="dark";try{if(localStorage.getItem("teamcook.theme")==="light")t="light"}catch(e){}try{var q=location.search.match(/[?&]theme=(dark|light)/);if(/[?&]embed=1/.test(location.search)&&q){window.__forceTheme=t=q[1]}}catch(e){}document.documentElement.setAttribute("data-theme",t);document.getElementById("tcolor").setAttribute("content",t==="light"?"#f4f4f5":"#141415")})();</script>
 <meta name="robots" content="noindex,nofollow">
-<meta name="app-version" content="151">
+<meta name="app-version" content="152">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -230,7 +230,7 @@ a.btn{text-decoration:none}
 <script>
 "use strict";
 /* ===== 설정 (여기만 고치면 됩니다) ===== */
-const VER="1.5.1"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
+const VER="1.5.2"; // 배포 때 <meta name="app-version">도 같이 올림(1.3.7 → 137)
 const ALLOWED=["blue10kp@gmail.com"]; // 로그인을 허용할 구글 계정 (소문자로, 여러 개면 쉼표로 추가)
 const GCLIENT="482206908404-5sdbvetcrc8j7ctrhe6aa23ccmd3d05d.apps.googleusercontent.com"; // 구글 로그인 클라이언트 ID (공개되어도 되는 값)
 const GSCOPE="openid email https://www.googleapis.com/auth/drive"; // PC 세션들이 쓴 파일을 읽어야 해서 drive (차차차·신한FC와 같은 권한)
@@ -267,19 +267,6 @@ let me=""; // 지금 이 앱에 로그인한 계정
 const otherAcct=()=>{const a=readAuth(),em=String((a&&a.email)||"").toLowerCase();return!!em&&(!allowedEm(em)||(!!me&&em!==me))};
 function setAuthEmail(em){const a=readAuth();if(a){a.email=em;writeAuth(a)}}
 function clearTok(onlyIf){try{const a=readAuth();if(!onlyIf||(a&&a.token===onlyIf))localStorage.removeItem(GAUTH)}catch(e){}if(!onlyIf||gTok===onlyIf)gTok=null}
-/* 오전 6시 일괄 로그아웃 (공통로그인.md, 2026-11-24 사용자 지시): 오늘 06:00 전에 받은 출입증이면 지우고 로그인 화면 */
-const AM6="blue10kp.gauth.am6";
-const am6Cut=()=>{const d=new Date(),c=new Date(d.getFullYear(),d.getMonth(),d.getDate(),6,0,0);if(d<c)c.setDate(c.getDate()-1);return+c};
-const am6Day=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const am6Pending=()=>{try{return localStorage.getItem(AM6)===am6Day()}catch(e){return false}};
-function am6Check(){
-  if(DEMO)return false;const a=readAuth();if(!a)return false;
-  const at=a.login>0?a.login:a.exp-3600000;if(at>=am6Cut())return false;
-  try{localStorage.removeItem(GAUTH);localStorage.setItem(AM6,am6Day())}catch(e){}
-  gTok=null;
-  if(ready||!$("#login").hidden){showLogin("오전 6시가 지나 로그아웃되었습니다. 다시 로그인해 주세요.")}
-  return true;
-}
 const gAcct=()=>{try{return localStorage.getItem(GAC)||""}catch(e){return""}};
 function requestTok(prompt,noHint){
   return new Promise((res,rej)=>{
@@ -712,7 +699,7 @@ function settingsSheet(){
     <h4>사람별 업무</h4><p>설정의 사람별 업무에서 주소록·밸류업DB 칸을 체크한 사람만 그 업데이트를 해요. 주소록을 끄면 그 사람의 "주소록 업데이트 목록" 일이 빠지고, 밸류업DB를 끄면 조회 일 이름에서 DB가 빠져요. 누르면 바로 작업목록에 저장돼요. 이름은 사번순이에요.</p>
     <h4>다른 날 보기</h4><p>위의 요일 줄에서 날짜를 누르면 그날로 가요. 휴대폰에서는 화면을 옆으로 밀면 하루씩 움직이고, 밀어서 다른 주로도 갈 수 있어요. [오늘로]를 누르면 오늘로 돌아와요. 한 주는 일요일부터예요.</p>
     <h4>새로 읽기</h4><p>화면이 열려 있으면 1분마다 새로 읽어요. 앱으로 돌아올 때도 다시 읽어요. 읽지 못한 날은 "진행 기록을 읽지 못했어요"라고 보여요. 바로 읽으려면 위 바의 둥근 화살표(새로고침)를 누르세요. 읽는 동안 화살표가 돌아요. 앱이 새로 배포되면 저절로 새 화면으로 바뀌어요(다시 볼 때·10분마다).</p>
-    <h4>로그인</h4><p>한 번 로그인하면 다른 앱(신한FC·차차차 등)도 함께 열려요. 로그아웃하면 모든 앱에서 로그아웃돼요. 매일 오전 6시가 지나면 모든 앱이 저절로 로그아웃되고, 다음 로그인 때 계정 고르기 창이 떠요.</p>
+    <h4>로그인</h4><p>한 번 로그인하면 다른 앱(신한FC·차차차 등)도 함께 열려요. 로그아웃하면 모든 앱에서 로그아웃돼요. 구글 로그인은 한 시간쯤 지나면 끝나서, 그 뒤에는 로그인 버튼을 한 번 눌러야 해요.</p>
     <h4>파일 위치</h4><p>내 드라이브 Claude/app/teamcook — 설정(작업목록·화면 설정), 데이터(날짜별 진행·시작 요청)</p>
    </div>
    <div class="acts">${EMBED?"":`<button class="btn sec" data-act="logout">로그아웃</button>`}<button class="btn sec" data-act="close">닫기</button><span class="muted small" style="margin-left:auto;align-self:center">팀쿡 ${VER}</span></div>`);
@@ -929,7 +916,7 @@ async function startApp2(g,em){
 }
 async function doLogin(other){
   $("#lmsg").className="lm";$("#lmsg").textContent="로그인 중…";
-  try{me="";await requestTok(other||am6Pending()?"select_account":undefined,other);try{localStorage.removeItem(AM6)}catch(e){}const a=await checkAccount();if(!a.ok)return denyAccount(a.em);setAuthEmail(a.em);try{localStorage.setItem(GAC,a.em)}catch(e){}await startApp(a.em)}
+  try{me="";await requestTok(other?"select_account":undefined,other);try{localStorage.removeItem("blue10kp.gauth.am6")}catch(e){}/* 신한FC v1027이 남긴 오전 6시 표시 */const a=await checkAccount();if(!a.ok)return denyAccount(a.em);setAuthEmail(a.em);try{localStorage.setItem(GAC,a.em)}catch(e){}await startApp(a.em)}
   catch(e){showLogin(e.message==="GOOGLE_AUTH"?"로그인이 만료되었습니다. 다시 로그인해 주세요.":e.message)}
 }
 $("#loginBtn").addEventListener("click",()=>doLogin(false));
@@ -937,7 +924,6 @@ $("#loginOtherBtn").addEventListener("click",()=>{clearTok();doLogin(true)});
 async function boot(){
   if(starting||ready)return;
   if(DEMO){prefs.dark=true;ready=true;setShell(true);if(pendingGo){applyGoObj(pendingGo);pendingGo=null}await loadAll();return}
-  am6Check();
   if(authOK()){
     const g=gen,em=readAuth().email;
     try{checkAccount().then(a=>{if(g===gen&&!a.ok)denyAccount(a.em)},()=>{});await startApp(em);return}
@@ -950,15 +936,14 @@ function logout(){
   if(!confirm("모든 앱에서 로그아웃됩니다. 로그아웃할까요?"))return;
   clearTok();showLogin("로그아웃했습니다.",false);teamDraft=null;me="";
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden||am6Check())return;if(ready)loadAll();else if(!$("#login").hidden&&authOK())boot()});
-window.addEventListener("focus",()=>{if(am6Check())return;if(!ready&&!$("#login").hidden&&authOK())boot()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(ready)loadAll();else if(!$("#login").hidden&&authOK())boot()});
+window.addEventListener("focus",()=>{if(!ready&&!$("#login").hidden&&authOK())boot()});
 window.addEventListener("storage",e=>{ // 다른 앱에서 로그아웃·계정 변경·다시 로그인한 것을 바로 따름
   if(DEMO||(e.key!==GAUTH&&e.key!==null))return;
   if(ready||starting){if(!readAuth()||otherAcct())showLogin("다른 앱에서 로그아웃했거나 계정이 바뀌었습니다. 다시 로그인해 주세요.")}
   else if(!$("#login").hidden&&authOK())boot();
 });
 setInterval(()=>{if(ready&&!document.hidden&&!busy)loadAll()},REFRESH_MS);
-setInterval(am6Check,60000);
 /* 새 버전 자동 반영 (2026-12-07 사용자 지시: 모든 앱 공통 app\_공통\자동업데이트.js). 데이터 새로 읽기(1분마다 loadAll)와는 따로.
    바꾸기 전 보던 화면(날짜, 담당 필터, 펼친 묶음, 스크롤)을 적어 두고 새로 열리면 그 자리로 */
 const RESUME="tc.resume";
