@@ -136,13 +136,14 @@
   // 묻는 창과 알림
   function ask(head, text, names, ok, bad, choose) {
     const d = $("ask"), yes = d.querySelector(".main-btn"); hush();
-    d.querySelector("h2").textContent = head; d.querySelector("fieldset").hidden = !choose; d.querySelector("p").hidden = !text; d.querySelector("p").textContent = text; d.querySelector("ul").replaceChildren(...names.map((n) => el("li", "", n)));
+    d.querySelector("h2").textContent = head; d.querySelector("fieldset").hidden = !choose; d.querySelector(".warn").hidden = true; d.querySelector("p").hidden = !text; d.querySelector("p").textContent = text; d.querySelector("ul").replaceChildren(...names.map((n) => el("li", "", n)));
     yes.textContent = ok; yes.classList.toggle("bad", !!bad); d.returnValue = ""; d.showModal();
+    yes.disabled = !!bad; if (bad) setTimeout(() => { yes.disabled = false; }, 500); // 앞 단추를 두 번 눌러도 확인 없이 지워지지 않게
     return new Promise((done) => d.addEventListener("close", () => done(d.returnValue === "ok"), { once: true }));
   }
   $("ask").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => $("ask").close(b.value)));
   const picked = () => $("ask").querySelector("input:checked").value;
-  function choose() { const open = picked() === "open", yes = $("ask").querySelector(".main-btn"); $("ask").querySelector(".warn").hidden = !open; yes.textContent = open ? "공개로 올리기" : "올리기"; yes.classList.toggle("bad", open); }
+  function choose() { const open = picked() === "open", yes = $("ask").querySelector(".main-btn"); $("ask").querySelector(".foot .warn").hidden = !open; yes.textContent = open ? "공개로 올리기" : "올리기"; yes.classList.toggle("bad", open); }
   $("ask").querySelectorAll("input").forEach((i) => i.addEventListener("change", choose));
   let timer = 0;
   const hush = () => { if (!busy) $("toast").hidden = true; }; // 탭을 바꾸거나 다음 일을 시작하면 앞의 안내를 닫는다
@@ -198,6 +199,10 @@
   $("editName").addEventListener("input", look); $("edit").querySelectorAll("fieldset input").forEach((i) => i.addEventListener("change", look));
   $("editName").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); });
   $("editNo").addEventListener("click", () => $("edit").close());
+  $("edit").addEventListener("cancel", async (e) => { // Esc나 폰의 뒤로 가기. 고친 것이 있으면 묻는다
+    if (e.target !== $("edit") || ($("editName").value === now.base && who() === (now.where || "") && !now.file)) return;
+    e.preventDefault(); if (await ask("저장하지 않고 닫을까요?", "고친 내용이 사라집니다.", [], "닫기")) $("edit").close();
+  });
   $("editSwap").addEventListener("click", () => { $("pickOne").value = ""; $("pickOne").click(); });
   $("pickOne").addEventListener("change", () => { if ($("pickOne").files[0]) { now.file = $("pickOne").files[0]; look(); } });
   $("editTrash").addEventListener("click", () => { const { f } = now; $("edit").close(); remove(f); });
