@@ -107,7 +107,7 @@
     const box = el("section", "pane"), head = el("div", "box-head"), card = el("div", "card"), none = el("p", "msg none", "맞는 자료가 없습니다.");
     box.dataset.list = "l:" + flat(name); head.append(el("h2", "", name)); none.hidden = true;
     if (isOwner()) { const b = el("button", "text-btn", "목록 수정"); b.type = "button"; b.setAttribute("aria-label", name + " 목록 수정"); b.addEventListener("click", () => shelf(name)); head.append(b); head.classList.add("own"); }
-    card.append(...rowsOf(flat(name), "아직 자료가 없습니다. 자료를 넣기 전에는 본인에게만 보이는 목록입니다."));
+    card.append(...rowsOf(flat(name), "아직 자료가 없습니다. 자료를 넣기 전에는 이 사이트에서 다른 사람에게 나오지 않습니다."));
     box.append(head, card, none); return box;
   }
   let view = location.hash === "#files" ? "files" : "docs";
@@ -203,7 +203,14 @@
     const { id } = await r.json(); libs[where].dirs.push({ id, name }); return id;
   }
   const drop = async (id) => { if ((await filesOf(id, "", false, true)).length) return false; await patch(id, "fields=id", { trashed: true }); return true; }; // 빈 폴더만 휴지통으로
-  async function sweep(f, where) { if (where === "open" && f.list) { try { await room(f.list, "closed"); await drop(f.folder); } catch (e) { /* 빈 폴더가 남을 뿐이다 */ } } } // 누구나 쪽이 비면 폴더를 치워 이름이 남지 않게
+  async function clean(name) { // 누구나 쪽 폴더가 비었으면 치워 이름이 남지 않게. 올리기나 옮기기가 실패한 뒤에도 부른다
+    if (!name) return; try { await room(name, "closed"); for (const d of dirsOf(flat(name))) if (d.where === "open") await drop(d.id); } catch (e) { /* 빈 폴더가 남을 뿐이다 */ }
+  }
+  async function rename(dirs, name) { // 하나라도 못 바꾸면 모두 앞 이름으로 되돌려 목록이 둘로 갈라지지 않게 한다
+    const did = [];
+    try { for (const d of dirs) { await patch(d.id, "fields=id", { name }); did.push(d); } }
+    catch (e) { for (const d of did) await patch(d.id, "fields=id", { name: d.name }).catch(() => patch(d.id, "fields=id", { name: d.name })); throw e; }
+  }
   let shelfOld = "";
   function shelf(name) {
     if (busy) return; if (!canWrite()) return permit();
@@ -212,7 +219,7 @@
   }
   function checkShelf() {
     const key = flat($("shelfName").value), same = key && key !== flat(shelfOld) && ["문서", "자료실", ...shelfNames()].some((n) => flat(n) === key);
-    $("shelfNote").textContent = same ? "이미 있는 이름입니다. 다른 이름을 적어 주세요." : "안에 볼 수 있는 자료가 있는 사람에게만 나옵니다."; $("shelfNote").classList.toggle("warn", !!same);
+    $("shelfNote").textContent = same ? "이미 있는 이름입니다. 다른 이름을 적어 주세요." : "안에 볼 수 있는 자료가 있는 사람에게만 나옵니다. 목록 이름에 고객 이름을 적지 마세요."; $("shelfNote").classList.toggle("warn", !!same);
     $("shelfYes").disabled = !key || same;
   }
   $("shelfName").addEventListener("input", checkShelf);
@@ -226,7 +233,7 @@
   $("shelfYes").addEventListener("click", () => {
     const old = shelfOld, name = $("shelfName").value.trim().normalize("NFC"); $("shelf").close(); if (name === old) return;
     if (view === "l:" + flat(old) || !old) view = "l:" + flat(name); const go = view;
-    work("저장하는 중", async () => { if (!old) await room(name, "closed"); else for (const d of dirsOf(flat(old))) await patch(d.id, "fields=id", { name }); view = go; }, old ? "목록 이름을 바꿨습니다." : "목록을 만들었습니다.", "저장하지 못했습니다. 잠시 뒤 다시 해 주세요.");
+    work("저장하는 중", async () => { if (!old) await room(name, "closed"); else await rename(dirsOf(flat(old)), name); view = go; }, old ? "목록 이름을 바꿨습니다." : "목록을 만들었습니다.", "저장하지 못했습니다. 잠시 뒤 다시 해 주세요.");
   });
   $("shelfTrash").addEventListener("click", async () => {
     const old = shelfOld, key = flat(old), n = filesIn(key).length; $("shelf").close();
@@ -245,6 +252,7 @@
     if (!canWrite()) return permit();
     busy = true; draw(); tab(list ? "l:" + flat(list) : "files"); const failed = []; let to = ""; try { to = await room(list, where); } catch (e) { /* 아래에서 모두 못 올린 것으로 알린다 */ }
     for (const [i, f] of files.entries()) { const tell = (p) => say(`올리는 중 ${i + 1}/${files.length}, ${p}%`, true); tell(0); try { if (!to) throw new Error("ROOM"); await send(f, { name: f.name.normalize("NFC"), parents: [to] }, "", tell); } catch (e) { failed.push(f.name); } }
+    if (failed.length && where === "open") await clean(list);
     busy = false; await load();
     if (failed.length) ask(`${failed.length}개를 올리지 못했습니다`, "인터넷 연결과 드라이브 남은 용량을 확인하고 다시 올려 주세요.", failed, "확인"); else say(`${files.length}개를 올렸습니다. ${where === "open" ? "누구나 봅니다." : "팀만 봅니다."}`);
   });
@@ -287,8 +295,8 @@
     busy = true; draw(); say("저장하는 중", true); let left = false, bad = false;
     try { // 새 내용이 잠깐이라도 잘못 공개되지 않게, 팀만으로 바꿀 때는 먼저 옮기고 누구나로 바꿀 때는 나중에 옮긴다
       if (to === "open") { await body(); await meta(); } else { const r = await meta(); left = moved && (r.permissions || []).some((x) => x.type === "anyone"); await body(); }
-      if (shift) await sweep(f, where);
     } catch (e) { bad = true; }
+    if (shift && (where === "open" || to === "open")) for (const n of new Set([f.list, list])) await clean(n);
     busy = false; await load();
     if (bad) { say("저장하지 못했습니다."); ask("저장하지 못한 것이 있습니다", "인터넷 연결을 확인하고, 목록에서 지금 상태를 본 뒤 다시 해 주세요.", [f.name], "확인"); }
     else if (left) ask("아직 링크로 볼 수 있습니다", "이 파일은 드라이브에서 따로 링크 공유가 되어 있습니다. 드라이브에서 파일의 공유를 \"제한됨\"으로 바꿔 주세요.", [name], "확인");
@@ -297,7 +305,7 @@
   async function remove(f, where) {
     if (!await ask("지울까요?", "목록에서 사라지고 드라이브 휴지통으로 갑니다. 30일 안에는 휴지통에서 되살릴 수 있습니다.", [f.name], "지우기", true)) return;
     if (!canWrite()) return permit();
-    let bad = false; try { await patch(f.id, "fields=id", { trashed: true }); await sweep(f, where); } catch (e) { bad = true; }
+    let bad = false; try { await patch(f.id, "fields=id", { trashed: true }); if (where === "open") await clean(f.list); } catch (e) { bad = true; }
     await load(); say(bad ? "지우지 못했습니다. 잠시 뒤 다시 해 주세요." : "지웠습니다.");
   }
   addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
